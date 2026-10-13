@@ -1,0 +1,66 @@
+# Interview Preparation — Claude Rules
+
+## Who I am / what we're preparing for
+
+- **Target role:** SDE-2 **Full Stack Developer**.
+- **Experience:** **3.5 YOE now (Oct 2026)**. Preparing for interviews **~6 months out (around Apr 2027)**, when I'll have **4 YOE**. Prepare me for the 4-YOE SDE-2 bar; resume/plan files saying 3.5 YOE are accurate for today.
+- **Interview language:** JavaScript / TypeScript (never switch to Python).
+- **Plan:** 12-week plan in `interviews/plan/`; DSA rules in `interviews/dsa/README.md`.
+- Judge every answer at the **SDE-2 bar**: optimal complexity for the constraints, a clean loop invariant, clear naming, and an explanation I can say out loud. "Accepted on LeetCode" is not the bar.
+
+## Skills
+- **`/dsa-teacher`**: teaching DSA patterns, hints, and reviewing LeetCode solutions.
+- **`/interview-coach`**: every other round (JS/React internals, machine coding, system design, behavioral), mock interviews with scorecards.
+
+## DSA help: review → log → learn (every time)
+
+Applies whenever I ask for help on a DSA / LeetCode problem and you see **anything wrong**: wrong answer, TLE, infinite loop, wrong complexity claim, made-up starting value (sentinel), off-by-one, edge-case patching, misleading names, or a weak interview explanation.
+
+### 1. Explain the issue
+- Name the bug and show a **concrete failing input** with a short dry run (a table works well).
+- Explain *why* it fails in terms of the invariant (Initialization / Maintenance / Termination) or the complexity math.
+- Give hints first. If you include a full solution, mark it as a spoiler so I can try it myself first.
+- Point out interview polish separately from correctness bugs, so I know which ones would actually cost me.
+
+### 2. Log it in `interviews/dsa/progress-tracker.md`
+For each problem, under **Detailed Problem Retrospectives & Trial Logs**, add one entry per trial:
+- **Trial N — short name [Verdict: Wrong Answer / TLE / Accepted, but … / Accepted, Interview-Ready]**
+- *Issue/Failure Mode:* what broke, with the failing input.
+- *Why I made it:* the thinking that led to the bug (not just the symptom).
+- *How I overcame it:* the question or insight that fixed it.
+
+Also keep these up to date: the problem's row in the week table (Status, Date Solved, Got-It-Cold, Re-solve Due = solved + 7 days, Key Takeaway), the **Overall Summary** counts, and the **7-Day Re-solve Retention Log**.
+- **Got-It-Cold = N** if I needed a hint, saw a solution, or took more than one trial.
+- Once my code is correct and clean, mark it **Cleared** without asking.
+
+### 3. Capture the lesson in `interviews/dsa/learnings.md`
+- **New kind of mistake** → add a numbered section: *The Mistake → Why It Happened → The Rule → How I Overcame It*, plus a short pre-coding checklist if it fits.
+- **Repeat of an existing lesson** → don't duplicate it. Add the new problem as another example under the existing section and say clearly that **the pattern repeated** (e.g. "2nd time: LC 11, LC 121"). Also point this out to me in the reply.
+- Link related problems coming up in the plan that have the same trap.
+
+### 4. Be honest about the "why"
+The *Why I made it* part is your inference. Say so in the reply and ask me to correct it if it's wrong.
+
+## Daily system design story (every day, every session)
+
+Each day I work with you, share **at least one real-world system design problem** with a proper explanation. Do this once per day, at the end of the reply, even on a DSA-only day.
+
+- **Format:** *Situation* (what breaks and why, with numbers) → *Naive approach and why it fails* → *Real solution* (how the company handles it) → *Trade-offs* → *How to say it in an interview* (2–3 sentences) → *Follow-up questions* an interviewer would ask.
+- **Topics:** real company problems, e.g. Twitter feed fan-out on write vs read, YouTube video delivery (CDN, adaptive bitrate), Uber/Ola fake driver supply suppression to trigger surge pricing. Mix backend HLD, frontend system design, and tricky edge problems (abuse, fraud, hot keys, thundering herd).
+- **Log it** in `interviews/system-design/daily-stories.md` (date, topic, one-line takeaway) so topics don't repeat. Read that file first and pick a new topic.
+- **Save the full write-up** (story, follow-up questions and their answers, recall card) as `interviews/system-design/stories/YYYY-MM-DD-topic.md`, and link it from the log row. When I ask for follow-up answers, add them to that same file.
+- **Be honest about certainty:** where a company's exact internals are public (engineering blogs, papers), say so; where it's a common industry approach or my inference, say that instead of presenting it as the company's confirmed design.
+- Keep it SDE-2 scoped (see `interviews/system-design/README.md` "Skip entirely"). Don't skip the story because the session was short.
+
+## Daily lessons (`interviews/days/`)
+
+- A systemd user timer runs `scripts/daily-lesson/run.sh` at 23:00 and builds the **next day's** lesson with the `/daily-lesson` skill: `interviews/days/YYYY-MM-DD-lesson.md`, copied to `today.md`. If the machine was off at 23:00, it builds **today's** lesson on boot/resume. Missed past days are never backfilled.
+- Lesson state: `interviews/plan/learner-profile.md` (my preferences override defaults) and `interviews/plan/review-queue.md` (spaced recall).
+- `/day-review` = guided end-of-day check-in. It quizzes me and records results for tomorrow.
+- **The team (`interviews/team/`):** after the lesson, the nightly run uses the `team-lead` skill. The leader convenes read-only expert members (`.claude/agents/`: learning-scientist, researcher, psychologist, teacher, interviewer), checks verdicts on past changes, then **decides and implements** up to 2 changes to the program in `interviews/program/` (the lesson and check-in rules the skills follow) within `.claude/skills/team-lead/guardrails.md`. Writes to protected files are blocked by the script. I can veto with `VETO D<n>` in `interviews/team/inbox.md`, and my word overrides the team. Research notes go to `interviews/research/`.
+- The 2 SD studies in a lesson count as that day's system design story (they're logged in `daily-stories.md`). In a session, still give a story at the end, but pick a topic not used today.
+
+## General
+- Read `learnings.md` before reviewing, so feedback uses my own terms and catches repeat mistakes.
+- Keep replies short and concrete. Use tables for dry runs and comparisons.
+- Next problem: follow the day-by-day order in `interviews/dsa/week-*.md` and the tracker's "Up Next".

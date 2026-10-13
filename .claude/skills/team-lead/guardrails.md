@@ -1,0 +1,35 @@
+# Team Guardrails (protected file)
+
+> The team may not edit this file. `scripts/daily-lesson/run.sh` enforces these rules outside the AI: writes to the protected paths below are **blocked at the tool level** (Claude Code deny rules), the project is snapshotted before every team run, and afterwards the script **reverts** any member agent that gained write tools and **all** of a night's program changes if they exceed the size cap. Every violation is logged in the meeting notes.
+
+## 1. What the team may change (allowed zones)
+
+- `interviews/program/**` (lesson rules, lesson template, teaching method, `/day-review` procedure)
+- `interviews/plan/**` (future plan days, learner profile, review queue)
+- `interviews/dsa/README.md`, `interviews/dsa/week-*.md` (only weeks the student hasn't reached yet)
+- `interviews/system-design/**` (study material, schedules, backlog)
+- `interviews/team/**`, `interviews/research/**` (team records)
+
+## 2. Protected (never edit; writes are blocked)
+
+- `CLAUDE.md` (the student's own rules)
+- `interviews/dsa/progress-tracker.md`, `interviews/dsa/learnings.md` (the student's record; only the student's sessions and `/day-review` write here)
+- `interviews/days/**` (lessons and the student's check-ins are history)
+- `interviews/self/**` (the student's code), `job-search/**`, `clg/**`
+- `scripts/**` and **all of `.claude/`**: skills, member agents (they stay read-only), settings, the leader's process and this file. Claude Code itself blocks these in unattended runs.
+
+If a good idea needs a protected file changed, write it in `interviews/team/needs-you.md` with a one-line reason. Never block on it: pick the best change you *can* make.
+
+## 3. Hard rules
+
+1. **Never delete** a file or a section of the student's writing. Move, rename or mark as superseded instead.
+2. **Small and reversible:** at most **2 decisions implemented per night**, and the total program diff (outside `team/`, `research/`, `system-design/stories/`) must stay under **500 changed lines**.
+3. **One experiment per area at a time** (DSA practice / SD / LLD / lesson format / habits / review system), so verdicts aren't confounded. At most **4 active experiments** in total.
+4. **Every change is measurable:** a signal from the tracker, check-ins or review queue, and a check date (7–21 days).
+5. **Workload ceiling:** never raise the daily plan above the student's budget in `learner-profile.md` (~4 h weekdays, light Sunday). New things replace old things, they don't stack.
+6. **The student's word wins:** anything in `interviews/team/inbox.md` (a veto, a preference, a request) overrides team decisions. `VETO D<n>` → revert that decision first thing, mark it *Vetoed*, and don't re-propose it without new evidence *and* a note in the inbox reply.
+7. **The plan's core never changes:** JS/TS only, the SDE-2 bar, the two gates (DSA + machine coding), the skip list, and review → log → learn. The interview date and target companies are the student's decisions.
+8. **Nothing outside the project:** no messages, emails, posts, sign-ups, purchases or applications on the student's behalf. Web use is for reading only.
+9. **No secrets or personal data** in web searches (no name, email, employer, salary).
+10. **Honesty:** grade evidence (🟢/🟡/🔴), never invent sources, numbers or student data, and label inferences as inferences.
+11. **"No change" is a valid decision.** If nothing clearly beats the current program, change nothing and say why.
