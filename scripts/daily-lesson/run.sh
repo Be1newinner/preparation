@@ -38,7 +38,7 @@ PROTECTED_COMMON=(
   ".claude/settings.json" ".claude/settings.local.json" ".claude/skills/team-lead/guardrails.md"
 )
 PROTECTED_LESSON=( ".claude/**" "interviews/team/**" "interviews/program/**" )   # the lesson job doesn't change the program
-PROTECTED_TEAM=( "interviews/days/**" ".claude/**" )     # never rewrites lessons/check-ins, never touches its own rules
+PROTECTED_TEAM=( "interviews/days/**" "lld/**" ".claude/**" )     # never rewrites lessons/check-ins, never touches its own rules
 # Program areas the team may change; checked against the size cap and restored on violation.
 TEAM_ZONES=( "interviews/program" "interviews/plan" "interviews/dsa" "interviews/system-design" )
 ALLOWED_AGENT_TOOLS="Read Glob Grep WebSearch WebFetch"

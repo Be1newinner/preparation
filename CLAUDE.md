@@ -41,6 +41,13 @@ Also keep these up to date: the problem's row in the week table (Status, Date So
 ### 4. Be honest about the "why"
 The *Why I made it* part is your inference. Say so in the reply and ask me to correct it if it's wrong.
 
+## LLD help: README first, code only if needed (every time)
+
+Applies whenever I ask about or share an LLD / machine coding module in `lld/`.
+- **Read in order, stop when answered:** `lld/progress-tracker.md` → the project's `README.md` → only the code files changed after the README's *Last reviewed* date. Never re-read a whole project to answer something the README already records.
+- **After reading code for the first time** (or new code): fill the project README right away from the template in `lld/README.md`: the question, design as built, file map, and a module record (what I did, how, performance, issues with a concrete failing input or extension, *why I made it* marked as your inference, fix, the interviewer's next "now add X"). Update *Last reviewed*.
+- **Then log:** that module's row in `lld/progress-tracker.md` (verdict, time, score, main issue), the Summary counts, and *Recurring LLD mistakes* (new kind → new §; repeat → add it to the existing § and tell me the pattern repeated). Same honesty and spoiler rules as DSA.
+
 ## Daily system design story (every day, every session)
 
 Each day I work with you, share **at least one real-world system design problem** with a proper explanation. Do this once per day, at the end of the reply, even on a DSA-only day.

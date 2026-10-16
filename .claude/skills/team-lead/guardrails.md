@@ -15,7 +15,7 @@
 - `CLAUDE.md` (the student's own rules)
 - `interviews/dsa/progress-tracker.md`, `interviews/dsa/learnings.md` (the student's record; only the student's sessions and `/day-review` write here)
 - `interviews/days/**` (lessons and the student's check-ins are history)
-- `interviews/self/**` (the student's code), `job-search/**`, `clg/**`
+- `interviews/self/**`, `lld/**` (the student's code), `job-search/**`, `clg/**`
 - `scripts/**` and **all of `.claude/`**: skills, member agents (they stay read-only), settings, the leader's process and this file. Claude Code itself blocks these in unattended runs.
 
 If a good idea needs a protected file changed, write it in `interviews/team/needs-you.md` with a one-line reason. Never block on it: pick the best change you *can* make.
