@@ -9,6 +9,8 @@
 #   POST  /stories                       a new system design story (number, shown 1, ⏳ skipped)
 #   POST  /stories/<n>/shown             a skipped story repeated in the lesson: +1 shown
 #   POST  /stories/ideas, DELETE /stories/ideas/<id>   the backlog of future topics
+#   PATCH /program/files/plan/learner-profile.md   the learner profile (Adaptation log line,
+#                                        Observed sections): { "edits": [{ "old", "new" }], "append"? }
 # Write-ups (status → written) are the student's: only interactive sessions add them.
 # Anything else (DSA, check-ins, documents, HLD, plans, learnings) is refused, so the job
 # keeps the queue and the LLD schedule up to date but never touches the student's record.
@@ -31,6 +33,7 @@ case "$method $path" in
   "POST /stories" | "POST /stories/ideas") allowed=1 ;;
   "POST /stories/"*"/shown") [[ "$path" =~ ^/stories/[0-9]+/shown$ ]] && allowed=1 ;;
   "DELETE /stories/ideas/"*) [[ "$path" =~ ^/stories/ideas/[0-9]+$ ]] && allowed=1 ;;
+  "PATCH /program/files/plan/learner-profile.md") allowed=1 ;;
 esac
 if (( ! allowed )); then
   echo "Refused: $method $path is not a write the lesson job may make. See the header of $0." >&2
@@ -41,8 +44,11 @@ if [[ -z "$body" || ! -f "$body" ]]; then
   exit 2
 fi
 
+query=""
+[[ "$path" == /program/* ]] && query="?author=lesson-job"   # program writes are signed and versioned
+
 if ! curl -sS --max-time 15 --fail-with-body -X "$method" -H 'Content-Type: application/json' \
-  --data-binary "@$body" "$BASE$path"; then
+  --data-binary "@$body" "$BASE$path$query"; then
   echo >&2
   echo "Request failed. Is the backend running? (pnpm dev at the repo root)" >&2
   exit 1

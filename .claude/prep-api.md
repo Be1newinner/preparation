@@ -16,10 +16,10 @@ don't recreate them.
 | Evening check-ins | `/api/v1/check-ins/*` | the "🌙 Tonight's check-in" section of a lesson |
 | Daily lessons | `/api/v1/documents/lessons/*` (see Documents) | `interviews/days/*.md`, `today.md` |
 | Team: inbox, decisions, rejected proposals, needs-you, meetings, memory, nightly diffs | `/api/v1/team/*` (see Team) | `interviews/team/**` |
-| Plans, program rules, research, guides… (long text) | markdown in the repo, synced into `/api/v1/documents` | — (still written as files) |
+| Program files: lesson / check-in rules, lesson template, teaching method (`program/*`), 12-week plan, weeks, learner profile, weekly self-check (`plan/*`) | `/api/v1/program/*`, versioned (see Program files) | `interviews/program/**`, `interviews/plan/**` |
+| Research, system design guides, DSA week files, job search… (long text) | markdown in the repo, synced into `/api/v1/documents` | — (still written as files) |
 | Daily system design stories (log, bodies, write-ups, backlog) | `/api/v1/stories/*` | `interviews/system-design/daily-stories.md`, `stories/*.md` |
 | Schedulers (systemd timers / cron for this repo) and the lesson gate (one class at a time per DSA / LLD / HLD) | `GET /api/v1/scheduler`, `GET /api/v1/scheduler/gate?date=YYYY-MM-DD` (read live, nothing stored) | — |
-| Learner profile | still markdown | — (not moved yet) |
 
 Dashboard: http://localhost:9121 · API docs (Swagger): http://127.0.0.1:9120/docs
 
@@ -228,3 +228,18 @@ The student writes the inbox on the dashboard (More → Team: a message box and 
 | Team memory, decision notes (verdict guides), README | `GET /team/docs/memory.md`, `notes.md`, `readme.md`; `PUT /team/docs/memory` or `/notes` (text/markdown, whole file) |
 | Nightly program diffs (for reverts and vetoes) | `GET /team/changes`, `GET /team/changes/<date>.diff`; `PUT /team/changes/<date>` (run.sh) |
 | Is the team running (`/day-review` waits) | `GET /team/status` → `{ "running", "since" }`; `PUT /team/status` `{ "running" }` (run.sh) |
+
+## Program files (`/api/v1/program`, versioned; was `interviews/program/` and `interviews/plan/`)
+
+A file is its path under the old `interviews/` folder: `program/daily-lesson.md`, `program/lesson-template.md`, `plan/learner-profile.md`, `plan/weeks/week-03.md`. Any `interviews/program/X` / `interviews/plan/X` in a rule means that file. Every write stores a version with its author, so `run.sh` can snapshot, cap (500 lines), diff and revert the team's changes, and `restore.sh <date>` can undo a night. Read-only copies for agents: `interviews/exports/program/`, `interviews/exports/plan/` (regenerated each run).
+
+| Need | Call |
+|---|---|
+| List (path, title, version) / just the paths | `GET /program/files` / `GET /program/paths.txt` |
+| Read one | `GET /program/files/<path>` (text/markdown), e.g. `get.sh /program/files/plan/learner-profile.md` |
+| Exact-text edits (preferred: like an editor; each `old` must occur exactly once; all or nothing) | `PATCH /program/files/<path>?author=<who>` `{ "edits": [{ "old", "new" }], "append": "…", "note": "D<n>" }` |
+| Replace a whole file | `PUT /program/files/<path>?author=<who>` (text/markdown) |
+| History / one old version | `GET /program/versions/<path>` / `GET /program/versions/<path>?v=<n>` |
+| Snapshot of all versions / put them back (run.sh, restore.sh) | `GET /program/snapshot.json` / `POST /program/restore` with that JSON |
+
+Who writes: the team (`scripts/prep-api/team-write.sh PATCH|PUT /program/files/…`, signed `team`), the lesson job (only `plan/learner-profile.md`, via `lesson-write.sh`, signed `lesson-job`), `/day-review` (the learner profile, `?author=day-review`), you or an interactive session (`?author=student` / `setup`).

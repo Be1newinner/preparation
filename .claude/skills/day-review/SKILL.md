@@ -5,4 +5,6 @@ description: Guided end-of-day check-in for the daily SDE-2 lesson (stored in th
 
 # Day Review
 
-Read and follow **`interviews/program/day-review.md`** exactly. The prep team improves that file over time; this skill only points to it.
+Read and follow the program file **`program/day-review.md`** exactly: `curl -s http://127.0.0.1:9120/api/v1/program/files/program/day-review.md` (or `scripts/prep-api/get.sh /program/files/program/day-review.md`). The prep team improves that file over time; this skill only points to it.
+
+**Program files live in the prep app** (versioned; there is no `interviews/program/` or `interviews/plan/`). Wherever it says `interviews/plan/X`, read `GET /api/v1/program/files/plan/X`. To update the learner profile, `PATCH /api/v1/program/files/plan/learner-profile.md?author=day-review` with `{ "edits": [{ "old": "<exact text, once>", "new": "…" }] }` and/or `{ "append": "…" }` (see `.claude/prep-api.md` → Program files).

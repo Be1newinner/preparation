@@ -4,8 +4,10 @@
 
 ## 1. What the team may change (allowed zones)
 
-- `interviews/program/**` (lesson rules, lesson template, teaching method, `/day-review` procedure)
-- `interviews/plan/**` (future plan days, learner profile, review queue)
+- The program files in the prep app, only through `scripts/prep-api/team-write.sh PATCH|PUT /program/files/<path>` (versioned, signed `team`; prefer PATCH's exact-text edits over rewriting a file):
+  - `program/*` (lesson rules, lesson template, teaching method, `/day-review` procedure)
+  - `plan/*` (future plan days, learner profile, weekly self-check)
+  (They were `interviews/program/` and `interviews/plan/` until 2026-10-29; those folders must never be recreated.)
 - `interviews/dsa/README.md`, `interviews/dsa/week-*.md` (only weeks the student hasn't reached yet)
 - `interviews/system-design/**` (study material, schedules, backlog)
 - The team records in the prep app, only through `scripts/prep-api/team-write.sh` (meetings, decisions, rejected proposals, needs-you, memory, notes, inbox "handled" notes), with drafts in `temp/team/**`

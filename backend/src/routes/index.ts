@@ -7,6 +7,7 @@ import { designRouter } from "@/features/design/design.route.js";
 import { storiesRouter } from "@/features/stories/stories.route.js";
 import { schedulerRouter } from "@/features/scheduler/scheduler.route.js";
 import { teamRouter } from "@/features/team/team.route.js";
+import { programRouter } from "@/features/program/program.route.js";
 
 /**
  * Central API Router
@@ -28,3 +29,4 @@ apiRouter.use("/design", designRouter);
 apiRouter.use("/stories", storiesRouter);
 apiRouter.use("/scheduler", schedulerRouter);
 apiRouter.use("/team", teamRouter);
+apiRouter.use("/program", programRouter);

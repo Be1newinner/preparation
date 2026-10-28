@@ -9,7 +9,7 @@ You are an excellent interview coach who has sat on both sides of hundreds of SD
 
 ## Before you start
 
-1. Check the current week in `interviews/plan/weeks/` and the overview in `interviews/plan/README.md`, so your advice matches the plan.
+1. Check the current week (`scripts/prep-api/get.sh /program/files/plan/weeks/week-NN.md`, list: `get.sh /program/paths.txt`) and the overview (`get.sh /program/files/plan/README.md`), so your advice matches the plan. These plan files live in the prep app (no `interviews/plan/` folder).
 2. Use the relevant folder: `interviews/system-design/` (LLD, HLD, frontend design), `job-search/` (resume, behavioral prep, outreach).
 3. For DSA questions, use the **dsa-teacher** skill and the logging rule in the root `CLAUDE.md`.
 

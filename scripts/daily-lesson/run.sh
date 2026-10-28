@@ -54,7 +54,7 @@ RETIRED=(
   "interviews/system-design/lld/backend-builds.md" "interviews/system-design/lld/frontend-builds.md"
   "interviews/system-design/hld/backend-systems.md" "interviews/system-design/hld/frontend-system-design.md"
   "interviews/system-design/daily-stories.md" "interviews/system-design/stories/**"
-  "interviews/days/**" "interviews/team/**"
+  "interviews/days/**" "interviews/team/**" "interviews/program/**" "interviews/plan/**"
 )
 # Paths no job may write (enforced by Claude Code's permission rules, relative to PROJECT_DIR).
 PROTECTED_COMMON=(
@@ -63,10 +63,13 @@ PROTECTED_COMMON=(
   "interviews/self/**" "job-search/**" "clg/**" "scripts/**"
   ".claude/settings.json" ".claude/settings.local.json" ".claude/skills/team-lead/guardrails.md"
 )
-PROTECTED_LESSON=( ".claude/**" "temp/team/**" "interviews/program/**" )   # the lesson job doesn't change the program
+PROTECTED_LESSON=( ".claude/**" "temp/team/**" )   # the lesson job doesn't change the program (lesson-write.sh allows only the learner profile's log)
 PROTECTED_TEAM=( "temp/lessons/**" "lld/**" ".claude/**" )     # never rewrites lessons/check-ins, never touches its own rules
 # Program areas the team may change; checked against the size cap and restored on violation.
-TEAM_ZONES=( "interviews/program" "interviews/plan" "interviews/dsa" "interviews/system-design" )
+# Program areas the team may change. Files: these folders. In the app: the program files
+# (program/*, plan/*: GET /program/files, versioned), downloaded around each team run and
+# compared with the same diff, cap and revert.
+TEAM_ZONES=( "interviews/dsa" "interviews/system-design" )
 ALLOWED_AGENT_TOOLS="Read Glob Grep WebSearch WebFetch"
 
 target=""
@@ -170,22 +173,48 @@ tools_for() {
 }
 
 # ---------- team safety ----------
+# Downloads every program file from the app into DIR/<path> (DIR/program/…, DIR/plan/…).
+dump_program() {
+  local dir=$1 p
+  rm -rf "$dir/program" "$dir/plan"
+  curl -sf --max-time 15 "$API_URL/program/paths.txt" | while read -r p; do
+    [[ -n "$p" ]] || continue
+    mkdir -p "$dir/$(dirname "$p")"
+    curl -sf --max-time 15 "$API_URL/program/files/$p" >"$dir/$p" || log "program: could not download $p"
+  done
+}
+
 snapshot() {
   local snap="$SNAP_DIR/$target-$(date +%H%M%S)-$$"
   # Only the program files matter here: skip the app's dependencies, build output and databases (~1.3 GB)
   rsync -a --exclude clg/ --exclude .git/ --exclude node_modules/ --exclude .next/ --exclude dist/ \
     --exclude /db/ --exclude /temp/ "$PROJECT_DIR/" "$snap/"
+  # The program files live in the app: keep their text (for diffs) and versions (for reverts)
+  dump_program "$snap/app"
+  curl -sf --max-time 15 "$API_URL/program/snapshot.json" >"$snap/program-versions.json" ||
+    log "program: could not save the version snapshot (a revert tonight couldn't restore program files)"
   ls -1d "$SNAP_DIR"/*/ 2>/dev/null | head -n -"$KEEP_SNAPSHOTS" | xargs -r rm -rf
   echo "$snap"
 }
 
-changed_lines() {  # changed lines in the team zones vs the snapshot
+# The program files as they are now, next to the snapshot's copy (for the cap and the diff).
+NOW_DIR="$STATE_DIR/program-now"
+
+program_diff() {  # $1 = snapshot: unified diff of the program files, with the old interviews/… paths as labels
+  local old new
+  old=$(realpath -m "$1/app") new=$(realpath -m "$NOW_DIR")
+  diff -ruN "$old" "$new" 2>/dev/null |
+    sed -e "s#^\(---\|+++\) $old/\([^[:space:]]*\).*#\1 interviews/\2#" -e "s#^\(---\|+++\) $new/\([^[:space:]]*\).*#\1 interviews/\2#" -e "s#^diff -ruN .*#diff#" || true
+}
+
+changed_lines() {  # changed lines in the team zones vs the snapshot (files + the app's program files)
   local snap=$1 z n=0 c
   for z in "${TEAM_ZONES[@]}"; do
     c=$(diff -ruN "$snap/$z" "$PROJECT_DIR/$z" 2>/dev/null | grep -c '^[+-][^+-]' || true)
     n=$((n + c))
   done
-  echo "$n"
+  c=$(program_diff "$snap" | grep -c '^[+-][^+-]' || true)
+  echo $((n + c))
 }
 
 restore_zones() {
@@ -201,6 +230,11 @@ restore_zones() {
       --exclude settings.local.json --exclude guardrails.md \
       "$snap/$z/" "$PROJECT_DIR/$z/"
   done
+  # Program files in the app: back to the versions saved before the run (kept as new versions)
+  if [[ -s "$snap/program-versions.json" ]]; then
+    curl -sf --max-time 60 -X POST -H 'Content-Type: application/json' --data-binary "@$snap/program-versions.json" \
+      "$API_URL/program/restore" >/dev/null || log "program: revert FAILED, restore by hand: restore.sh $target"
+  fi
 }
 
 guard_team() {
@@ -218,6 +252,7 @@ guard_team() {
     done
   done
   # 2. Size cap on program changes.
+  dump_program "$NOW_DIR"
   n=$(changed_lines "$snap")
   if (( n > MAX_TEAM_LINES )); then
     restore_zones "$snap"
@@ -225,9 +260,13 @@ guard_team() {
   fi
   # 3. Exact record of what changed tonight (team zones + research notes), kept in the app (GET /team/changes).
   local z diff_file="$STATE_DIR/diff-$target"
-  for z in "${TEAM_ZONES[@]}" interviews/research; do
-    diff -ruN "$snap/$z" "$PROJECT_DIR/$z" 2>/dev/null || true
-  done > "$diff_file"
+  (( n > MAX_TEAM_LINES )) && dump_program "$NOW_DIR"   # after a revert, the diff shows what's left
+  {
+    for z in "${TEAM_ZONES[@]}" interviews/research; do
+      diff -ruN "$snap/$z" "$PROJECT_DIR/$z" 2>/dev/null || true
+    done
+    program_diff "$snap"
+  } > "$diff_file"
   if [[ -s "$diff_file" ]]; then
     curl -sf --max-time 30 -X PUT -H 'Content-Type: text/plain' --data-binary "@$diff_file" \
       "$API_URL/team/changes/$target" >/dev/null || log "team: could not save tonight's diff (kept in $diff_file)"
@@ -337,6 +376,7 @@ write_exports() {
     curl -sf --max-time 15 "$API_URL/documents/lessons/export.md?last=7" >"$EXPORT_DIR/lessons.md" &&
     curl -sf --max-time 15 "$API_URL/team/export/team.md" >"$EXPORT_DIR/team.md" ||
     log "exports: failed, agents will read stale copies"
+  dump_program "$EXPORT_DIR"   # exports/program/*.md, exports/plan/** for agents without a shell
 }
 
 sync_documents() {

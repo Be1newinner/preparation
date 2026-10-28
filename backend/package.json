@@ -31,7 +31,8 @@
     "db:import-dsa-plan": "tsx scripts/import-dsa-plan.ts",
     "db:cutover-stories": "tsx scripts/cutover-stories.ts",
     "db:cutover-lessons": "tsx scripts/cutover-lessons.ts",
-    "db:cutover-team": "tsx scripts/cutover-team.ts"
+    "db:cutover-team": "tsx scripts/cutover-team.ts",
+    "db:cutover-program": "tsx scripts/cutover-program.ts"
   },
   "keywords": [
     "express-type",

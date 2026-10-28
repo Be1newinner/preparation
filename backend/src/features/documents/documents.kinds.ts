@@ -62,6 +62,7 @@ export function classify(sourcePath: string): Kind | null {
   if (sourcePath.startsWith("interviews/system-design/stories/")) return null; // stories are written through /stories
   if (sourcePath.startsWith("interviews/days/")) return null; // lessons are written through PUT /documents/lessons/<date>
   if (sourcePath.startsWith("interviews/team/")) return null; // team records are written through /team
+  if (/^interviews\/(program|plan)\//.test(sourcePath)) return null; // program files are written through /program (versioned)
   return RULES.find(([re]) => re.test(sourcePath))?.[1] ?? null;
 }
 

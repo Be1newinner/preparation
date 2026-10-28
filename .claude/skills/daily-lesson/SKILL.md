@@ -5,4 +5,6 @@ description: Plans and writes one day's SDE-2 study lesson and saves it into the
 
 # Daily Lesson
 
-Read and follow **`interviews/program/daily-lesson.md`** exactly (it links the lesson template and teaching method in the same folder). The prep team improves those files over time; this skill only points to them.
+Read and follow the program file **`program/daily-lesson.md`** exactly: `scripts/prep-api/get.sh /program/files/program/daily-lesson.md` (it links the lesson template and teaching method next to it: `get.sh /program/files/program/lesson-template.md`, `…/learning-method.md`). The prep team improves those files over time; this skill only points to them.
+
+**Program files live in the prep app** (moved 2026-10-29, versioned; there is no `interviews/program/` or `interviews/plan/`). Wherever a rule says `interviews/program/X` or `interviews/plan/X`, read it with `get.sh /program/files/program/X` or `get.sh /program/files/plan/X` (e.g. `plan/learner-profile.md`, `plan/weeks/week-03.md`). The lesson job may change only the learner profile, through `scripts/prep-api/lesson-write.sh PATCH /program/files/plan/learner-profile.md <file>.json` with `{ "append": "…" }` or `{ "edits": [{ "old", "new" }] }`.

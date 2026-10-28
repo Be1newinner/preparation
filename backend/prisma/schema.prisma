@@ -31,6 +31,7 @@ model Document {
   story       Story?
   teamMeeting TeamMeeting?
   chunks      Chunk[]
+  versions    DocumentVersion[]
 
   @@index([kind, date])
 }
@@ -300,6 +301,25 @@ model AppState {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+// ─── Program files with history (was interviews/program/ and interviews/plan/) ─
+// The rules the lesson, check-in and team follow. Each is a Document (kind program | plan,
+// sourcePath kept as interviews/<path>); every write stores a version, so the nightly
+// snapshot, size cap, revert and restore.sh work on versions instead of files.
+
+/// One saved version of a program/plan document (1 = imported from the file).
+model DocumentVersion {
+  id         Int      @id @default(autoincrement())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version    Int
+  content    String
+  author     String // team | lesson-job | day-review | student | revert | restore | cutover
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@unique([documentId, version])
 }
 
 // ─── The nightly team (was interviews/team/) ──────────────────────────────────
