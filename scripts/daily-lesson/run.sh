@@ -8,9 +8,9 @@
 #       this script uploads each night's program diff and guard notes to the app)
 #
 # The prep app (backend/, SQLite in db/) owns the lessons, DSA tracker, learnings, review queue and
-# check-ins, so the API must be up: this script starts it if needed, backs up the database and
-# writes read-only markdown exports to interviews/exports/ for agents without a shell (lessons.md
-# = the last 7 lessons). Jobs read the API through scripts/prep-api/get.sh; only the lesson job may
+# check-ins, so the API must be up: this script starts it if needed and backs up the database.
+# Jobs read the API through scripts/prep-api/get.sh (the team's read-only members have no shell:
+# the team lead passes them the data in their prompt; there are no exported copies). Only the lesson job may
 # write: its lesson (lesson-save.sh) and review-queue calls (lesson-write.sh). After the lesson job,
 # other new markdown is synced into the app's documents.
 #
@@ -30,7 +30,6 @@ set -euo pipefail
 PROJECT_DIR="/mnt/Data/users/Desktop/preparation"
 DRAFT_DIR="$PROJECT_DIR/temp/lessons"
 TEAM_DRAFT_DIR="$PROJECT_DIR/temp/team"
-EXPORT_DIR="$PROJECT_DIR/interviews/exports"
 API_HEALTH="http://127.0.0.1:9120/health"
 API_URL="http://127.0.0.1:9120/api/v1"
 KEEP_DB_BACKUPS=14
@@ -55,23 +54,24 @@ RETIRED=(
   "interviews/system-design/hld/backend-systems.md" "interviews/system-design/hld/frontend-system-design.md"
   "interviews/system-design/daily-stories.md" "interviews/system-design/stories/**"
   "interviews/days/**" "interviews/team/**" "interviews/program/**" "interviews/plan/**" "job-search/**"
-  "interviews/system-design/**" "interviews/research/**"
+  "interviews/system-design/**" "interviews/research/**" "interviews/dsa/**"
+  "interviews/self/**" "interviews/exports/**"
 )
 # Paths no job may write (enforced by Claude Code's permission rules, relative to PROJECT_DIR).
 PROTECTED_COMMON=(
   "CLAUDE.md" "${RETIRED[@]}"
-  "interviews/exports/**" "db/**" "backend/**" "frontend/**"
-  "interviews/self/**" "clg/**" "scripts/**"
+  "db/**" "backend/**" "frontend/**" "clg/**" "scripts/**"
   ".claude/settings.json" ".claude/settings.local.json" ".claude/skills/team-lead/guardrails.md"
 )
 PROTECTED_LESSON=( ".claude/**" "temp/team/**" )   # the lesson job doesn't change the program (lesson-write.sh allows only the learner profile's log)
 PROTECTED_TEAM=( "temp/lessons/**" "lld/**" ".claude/**" )     # never rewrites lessons/check-ins, never touches its own rules
 # Program areas the team may change; checked against the size cap and restored on violation.
-# Files: these folders. In the app: the program files (program/*, plan/*, system-design/*:
-# GET /program/files, versioned), downloaded around each team run and compared with the same
-# diff, cap and revert. The team's research notes (research/* in the app) are only recorded in the diff.
-TEAM_ZONES=( "interviews/dsa" )
-APP_ZONES="program,plan,system-design"
+# Files: these folders (none left: everything moved into the app on 2026-10-29). In the app: the
+# program files (program/*, plan/*, system-design/*, dsa/*: GET /program/files, versioned),
+# downloaded around each team run and compared with the same diff, cap and revert. The team's
+# research notes (research/* in the app) are only recorded in the diff.
+TEAM_ZONES=()
+APP_ZONES="program,plan,system-design,dsa"
 APP_RECORDS="research"
 ALLOWED_AGENT_TOOLS="Read Glob Grep WebSearch WebFetch"
 
@@ -374,21 +374,6 @@ backup_db() {
   ls -1 "$dir"/app-????-??-??.db 2>/dev/null | head -n -"$KEEP_DB_BACKUPS" | xargs -r rm -f
 }
 
-# Markdown views of the app's data, for read-only agents (generated: never edit).
-write_exports() {
-  mkdir -p "$EXPORT_DIR"
-  curl -sf --max-time 15 "$API_URL/dsa/export/tracker.md" >"$EXPORT_DIR/dsa-tracker.md" &&
-    curl -sf --max-time 15 "$API_URL/dsa/export/learnings.md" >"$EXPORT_DIR/dsa-learnings.md" &&
-    curl -sf --max-time 15 "$API_URL/review/export.md" >"$EXPORT_DIR/review-queue.md" &&
-    curl -sf --max-time 15 "$API_URL/design/lld/export.md" >"$EXPORT_DIR/lld.md" &&
-    curl -sf --max-time 15 "$API_URL/design/hld/export.md" >"$EXPORT_DIR/hld.md" &&
-    curl -sf --max-time 15 "$API_URL/stories/export.md" >"$EXPORT_DIR/stories.md" &&
-    curl -sf --max-time 15 "$API_URL/documents/lessons/export.md?last=7" >"$EXPORT_DIR/lessons.md" &&
-    curl -sf --max-time 15 "$API_URL/team/export/team.md" >"$EXPORT_DIR/team.md" ||
-    log "exports: failed, agents will read stale copies"
-  # Read-only copies for agents without a shell: exports/program/, plan/, system-design/, research/
-  dump_program "$EXPORT_DIR" "$APP_ZONES,$APP_RECORDS"
-}
 
 sync_documents() {
   local r
@@ -414,10 +399,7 @@ if [[ $force -eq 1 || $lesson_done -eq 0 || $meeting_done -eq 0 ]]; then
     curl -sS -o /dev/null --max-time 8 https://api.anthropic.com && break
     sleep 10
   done
-  if (( api_up )); then
-    backup_db
-    write_exports
-  fi
+  (( api_up )) && backup_db
 fi
 
 # One class at a time (student rule 2026-10-28): DSA, LLD and HLD each get a new class only when
@@ -441,7 +423,6 @@ if [[ -z "$only" || "$only" == lesson ]]; then
     failed=1
   elif run_job lesson; then
     sync_documents
-    write_exports   # the lesson job may have moved review cards; lessons.md gets the new lesson
     (( lesson_built )) &&
       notify-send -a "Daily lesson" "📘 Lesson for $weekday $target is ready" "Open Today: http://localhost:9121" 2>/dev/null || true
   else
@@ -454,7 +435,6 @@ if [[ -z "$only" || "$only" == team ]]; then
     failed=1
   else
     run_job team || failed=1
-    write_exports   # team.md gets tonight's records
   fi
 fi
 exit $failed

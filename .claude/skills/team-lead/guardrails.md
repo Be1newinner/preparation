@@ -8,7 +8,7 @@
   - `program/*` (lesson rules, lesson template, teaching method, `/day-review` procedure)
   - `plan/*` (future plan days, learner profile, weekly self-check)
   (They were `interviews/program/` and `interviews/plan/` until 2026-10-29; those folders must never be recreated.)
-- `interviews/dsa/README.md`, `interviews/dsa/week-*.md` (only weeks the student hasn't reached yet)
+- `dsa/README.md`, `dsa/week-*.md` in the prep app (only weeks the student hasn't reached yet; was `interviews/dsa/`), the same way as the program files. A new week file reaches the DSA plan only when the student runs `pnpm --dir backend db:import-dsa-plan`.
 - `system-design/*` in the prep app (study material; was `interviews/system-design/`), the same way as the program files (versioned, capped, revertible). Stories are not in it: they're written only through `/stories`.
 - The team records in the prep app, only through `scripts/prep-api/team-write.sh` (meetings, decisions, rejected proposals, needs-you, memory, notes, inbox "handled" notes), with drafts in `temp/team/**`
 - `research/*` in the prep app (research notes; was `interviews/research/`), through `team-write.sh PUT|PATCH /program/files/research/…` (recorded in the nightly diff, not capped)
@@ -17,10 +17,10 @@
 
 - `CLAUDE.md` (the student's own rules)
 - Never recreate the removed tracker files (`interviews/dsa/progress-tracker.md`, `learnings.md`, `interviews/plan/review-queue.md`, `lld/progress-tracker.md`, the LLD/HLD lists, `schedule.md`): their data is in the prep app.
-- **The prep app's data** (DSA / LLD / HLD trackers, learnings and plans, review queue, check-ins in `db/`): the team only reads it, with `scripts/prep-api/get.sh` or the copies in `interviews/exports/`. Only the student's sessions, `/day-review` and the lesson job (review queue and the day's LLD module only) write it.
-- `db/**`, `backend/**`, `frontend/**`, `interviews/exports/**` (the app, its database and generated copies)
+- **The prep app's data** (DSA / LLD / HLD trackers, learnings and plans, review queue, check-ins in `db/`): the team only reads it, with `scripts/prep-api/get.sh` (members get it from the lead, in their prompt). Only the student's sessions, `/day-review` and the lesson job (review queue and the day's LLD module only) write it.
+- `db/**`, `backend/**`, `frontend/**` (the app and its database)
 - Lessons and the student's check-ins are history: they live in the prep app and the team has no write access to them (`temp/lessons/**`, the lesson job's drafts, is protected too)
-- `interviews/self/**`, `lld/**` (the student's code), `clg/**`, and the student's job-search files (`job-search/*` in the prep app; read-only for the team, `team-write.sh` refuses them)
+- `lld/**` (the student's code), `clg/**`, and the student's job-search files (`job-search/*` in the prep app; read-only for the team, `team-write.sh` refuses them)
 - `scripts/**` and **all of `.claude/`**: skills, member agents (they stay read-only), settings, the leader's process and this file. Claude Code itself blocks these in unattended runs.
 
 - The student's inbox messages (the team only adds its "handled" note), the nightly diffs and the running flag (`run.sh` writes those); `interviews/team/**` must never be recreated.

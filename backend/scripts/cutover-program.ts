@@ -23,6 +23,7 @@ const SOURCES: { root: Root; dir: string }[] = [
   { root: "job-search", dir: "job-search" },
   { root: "system-design", dir: "interviews/system-design" },
   { root: "research", dir: "interviews/research" },
+  { root: "dsa", dir: "interviews/dsa" },
 ];
 const present = SOURCES.filter((s) => existsSync(path.join(REPO, s.dir)));
 if (present.length === 0) {

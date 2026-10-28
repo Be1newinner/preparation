@@ -1,5 +1,6 @@
 /**
- * Imports the DSA plan files (interviews/dsa/week-NN-*.md) into the plan tables:
+ * Imports the DSA plan files (dsa/week-NN-*.md in the app's program files; was
+ * interviews/dsa/) into the plan tables:
  * each week's intro, each day's theme and focus note, and the week's problems.
  *
  * Problems already in the tracker (same week + slot) are left alone, so this never
@@ -8,19 +9,17 @@
  *   pnpm db:import-dsa-plan
  */
 import "dotenv/config";
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
 import { prisma } from "@/lib/db.js";
+import { listFiles, readFileText } from "@/features/program/program.service.js";
 
-const DIR = path.resolve(process.cwd(), "../interviews/dsa");
-const files = readdirSync(DIR).filter((f) => /^week-\d+-.+\.md$/.test(f));
+const files = (await listFiles(["dsa"])).map((f) => f.path).filter((p) => /^dsa\/week-\d+-.+\.md$/.test(p));
 
 let weeks = 0;
 let days = 0;
 let added = 0;
 
 for (const file of files) {
-  const md = readFileSync(path.join(DIR, file), "utf8");
+  const md = await readFileText(file);
   const h1 = md.match(/^# Week (\d+) — (.+?)(?: \(\d+ Problems\))?\s*$/m);
   if (!h1) throw new Error(`${file}: no "# Week N — Title" heading`);
   const week = Number(h1[1]);

@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db.js";
 import { AppError } from "@/middlewares/errorHandler.js";
 import { createDocument, updateDocument } from "@/features/documents/documents.service.js";
 import { deleteBody, hashOf, readBody } from "@/features/documents/documents.store.js";
-import { summaryFrom, titleFrom } from "@/features/documents/documents.kinds.js";
+import { summaryFrom, titleFrom, type Kind } from "@/features/documents/documents.kinds.js";
 
 /**
  * The program files (was interviews/program/ and interviews/plan/): the rules the lesson,
@@ -12,17 +12,27 @@ import { summaryFrom, titleFrom } from "@/features/documents/documents.kinds.js"
  * night's changes the way it did with files.
  */
 
-const PATH = /^(program|plan|system-design|research|job-search)\/[A-Za-z0-9][A-Za-z0-9/_-]*\.md$/;
+const PATH = /^(program|plan|system-design|research|job-search|dsa)\/[A-Za-z0-9][A-Za-z0-9/_-]*\.md$/;
 
 /**
  * Roots (all were folders: interviews/<root>/, and the repo's job-search/):
- * - program/, plan/, system-design/: the team's zone. run.sh snapshots, caps and reverts exactly
- *   these, so they are the default everywhere.
+ * - program/, plan/, system-design/, dsa/: the team's zone. run.sh snapshots, caps and reverts
+ *   exactly these, so they are the default everywhere. (dsa/ = the DSA README + week files that
+ *   `pnpm db:import-dsa-plan` reads.)
  * - research/: the team's research notes. Recorded in the nightly diff, never capped or reverted.
  * - job-search/: the student's own. The team can't write it and a revert never touches it.
  */
-export const TEAM_ROOTS = ["program", "plan", "system-design"] as const;
+export const TEAM_ROOTS = ["program", "plan", "system-design", "dsa"] as const;
 export const ALL_ROOTS = [...TEAM_ROOTS, "research", "job-search"] as const;
+/** Document kind of a new file in each root (dsa/ files were imported as "dsa-plan"). */
+const KIND: Record<Root, Kind> = {
+  program: "program",
+  plan: "plan",
+  "system-design": "system-design",
+  dsa: "dsa-plan",
+  research: "research",
+  "job-search": "job-search",
+};
 export type Root = (typeof ALL_ROOTS)[number];
 
 const sourceOf = (rel: string) => (rel.startsWith("job-search/") ? rel : `interviews/${rel}`);
@@ -38,7 +48,7 @@ const whereRoots = (roots: readonly Root[]) => ({
 
 export function checkPath(rel: string) {
   if (!PATH.test(rel) || rel.includes("..") || rel.startsWith("system-design/stories/")) {
-    throw new AppError(`Not a program file: ${rel} (use program/<name>.md, plan/<name>.md or job-search/<name>.md)`, 400);
+    throw new AppError(`Not a program file: ${rel} (use <${ALL_ROOTS.join("|")}>/<name>.md)`, 400);
   }
   return rel;
 }
@@ -79,7 +89,7 @@ export async function writeFile(rel: string, content: string, author: string, no
   }
   const saved = doc
     ? await updateDocument(doc.id, { ...fields, content })
-    : await createDocument({ ...fields, kind: rel.split("/")[0] as Root, format: "md", content, sourcePath: sourceOf(rel) });
+    : await createDocument({ ...fields, kind: KIND[rel.split("/")[0] as Root], format: "md", content, sourcePath: sourceOf(rel) });
   await prisma.document.update({ where: { id: saved.id }, data: { synced: false } });
   const version = (await latestVersion(saved.id)) + 1;
   await prisma.documentVersion.create({ data: { documentId: saved.id, version, content, author, note } });

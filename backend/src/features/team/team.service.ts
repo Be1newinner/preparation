@@ -212,7 +212,7 @@ export async function needsMarkdown() {
   ].join("\n");
 }
 
-/** Everything the team and its read-only members need, in one file (interviews/exports/team.md). */
+/** Everything the team needs, in one file: the lead reads it and passes members the parts they need. */
 export async function teamExport() {
   const [inbox, decisions, needs, memory, notes, meetings] = await Promise.all([
     inboxMarkdown(),

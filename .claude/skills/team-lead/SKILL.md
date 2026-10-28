@@ -31,13 +31,13 @@ Inputs: a **target date**. Scheduled runs are unattended: never ask questions.
 3. Memory: `get.sh /team/docs/memory.md`: what the team has learned so far. Treat it as your long-term memory.
 4. Decisions: `get.sh /team/export/decisions.md` (the D-table + rejected proposals; `get.sh /team/decisions` has each row's `state`), and the verdict guides in `get.sh /team/docs/notes.md`.
 5. Last night's meeting: `get.sh /team/meetings` (the list), then `get.sh /team/meetings/<date>.md` (and a `⚠️ Guard` section if the script reverted anything; learn from it).
-6. Signals: the last 7 lessons (`interviews/exports/lessons.md`, or `get.sh /documents/lessons` for the table and `get.sh /documents/lessons/<date>.md` for one lesson), the DSA tracker's summary + retention data and the learnings headings (`scripts/prep-api/get.sh /dsa/stats`, `/dsa/due`, `/dsa/learnings`), `interviews/plan/learner-profile.md`, the review queue and check-ins (`get.sh /review/cards`, `get.sh "/check-ins?from=…"`), the current plan week.
+6. Signals: the last 7 lessons (`get.sh "/documents/lessons/export.md?last=7"`, or `get.sh /documents/lessons` for the table and `get.sh /documents/lessons/<date>.md` for one lesson), the DSA tracker's summary + retention data and the learnings headings (`scripts/prep-api/get.sh /dsa/stats`, `/dsa/due`, `/dsa/learnings`), `interviews/plan/learner-profile.md`, the review queue and check-ins (`get.sh /review/cards`, `get.sh "/check-ins?from=…"`), the current plan week.
 
 ### 2. Inbox and vetoes
 For each unhandled inbox item: a `VETO D<n>` → revert that decision's changes (they're listed in its row; old versions are in that night's diff: `get.sh /team/changes/<date>.diff`), then `team-write.sh PATCH /team/decisions/<n>` with `{ "status": "**Vetoed** <date>: …" }`. A preference or request → apply it, or record it in `learner-profile.md` → Preferences. Then mark the item handled: `team-write.sh POST /team/inbox/<id>/handled` with `{ "date": "<target>", "response": "<what you did>" }`. The student's word overrides team decisions. Never rewrite the student's own words.
 
 ### 3. Verdicts (did past changes help?)
-For every *Active* decision with Check by ≤ target date: ask **`learning-scientist`** to judge it. Give it the decision row, the promised signal, and the file paths with the data. Verdicts:
+For every *Active* decision with Check by ≤ target date: ask **`learning-scientist`** to judge it. Give it the decision row, the promised signal, and the data itself (fetched with `get.sh`: it can't read the app). Verdicts:
 - ✅ **Kept:** signal met → status *Kept*. Add the lesson to memory.
 - ⚠️ **Unclear:** too little data or partly met → Check by + 7 days. Max twice, then decide.
 - ❌ **Didn't help:** revert it (or replace it with a better variant) tonight, as one of tonight's decisions → status *Reverted*. Add the lesson to memory.
@@ -46,7 +46,7 @@ Say when a verdict is confounded (gap days, overlapping changes).
 ### 4. Convene members
 Pick **2–3 members** for tonight based on the signals (the table above). Rotate so every member reports **at least once a week** (check the meeting history). Call them in parallel with the Agent tool (`subagent_type` = member name). Give each:
 - the target date and the specific question you want answered ("Check-ins show load 'too much' 3 of 5 days: what's causing it and what's the smallest fix?")
-- the file paths they should read (don't paste whole files)
+- **the data they need, pasted into the prompt.** Members have no shell and there are no exported files, so they see only what you give them. Fetch it with `get.sh` and pass the relevant parts, not whole dumps: e.g. the check-in rows of the last 7 days, the lesson sections in question, the decision rows, the memory lines, the program file excerpts (`get.sh /program/files/<path>`). Markdown views that help: `/dsa/export/tracker.md`, `/dsa/export/learnings.md`, `/review/export.md`, `/design/lld/export.md`, `/design/hld/export.md`, `/stories/export.md`, `/team/export/team.md`, `/documents/lessons/export.md?last=7`.
 - a reminder of the report format in their definition.
 
 Each member returns observations with evidence, a diagnosis, and at most 2 proposals (change, files, expected effect, signal + check date, risk, evidence grade), plus objections to the current program or to active experiments.

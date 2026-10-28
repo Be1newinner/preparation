@@ -40,8 +40,8 @@ markdown files.
 - `scripts/prep-api/get.sh <path>`: any GET, e.g. `scripts/prep-api/get.sh /dsa/stats`.
 - `scripts/prep-api/lesson-write.sh METHOD PATH JSON_FILE`: lesson job only. Review-queue writes,
   plus assigning the day's LLD module and marking an untouched one as carried over (see its header).
-- Read-only agents (no shell) read the copies `run.sh` writes before each run:
-  `interviews/exports/dsa-tracker.md`, `dsa-learnings.md`, `review-queue.md`, `lld.md`, `hld.md`.
+- Read-only agents (no shell) can't reach the API and there are no exported copies: the team lead
+  fetches what each member needs with `get.sh` and passes it in the member's prompt.
 
 Responses are `{ "success": true, "message": "…", "data": … }`; errors are
 `{ "success": false, "message": "…" }` with a 4xx status. Dates are `YYYY-MM-DD` strings.
@@ -217,7 +217,7 @@ Lessons, stories, team meetings and the rest are still written as markdown files
 
 ## Team (`/api/v1/team`, the nightly team's records; was `interviews/team/`)
 
-The student writes the inbox on the dashboard (More → Team: a message box and a Veto button per decision). The nightly team writes only through `scripts/prep-api/team-write.sh METHOD PATH FILE` (allow-list in its header; bodies in `temp/team/`, `.md` for notes, `.json` otherwise). `run.sh` alone writes the nightly diffs and the running flag. Read-only agents use `interviews/exports/team.md` (everything below in one file, regenerated each run).
+The student writes the inbox on the dashboard (More → Team: a message box and a Veto button per decision). The nightly team writes only through `scripts/prep-api/team-write.sh METHOD PATH FILE` (allow-list in its header; bodies in `temp/team/`, `.md` for notes, `.json` otherwise). `run.sh` alone writes the nightly diffs and the running flag. Read-only members get what they need from the team lead, in their prompt (`GET /team/export/team.md` is everything below in one file).
 
 | Need | Call |
 |---|---|
@@ -234,7 +234,7 @@ The student writes the inbox on the dashboard (More → Team: a message box and 
 
 ## Program files (`/api/v1/program`, versioned; was `interviews/program/` and `interviews/plan/`)
 
-A file is its path under the old `interviews/` folder: `program/daily-lesson.md`, `program/lesson-template.md`, `plan/learner-profile.md`, `plan/weeks/week-03.md`. Any `interviews/program/X` / `interviews/plan/X` in a rule means that file. Every write stores a version with its author, so `run.sh` can snapshot, cap (500 lines), diff and revert the team's changes, and `restore.sh <date>` can undo a night. Read-only copies for agents: `interviews/exports/program/`, `interviews/exports/plan/` (regenerated each run).
+A file is its path under the old `interviews/` folder: `program/daily-lesson.md`, `program/lesson-template.md`, `plan/learner-profile.md`, `plan/weeks/week-03.md`. Any `interviews/program/X` / `interviews/plan/X` in a rule means that file. Every write stores a version with its author, so `run.sh` can snapshot, cap (500 lines), diff and revert the team's changes, and `restore.sh <date>` can undo a night. There are no exported copies (the `interviews/` folder is gone): read-only members get excerpts from the team lead.
 
 | Need | Call |
 |---|---|
