@@ -6,6 +6,10 @@
 #   PUT   /review/state/<key>            e.g. review.last-processed-check-in
 #   POST  /design/lld/sessions           assign the day's LLD module (verdict "pending")
 #   PATCH /design/lld/sessions/<n>       mark an untouched pending module "skipped" (carried over)
+#   POST  /stories                       a new system design story (number, shown 1, ⏳ skipped)
+#   POST  /stories/<n>/shown             a skipped story repeated in the lesson: +1 shown
+#   POST  /stories/ideas, DELETE /stories/ideas/<id>   the backlog of future topics
+# Write-ups (status → written) are the student's: only interactive sessions add them.
 # Anything else (DSA, check-ins, documents, HLD, plans, learnings) is refused, so the job
 # keeps the queue and the LLD schedule up to date but never touches the student's record.
 #
@@ -24,6 +28,9 @@ case "$method $path" in
   "PUT /review/state/"*) [[ "$path" =~ ^/review/state/[a-z0-9.-]+$ ]] && allowed=1 ;;
   "POST /design/lld/sessions") allowed=1 ;;
   "PATCH /design/lld/sessions/"*) [[ "$path" =~ ^/design/lld/sessions/[0-9]+$ ]] && allowed=1 ;;
+  "POST /stories" | "POST /stories/ideas") allowed=1 ;;
+  "POST /stories/"*"/shown") [[ "$path" =~ ^/stories/[0-9]+/shown$ ]] && allowed=1 ;;
+  "DELETE /stories/ideas/"*) [[ "$path" =~ ^/stories/ideas/[0-9]+$ ]] && allowed=1 ;;
 esac
 if (( ! allowed )); then
   echo "Refused: $method $path is not a write the lesson job may make. See the header of $0." >&2

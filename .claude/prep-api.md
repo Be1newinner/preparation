@@ -15,7 +15,8 @@ don't recreate them.
 | Spaced review queue (Leitner cards) | `/api/v1/review/*` | `interviews/plan/review-queue.md` |
 | Evening check-ins | `/api/v1/check-ins/*` | the "🌙 Tonight's check-in" section of a lesson |
 | Lessons, stories, meetings, guides… (long text) | markdown in the repo, synced into `/api/v1/documents` | — (still written as files) |
-| Team records, learner profile, daily-stories log | still markdown | — (not moved yet) |
+| Daily system design stories (log, bodies, write-ups, backlog) | `/api/v1/stories/*` | `interviews/system-design/daily-stories.md`, `stories/*.md` |
+| Team records, learner profile | still markdown | — (not moved yet) |
 
 Dashboard: http://localhost:3000 · API docs (Swagger): http://127.0.0.1:8005/docs
 
@@ -124,6 +125,24 @@ Both tracks have the same three parts: **plan** (problems: LLD builds #1–22, H
 Verdicts: `interview-ready` (✅ works, edge cases, extensible, clean names) · `works-but` (🟡 say what)
 · `wrong` (❌) · `pending` (⬜ assigned) · `skipped` (⬜ not attempted, carried over).
 
+## Daily system design stories (`/api/v1/stories`)
+
+The app does the bookkeeping: numbering, +1 shown, the `## ✍️ My write-up` heading, status.
+
+| Need | Call |
+|---|---|
+| The log (number, date, title, takeaway, status, shownCount, lastShown) | `GET /stories` · only ⏳ ones: `GET /stories?status=skipped` |
+| Which story to repeat today (null = pick a new topic) | `GET /stories/next-repeat?exclude=<numbers already in today's lesson>` |
+| One story with its full body | `GET /stories/<n>` |
+| Repeated it | `POST /stories/<n>/shown` `{ "date" }` |
+| The student wrote it up (their words, verbatim) | `POST /stories/<n>/write-up` `{ "date", "text", "feedback" }` → status written |
+| Follow-up answers asked for later | `POST /stories/<n>/append` `{ "markdown" }` |
+| New story | `POST /stories` `{ "date", "title", "category", "takeaway", "content", "ideaId"? }` |
+| Backlog of future topics | `GET /stories/ideas` · `POST /stories/ideas` `{ "topic" }` · `DELETE /stories/ideas/<id>` |
+| Log + backlog as markdown | `GET /stories/export.md` |
+
+Link a story from markdown as `[story](/doc/<id>)` (the `id` is in every response).
+
 ## DSA plan
 
 `GET /api/v1/dsa/plan`: every week with its intro, each day's theme and focus note, and the
@@ -138,7 +157,7 @@ problems in plan order. A new week's file (`interviews/dsa/week-NN-*.md`) is imp
 | All cards (add `includeRetired=true` for retired ones) | `GET /api/v1/review/cards` |
 | One card with its answer history | `GET /api/v1/review/cards/Q12` |
 | Record an answer: the API moves the box and sets Next due (✅ up one box, 🟡/❌ → box 1, box 5 ✅ → retired) | `POST /api/v1/review/cards/Q12/results` `{ "result": "correct" \| "partial" \| "missed", "date": "…", "source": "day-review quiz" }` |
-| Add a card (code defaults to the next Q number, due tomorrow) | `POST /api/v1/review/cards` `{ "cue": "…", "type": "SD", "sourceMd": "[story](../system-design/stories/….md)" }` |
+| Add a card (code defaults to the next Q number, due tomorrow) | `POST /api/v1/review/cards` `{ "cue": "…", "type": "SD", "sourceMd": "[story](/doc/<story id>)" }` |
 | Put a card on hold / edit it | `PATCH /api/v1/review/cards/Q12` `{ "holdNote": "until LC 205 is solved", "nextDue": null }` |
 | "Last processed check-in" marker | `GET` / `PUT /api/v1/review/state/review.last-processed-check-in` `{ "value": "2026-10-28 (…)" }` |
 

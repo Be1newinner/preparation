@@ -49,6 +49,7 @@ RETIRED=(
   "lld/progress-tracker.md" "interviews/system-design/schedule.md"
   "interviews/system-design/lld/backend-builds.md" "interviews/system-design/lld/frontend-builds.md"
   "interviews/system-design/hld/backend-systems.md" "interviews/system-design/hld/frontend-system-design.md"
+  "interviews/system-design/daily-stories.md" "interviews/system-design/stories/**"
 )
 # Paths no job may write (enforced by Claude Code's permission rules, relative to PROJECT_DIR).
 PROTECTED_COMMON=(
@@ -170,7 +171,10 @@ changed_lines() {  # changed lines in the team zones vs the snapshot
 restore_zones() {
   local snap=$1 z r retired=()
   # Retired files must not come back from an older snapshot (excluded by file name).
-  for r in "${RETIRED[@]}"; do retired+=(--exclude "$(basename "$r")"); done
+  # "dir/**" → exclude the folder by name ("stories/"); a file → its name. (basename of "**" would match everything.)
+  for r in "${RETIRED[@]}"; do
+    if [[ $r == */\*\* ]]; then retired+=(--exclude "$(basename "${r%/\*\*}")/"); else retired+=(--exclude "$(basename "$r")"); fi
+  done
   # The team can't write protected files, so any change there is the student's: keep it.
   for z in "${TEAM_ZONES[@]}"; do
     [[ -d "$snap/$z" ]] && rsync -a --delete "${retired[@]}" --exclude settings.json \
@@ -301,7 +305,8 @@ write_exports() {
     curl -sf --max-time 15 "$API_URL/dsa/export/learnings.md" >"$EXPORT_DIR/dsa-learnings.md" &&
     curl -sf --max-time 15 "$API_URL/review/export.md" >"$EXPORT_DIR/review-queue.md" &&
     curl -sf --max-time 15 "$API_URL/design/lld/export.md" >"$EXPORT_DIR/lld.md" &&
-    curl -sf --max-time 15 "$API_URL/design/hld/export.md" >"$EXPORT_DIR/hld.md" ||
+    curl -sf --max-time 15 "$API_URL/design/hld/export.md" >"$EXPORT_DIR/hld.md" &&
+    curl -sf --max-time 15 "$API_URL/stories/export.md" >"$EXPORT_DIR/stories.md" ||
     log "exports: failed, agents will read stale copies"
 }
 

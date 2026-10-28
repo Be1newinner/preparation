@@ -157,6 +157,7 @@ export async function createDocument(dto: CreateDocumentDto) {
       contentPath,
       contentHash: hashOf(body),
       sourcePath: dto.sourcePath ?? null,
+      synced: Boolean(dto.sourcePath), // created through the API = owned by the database
       lesson: details.lesson
         ? {
             create: {
@@ -318,6 +319,10 @@ export async function syncFromRepo() {
       result.created++;
       continue;
     }
+    if (!existing.synced) {
+      result.skipped++; // the database owns it now; a leftover file must not overwrite it
+      continue;
+    }
     // A story's status/shown count changes in the log, not in its own file
     const s = existing.story;
     const storyChanged =
@@ -336,7 +341,7 @@ export async function syncFromRepo() {
   // Files that stopped being documents because their data moved into tables
   // (e.g. the daily-stories log → Story columns): drop the copies, the files stay in the repo.
   const imported = await prisma.document.findMany({
-    where: { sourcePath: { not: null } },
+    where: { sourcePath: { not: null }, synced: true },
     select: { id: true, sourcePath: true, contentPath: true },
   });
   const retired = imported.filter((d) => classify(d.sourcePath!) === null);

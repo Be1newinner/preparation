@@ -60,6 +60,7 @@ const RULES: [RegExp, Kind][] = [
 export function classify(sourcePath: string): Kind | null {
   if (SKIP.has(sourcePath) || !sourcePath.endsWith(".md")) return null;
   if (sourcePath.startsWith("interviews/exports/")) return null; // generated copies of app data
+  if (sourcePath.startsWith("interviews/system-design/stories/")) return null; // stories are written through /stories
   return RULES.find(([re]) => re.test(sourcePath))?.[1] ?? null;
 }
 

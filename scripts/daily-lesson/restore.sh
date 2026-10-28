@@ -14,7 +14,7 @@ ZONES=( "interviews/program" "interviews/plan" "interviews/dsa" "interviews/syst
 PROTECTED=( ".claude/skills/team-lead/guardrails.md" )
 # Deleted on 2026-10-28 (their data is in the prep app's database): never restore them from a snapshot.
 RETIRED_NAMES=( progress-tracker.md learnings.md review-queue.md schedule.md backend-builds.md frontend-builds.md
-  backend-systems.md frontend-system-design.md )
+  backend-systems.md frontend-system-design.md daily-stories.md stories/ )
 retired=(); for r in "${RETIRED_NAMES[@]}"; do retired+=(--exclude "$r"); done
 
 if [[ $# -eq 0 ]]; then ls -1 "$SNAP_DIR" 2>/dev/null || echo "No snapshots yet."; exit 0; fi

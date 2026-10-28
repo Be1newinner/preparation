@@ -28,7 +28,8 @@
     "db:sync-docs": "tsx scripts/sync-documents.ts",
     "db:import-review": "tsx scripts/import-review.ts",
     "db:import-design": "tsx scripts/import-design.ts",
-    "db:import-dsa-plan": "tsx scripts/import-dsa-plan.ts"
+    "db:import-dsa-plan": "tsx scripts/import-dsa-plan.ts",
+    "db:cutover-stories": "tsx scripts/cutover-stories.ts"
   },
   "keywords": [
     "express-type",

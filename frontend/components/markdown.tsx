@@ -81,6 +81,7 @@ export function Markdown({ children, basePath }: { children: string; basePath?: 
 /** Maps a relative repo link to a dashboard route; returns null for external links. */
 function toDashboardHref(href: string, basePath?: string): string | null {
   if (/^[a-z]+:/i.test(href) || href.startsWith("#")) return href.startsWith("#") ? href : null;
+  if (href.startsWith("/")) return href; // already a dashboard route, e.g. /doc/<id>
   if (!basePath) return null;
   const [file, hash] = href.split("#");
   const parts = basePath.split("/").slice(0, -1); // directory of the current file

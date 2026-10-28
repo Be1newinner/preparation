@@ -23,7 +23,8 @@ model Document {
   format      String       @default("md") // md | json
   contentPath String // file name inside db/jsons/, e.g. "clx….md"
   contentHash String // sha256 of the body, to skip unchanged files on sync
-  sourcePath  String?      @unique // repo path it was imported from (until the original is deleted)
+  sourcePath  String?      @unique // repo path it was imported from (kept after the file is deleted, for old links)
+  synced      Boolean      @default(true) // true = the repo file is the source (sync updates it); false = the database owns it
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   lesson      Lesson?
@@ -72,6 +73,17 @@ model Story {
   takeaway   String? // one-line takeaway from the log
   status     String   @default("skipped") // skipped (⏳) | written (the student wrote it up)
   shownCount Int      @default(0) // times it has been presented
+  lastShown  String? // YYYY-MM-DD it was last presented
+  writtenAt  String? // YYYY-MM-DD the student's write-up was added
+}
+
+/// A future story topic (the backlog). Picked only when no story is ⏳ skipped.
+model StoryIdea {
+  id        Int      @id @default(autoincrement())
+  topic     String // e.g. "WhatsApp message delivery and ordering (ack states, offline queue)"
+  usedOn    String? // YYYY-MM-DD it became a story; null = still in the backlog
+  storyId   String? // the Document it became
+  createdAt DateTime @default(now())
 }
 
 /// A nightly team meeting (interviews/team/meetings/YYYY-MM-DD.md).

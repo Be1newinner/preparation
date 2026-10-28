@@ -4,6 +4,7 @@ import { documentsRouter } from "@/features/documents/documents.route.js";
 import { reviewRouter } from "@/features/review/review.route.js";
 import { checkInsRouter } from "@/features/checkins/checkins.route.js";
 import { designRouter } from "@/features/design/design.route.js";
+import { storiesRouter } from "@/features/stories/stories.route.js";
 
 /**
  * Central API Router
@@ -22,3 +23,4 @@ apiRouter.use("/documents", documentsRouter);
 apiRouter.use("/review", reviewRouter);
 apiRouter.use("/check-ins", checkInsRouter);
 apiRouter.use("/design", designRouter);
+apiRouter.use("/stories", storiesRouter);

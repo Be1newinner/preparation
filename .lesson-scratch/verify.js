@@ -1,0 +1,16 @@
+const sub=(a,k)=>{let c=0;for(let i=0;i<a.length;i++){let s=0;for(let j=i;j<a.length;j++){s+=a[j];if(s===k)c++}}return c};
+console.log("560",sub([1,1,1],2),sub([1,2,3],3),sub([3],3),sub([1,-1,0],0),sub([0,0,0],0),sub([1,2,1,-2,3],3));
+const trap=h=>{let w=0;for(let i=0;i<h.length;i++){let l=Math.max(...h.slice(0,i+1)),r=Math.max(...h.slice(i));w+=Math.min(l,r)-h[i]}return w};
+console.log("42",trap([0,1,0,2,1,0,1,3,2,1,2,1]),trap([4,2,0,3,2,5]),trap([1,0]),trap([3,0,2,0,3]),trap([5,4,3,2,1]));
+const k=a=>{let b=-Infinity;for(let i=0;i<a.length;i++){let s=0;for(let j=i;j<a.length;j++){s+=a[j];b=Math.max(b,s)}}return b};
+console.log("53",k([-2,1,-3,4,-1,2,1,-5,4]),k([1,2]),k([5,-10,3,4]),k([-3,-1,-2]));
+const iso=(s,t)=>{const a=new Map(),b=new Map();for(let i=0;i<s.length;i++){if(a.has(s[i])&&a.get(s[i])!==t[i])return false;if(b.has(t[i])&&b.get(t[i])!==s[i])return false;a.set(s[i],t[i]);b.set(t[i],s[i])}return true};
+console.log("205",iso("egg","add"),iso("foo","bar"),iso("paper","title"),iso("badc","baba"),iso("a","a"),iso("ab","aa"));
+const inter=(x,y)=>[...new Set(x.filter(v=>y.includes(v)))];
+console.log("349",JSON.stringify([inter([1,2,2,1],[2,2]),inter([4,9,5],[9,4,9,8,4]),inter([1,2,3],[4,5]),inter([0,0],[0]),inter([3],[3,3,3])]));
+console.log("--- predict ---");
+console.log(JSON.stringify([undefined, () => 1, NaN]));
+console.log(JSON.stringify({ a: 1, b: 2 }) === JSON.stringify({ b: 2, a: 1 }));
+const m = new Map([[NaN, "x"]]);
+console.log(m.get(NaN), [NaN].includes(NaN), [NaN].indexOf(NaN));
+console.log(process.version);
