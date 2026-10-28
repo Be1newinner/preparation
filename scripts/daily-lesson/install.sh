@@ -10,7 +10,7 @@ chmod +x "$here/run.sh"
 
 cat > "$unit_dir/daily-lesson.service" <<EOF
 [Unit]
-Description=Generate the SDE-2 daily lesson (interviews/days)
+Description=Generate the SDE-2 daily lesson (saved in the prep app)
 
 [Service]
 Type=oneshot

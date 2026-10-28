@@ -15,4 +15,5 @@ export const KIND_LABELS: Record<string, string> = {
   note: "Notes",
 };
 
-export const kindHref = (kind: string) => (kind === "lesson" ? "/lessons" : `/library/${kind}`);
+export const kindHref = (kind: string) =>
+  kind === "lesson" ? "/lessons" : kind === "team" || kind === "team-meeting" ? "/team" : `/library/${kind}`;

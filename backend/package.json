@@ -29,7 +29,9 @@
     "db:import-review": "tsx scripts/import-review.ts",
     "db:import-design": "tsx scripts/import-design.ts",
     "db:import-dsa-plan": "tsx scripts/import-dsa-plan.ts",
-    "db:cutover-stories": "tsx scripts/cutover-stories.ts"
+    "db:cutover-stories": "tsx scripts/cutover-stories.ts",
+    "db:cutover-lessons": "tsx scripts/cutover-lessons.ts",
+    "db:cutover-team": "tsx scripts/cutover-team.ts"
   },
   "keywords": [
     "express-type",

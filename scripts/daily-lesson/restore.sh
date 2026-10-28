@@ -33,5 +33,11 @@ tmp=$(mktemp -d); for p in "${PROTECTED[@]}"; do mkdir -p "$tmp/$(dirname "$p")"
 for z in "${ZONES[@]}"; do rsync -a --delete "${retired[@]}" "$snap/$z/" "$PROJECT_DIR/$z/"; done
 for p in "${PROTECTED[@]}"; do cp "$tmp/$p" "$PROJECT_DIR/$p"; done; rm -rf "$tmp"
 
-echo "- $(date +%F): you restored program areas to the snapshot before the $1 team run (restore.sh)." >> "$PROJECT_DIR/interviews/team/inbox.md"
-echo "Done. Logged in interviews/team/inbox.md so the team knows."
+# Tell the team through its inbox in the prep app (there is no interviews/team/inbox.md any more)
+msg="You restored program areas to the snapshot before the $1 team run (restore.sh)."
+if curl -sf --max-time 10 -X POST -H 'Content-Type: application/json' -d "{\"text\":\"$msg\"}" \
+  "${PREP_API_URL:-http://127.0.0.1:9120/api/v1}/team/inbox" >/dev/null; then
+  echo "Done. Logged in the team inbox (dashboard → More → Team) so the team knows."
+else
+  echo "Done. The app is down, so tell the team yourself on the dashboard's Team page: \"$msg\""
+fi

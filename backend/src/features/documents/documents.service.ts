@@ -109,7 +109,41 @@ export async function listLessons() {
   }));
 }
 
+/** A lesson's markdown by date, or the newest one ("latest": what today.md used to show). */
+export async function lessonMarkdown(ref: string) {
+  const doc = await prisma.document.findFirst({
+    where: { kind: "lesson", ...(ref === "latest" ? {} : { date: ref }) },
+    orderBy: { date: "desc" },
+  });
+  if (!doc) throw new AppError(ref === "latest" ? "No lessons yet" : `No lesson for ${ref}`, 404);
+  return readBody(doc.contentPath);
+}
+
+/** The newest `last` lessons, oldest first, as one markdown file (for agents without a shell). */
+export async function lessonsExport(last: number) {
+  const docs = await prisma.document.findMany({ where: { kind: "lesson" }, orderBy: { date: "desc" }, take: last });
+  const bodies = await Promise.all(docs.reverse().map((d) => readBody(d.contentPath)));
+  return [`<!-- Generated from the prep app: the last ${docs.length} lessons, oldest first. Do not edit. -->`, ...bodies].join(
+    "\n\n---\n\n"
+  );
+}
+
 // ─── Write ────────────────────────────────────────────────────────────────────
+
+/**
+ * Saves the lesson for `date` from its markdown (the lesson job and /daily-lesson write through
+ * this, not a file). Its columns and problems come from the markdown, as the old sync did; the
+ * database owns it (synced = false). The old repo path is kept so relative links still resolve.
+ */
+export async function saveLesson(date: string, markdown: string) {
+  const fields = { title: titleFrom(markdown, `${date}-lesson.md`), summary: summaryFrom(markdown), lesson: lessonFields(markdown) };
+  const existing = await prisma.document.findFirst({ where: { kind: "lesson", date } });
+  const id = existing
+    ? (await updateDocument(existing.id, { ...fields, content: markdown })).id
+    : (await createDocument({ ...fields, kind: "lesson", format: "md", date, content: markdown, sourcePath: `interviews/days/${date}-lesson.md` })).id;
+  await prisma.document.update({ where: { id }, data: { synced: false } });
+  return present(await findOrThrow(id));
+}
 
 /** Marks a lesson read on `date` (the dashboard's "Mark as read"), or unread with null. */
 export async function setLessonRead(id: string, readAt: string | null) {
@@ -262,7 +296,7 @@ async function storyLog(): Promise<Map<string, Omit<StoryFields, "category">>> {
 }
 
 /** "# Wednesday 2026-10-28 · Week 3, Day 1: new week" → weekday, week, day, topic. */
-function lessonFields(markdown: string): LessonFields {
+export function lessonFields(markdown: string): LessonFields {
   const h1 = markdown.match(/^# (.+)$/m)?.[1] ?? "";
   const weekday = h1.match(/^(\w+day)\b/)?.[1] ?? "";
   const week = h1.match(/Week (\d+)/)?.[1];
@@ -296,7 +330,7 @@ function lessonFields(markdown: string): LessonFields {
 }
 
 const storyCategory = (markdown: string) => markdown.match(/\*\*Category:\*\*\s*(.+)$/m)?.[1].trim() ?? null;
-const meetingPresent = (markdown: string) => markdown.match(/\*\*Present:\*\*\s*([^·\n]+)/)?.[1].trim() ?? "";
+export const meetingPresent = (markdown: string) => markdown.match(/\*\*Present:\*\*\s*([^·\n]+)/)?.[1].trim() ?? "";
 
 /**
  * Imports every markdown file under SOURCE_ROOTS (one document per file) and

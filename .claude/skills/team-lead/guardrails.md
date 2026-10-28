@@ -8,7 +8,8 @@
 - `interviews/plan/**` (future plan days, learner profile, review queue)
 - `interviews/dsa/README.md`, `interviews/dsa/week-*.md` (only weeks the student hasn't reached yet)
 - `interviews/system-design/**` (study material, schedules, backlog)
-- `interviews/team/**`, `interviews/research/**` (team records)
+- The team records in the prep app, only through `scripts/prep-api/team-write.sh` (meetings, decisions, rejected proposals, needs-you, memory, notes, inbox "handled" notes), with drafts in `temp/team/**`
+- `interviews/research/**` (research notes)
 
 ## 2. Protected (never edit; writes are blocked)
 
@@ -16,11 +17,13 @@
 - Never recreate the removed tracker files (`interviews/dsa/progress-tracker.md`, `learnings.md`, `interviews/plan/review-queue.md`, `lld/progress-tracker.md`, the LLD/HLD lists, `schedule.md`): their data is in the prep app.
 - **The prep app's data** (DSA / LLD / HLD trackers, learnings and plans, review queue, check-ins in `db/`): the team only reads it, with `scripts/prep-api/get.sh` or the copies in `interviews/exports/`. Only the student's sessions, `/day-review` and the lesson job (review queue and the day's LLD module only) write it.
 - `db/**`, `backend/**`, `frontend/**`, `interviews/exports/**` (the app, its database and generated copies)
-- `interviews/days/**` (lessons and the student's check-ins are history)
+- Lessons and the student's check-ins are history: they live in the prep app and the team has no write access to them (`temp/lessons/**`, the lesson job's drafts, is protected too)
 - `interviews/self/**`, `lld/**` (the student's code), `job-search/**`, `clg/**`
 - `scripts/**` and **all of `.claude/`**: skills, member agents (they stay read-only), settings, the leader's process and this file. Claude Code itself blocks these in unattended runs.
 
-If a good idea needs a protected file changed, write it in `interviews/team/needs-you.md` with a one-line reason. Never block on it: pick the best change you *can* make.
+- The student's inbox messages (the team only adds its "handled" note), the nightly diffs and the running flag (`run.sh` writes those); `interviews/team/**` must never be recreated.
+
+If a good idea needs a protected file changed, add it to needs-you (`team-write.sh POST /team/needs`) with a one-line reason. Never block on it: pick the best change you *can* make.
 
 ## 3. Hard rules
 
@@ -29,7 +32,7 @@ If a good idea needs a protected file changed, write it in `interviews/team/need
 3. **One experiment per area at a time** (DSA practice / SD / LLD / lesson format / habits / review system), so verdicts aren't confounded. At most **4 active experiments** in total.
 4. **Every change is measurable:** a signal from the tracker, check-ins or review queue, and a check date (7–21 days).
 5. **Workload ceiling:** never raise the daily plan above the student's budget in `learner-profile.md` (~4 h weekdays, light Sunday). New things replace old things, they don't stack.
-6. **The student's word wins:** anything in `interviews/team/inbox.md` (a veto, a preference, a request) overrides team decisions. `VETO D<n>` → revert that decision first thing, mark it *Vetoed*, and don't re-propose it without new evidence *and* a note in the inbox reply.
+6. **The student's word wins:** anything in the team inbox (`get.sh /team/export/inbox.md`; the student writes it on the dashboard's Team page: a veto, a preference, a request) overrides team decisions. `VETO D<n>` → revert that decision first thing, mark it *Vetoed*, and don't re-propose it without new evidence *and* a note in the inbox reply.
 7. **The plan's core never changes:** JS/TS only, the SDE-2 bar, the two gates (DSA + machine coding), the skip list, and review → log → learn. The interview date and target companies are the student's decisions.
 8. **Nothing outside the project:** no messages, emails, posts, sign-ups, purchases or applications on the student's behalf. Web use is for reading only.
 9. **No secrets or personal data** in web searches (no name, email, employer, salary).

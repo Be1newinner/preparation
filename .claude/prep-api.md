@@ -14,10 +14,12 @@ don't recreate them.
 | HLD: plan (15 systems), tracker (sessions), learnings | `/api/v1/design/hld/*` | `interviews/system-design/hld/*.md`, `schedule.md` |
 | Spaced review queue (Leitner cards) | `/api/v1/review/*` | `interviews/plan/review-queue.md` |
 | Evening check-ins | `/api/v1/check-ins/*` | the "🌙 Tonight's check-in" section of a lesson |
-| Lessons, stories, meetings, guides… (long text) | markdown in the repo, synced into `/api/v1/documents` | — (still written as files) |
+| Daily lessons | `/api/v1/documents/lessons/*` (see Documents) | `interviews/days/*.md`, `today.md` |
+| Team: inbox, decisions, rejected proposals, needs-you, meetings, memory, nightly diffs | `/api/v1/team/*` (see Team) | `interviews/team/**` |
+| Plans, program rules, research, guides… (long text) | markdown in the repo, synced into `/api/v1/documents` | — (still written as files) |
 | Daily system design stories (log, bodies, write-ups, backlog) | `/api/v1/stories/*` | `interviews/system-design/daily-stories.md`, `stories/*.md` |
 | Schedulers (systemd timers / cron for this repo) and the lesson gate (one class at a time per DSA / LLD / HLD) | `GET /api/v1/scheduler`, `GET /api/v1/scheduler/gate?date=YYYY-MM-DD` (read live, nothing stored) | — |
-| Team records, learner profile | still markdown | — (not moved yet) |
+| Learner profile | still markdown | — (not moved yet) |
 
 Dashboard: http://localhost:9121 · API docs (Swagger): http://127.0.0.1:9120/docs
 
@@ -203,7 +205,26 @@ Lessons, stories, team meetings and the rest are still written as markdown files
 | Need | Call |
 |---|---|
 | Lessons table: per lesson its problems and whether each was solved | `GET /api/v1/documents/lessons` |
+| One lesson's markdown (lessons live only here; no `interviews/days/`) | `GET /api/v1/documents/lessons/<date>.md`, `…/latest.md` (newest), `…/export.md?last=7` (newest 7 in one file) |
+| Save a lesson (replaces that date's lesson; its problems and columns come from the markdown) | `scripts/prep-api/lesson-save.sh <date> temp/lessons/<date>-lesson.md` (refuses < 4000 bytes or no "Check-in done"), i.e. `PUT /api/v1/documents/lessons/<date>` with `Content-Type: text/markdown` |
 | Mark a lesson read / unread (dashboard button; `readAt` shows in the lessons table) | `POST /api/v1/documents/<id>/read` `{ "readAt": "YYYY-MM-DD" }` or `{ "readAt": null }` |
 | Documents of a kind (`lesson`, `story`, `team-meeting`, `plan`, …), stories by status | `GET /api/v1/documents?kind=story&status=skipped` |
 | One document with its body | `GET /api/v1/documents/<id>` or `GET /api/v1/documents/by-source?path=interviews/…md` |
 | Import new/changed markdown now | `POST /api/v1/documents/sync` |
+
+## Team (`/api/v1/team`, the nightly team's records; was `interviews/team/`)
+
+The student writes the inbox on the dashboard (More → Team: a message box and a Veto button per decision). The nightly team writes only through `scripts/prep-api/team-write.sh METHOD PATH FILE` (allow-list in its header; bodies in `temp/team/`, `.md` for notes, `.json` otherwise). `run.sh` alone writes the nightly diffs and the running flag. Read-only agents use `interviews/exports/team.md` (everything below in one file, regenerated each run).
+
+| Need | Call |
+|---|---|
+| Everything at once (inbox, memory, decisions + rejected, notes, needs-you, last meeting) | `GET /team/export/team.md` (or `decisions.md`, `inbox.md`, `needs.md`) |
+| Inbox (each item: `id`, `date`, `text`, `handledAt`, `response`) | `GET /team/inbox`; the student: `POST /team/inbox` `{ "text" }` |
+| Mark an inbox item handled (team) | `POST /team/inbox/<id>/handled` `{ "date", "response" }` |
+| Decisions D<n> (cells in markdown; `state` = active / kept / reverted / vetoed / unclear, from `status`) | `GET /team/decisions`; `POST /team/decisions` `{ "date", "decision", "proposedBy", "evidence", "filesChanged", "signal", "checkBy", "status" }` (next D<n>); `PATCH /team/decisions/<n>` |
+| Rejected proposals | `GET /team/rejected`; `POST /team/rejected` `{ "date", "proposal", "by", "whyNot" }` |
+| Needs you | `GET /team/needs`; `POST /team/needs` `{ "date", "what", "why" }`; `PATCH /team/needs/<id>` `{ "status", "open" }` |
+| Meeting notes | `GET /team/meetings` (list), `GET /team/meetings/<date>.md`; `PUT /team/meetings/<date>` (text/markdown, replaces); `POST /team/meetings/<date>/append` (run.sh guard notes) |
+| Team memory, decision notes (verdict guides), README | `GET /team/docs/memory.md`, `notes.md`, `readme.md`; `PUT /team/docs/memory` or `/notes` (text/markdown, whole file) |
+| Nightly program diffs (for reverts and vetoes) | `GET /team/changes`, `GET /team/changes/<date>.diff`; `PUT /team/changes/<date>` (run.sh) |
+| Is the team running (`/day-review` waits) | `GET /team/status` → `{ "running", "since" }`; `PUT /team/status` `{ "running" }` (run.sh) |

@@ -37,7 +37,6 @@ const SKIP = new Set([
   "interviews/system-design/hld/backend-systems.md",
   "interviews/system-design/hld/frontend-system-design.md",
   "interviews/system-design/schedule.md",
-  "interviews/days/today.md",
 ]);
 
 const RULES: [RegExp, Kind][] = [
@@ -61,6 +60,8 @@ export function classify(sourcePath: string): Kind | null {
   if (SKIP.has(sourcePath) || !sourcePath.endsWith(".md")) return null;
   if (sourcePath.startsWith("interviews/exports/")) return null; // generated copies of app data
   if (sourcePath.startsWith("interviews/system-design/stories/")) return null; // stories are written through /stories
+  if (sourcePath.startsWith("interviews/days/")) return null; // lessons are written through PUT /documents/lessons/<date>
+  if (sourcePath.startsWith("interviews/team/")) return null; // team records are written through /team
   return RULES.find(([re]) => re.test(sourcePath))?.[1] ?? null;
 }
 

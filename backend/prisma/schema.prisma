@@ -302,6 +302,60 @@ model AppState {
   updatedAt DateTime @updatedAt
 }
 
+// ─── The nightly team (was interviews/team/) ──────────────────────────────────
+// Meetings, memory and notes are Documents (kind team-meeting / team). These are the records.
+
+/// The student's message to the team (was inbox.md). The team only marks it handled.
+model TeamInboxItem {
+  id        Int      @id @default(autoincrement())
+  date      String // YYYY-MM-DD it was written
+  text      String // the student's words, markdown; "VETO D<n>" undoes a decision
+  handledAt String? // YYYY-MM-DD the team handled it
+  response  String? // the team's "→ handled" note
+  createdAt DateTime @default(now())
+}
+
+/// One decision D<n> (a row of decisions.md). Cells are markdown, as the team writes them.
+model TeamDecision {
+  number       Int      @id // the n in D<n>
+  date         String // YYYY-MM-DD decided
+  decision     String
+  proposedBy   String
+  evidence     String
+  filesChanged String
+  signal       String
+  checkBy      String // usually a date, sometimes with a note
+  status       String // "**Active**", "**Kept** ✅ 10-20: …"
+  state        String // active | unclear | kept | reverted | vetoed | closed (set by the team, else read from status)
+  updatedAt    DateTime @updatedAt
+}
+
+/// A proposal the team turned down (may come back with new evidence).
+model TeamRejected {
+  id       Int    @id @default(autoincrement())
+  date     String
+  proposal String
+  by       String
+  whyNot   String
+}
+
+/// Something only the student can do (was needs-you.md).
+model TeamNeed {
+  id     Int     @id @default(autoincrement())
+  date   String
+  what   String
+  why    String
+  status String // markdown, e.g. "Open", "**Resolved 2026-10-13** …"
+  open   Boolean @default(true)
+}
+
+/// The exact diff of one night's program changes, written by run.sh (was changes/<date>.diff).
+model TeamChange {
+  date      String   @id
+  diff      String
+  updatedAt DateTime @updatedAt
+}
+
 // ─── LLD & HLD (design rounds) ────────────────────────────────────────────────
 // One model for both tracks (kind = lld | hld). Replaces the tables in
 // interviews/system-design/{lld,hld}/*.md, schedule.md and lld/progress-tracker.md.

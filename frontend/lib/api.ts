@@ -173,6 +173,43 @@ export interface ReviewCard {
   lastResult: "correct" | "partial" | "missed" | null;
 }
 
+export interface TeamInboxItem {
+  id: number;
+  date: string;
+  text: string;
+  handledAt: string | null;
+  response: string | null;
+}
+
+export interface TeamDecision {
+  number: number;
+  date: string;
+  decision: string;
+  proposedBy: string;
+  evidence: string;
+  filesChanged: string;
+  signal: string;
+  checkBy: string;
+  status: string;
+  state: "active" | "unclear" | "kept" | "reverted" | "vetoed" | "closed";
+}
+
+export interface TeamNeed {
+  id: number;
+  date: string;
+  what: string;
+  why: string;
+  status: string;
+  open: boolean;
+}
+
+export interface TeamMeeting {
+  id: string;
+  date: string | null;
+  title: string;
+  summary: string | null;
+}
+
 export interface GradedAnswer {
   code: string;
   grade: "correct" | "partial" | "missed";
@@ -222,6 +259,11 @@ export const api = {
   kinds: () => get<Kind[]>("/documents/kinds"),
   reviewCards: () => get<ReviewCard[]>("/review/cards"),
   practice: () => get<PracticeProgress>("/review/practice"),
+  teamInbox: () => get<TeamInboxItem[]>("/team/inbox"),
+  teamDecisions: () => get<TeamDecision[]>("/team/decisions"),
+  teamNeeds: () => get<TeamNeed[]>("/team/needs"),
+  teamMeetings: () => get<TeamMeeting[]>("/team/meetings"),
+  teamStatus: () => get<{ running: boolean; since: string | null }>("/team/status"),
   /** null when that day has no check-in yet */
   checkIn: (date: string) =>
     get<CheckIn>(`/check-ins/${date}`).catch((e) => {

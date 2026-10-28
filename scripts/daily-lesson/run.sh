@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Nightly SDE-2 prep jobs, run in this order (each one independent):
-#   1. lesson -> interviews/days/<date>-lesson.md (+ today.md)   via the `daily-lesson` skill
-#   2. team   -> interviews/team/meetings/<date>.md               via the `team-lead` skill
-#      (the team improves the program; safety: tool-level deny rules + snapshot + post-run checks)
+#   1. lesson -> the prep app's database (PUT /documents/lessons/<date>)   via the `daily-lesson` skill
+#              (draft in temp/lessons/, saved by scripts/prep-api/lesson-save.sh; no interviews/days/)
+#   2. team   -> the prep app's team records (meeting, decisions, memory: /api/v1/team)   via the `team-lead` skill
+#              (drafts in temp/team/, written by scripts/prep-api/team-write.sh; no interviews/team/)
+#      (the team improves the program; safety: tool-level deny rules + snapshot + post-run checks;
+#       this script uploads each night's program diff and guard notes to the app)
 #
-# The prep app (backend/, SQLite in db/) owns the DSA tracker, learnings, review queue and
-# check-ins. Before the jobs this script makes sure its API is up, backs up the database and
-# writes read-only markdown exports to interviews/exports/ for agents without a shell.
-# Jobs read the API through scripts/prep-api/get.sh; only the lesson job may write, and only
-# review-queue calls (scripts/prep-api/lesson-write.sh). After the lesson job, new markdown is synced
-# into the app's documents.
+# The prep app (backend/, SQLite in db/) owns the lessons, DSA tracker, learnings, review queue and
+# check-ins, so the API must be up: this script starts it if needed, backs up the database and
+# writes read-only markdown exports to interviews/exports/ for agents without a shell (lessons.md
+# = the last 7 lessons). Jobs read the API through scripts/prep-api/get.sh; only the lesson job may
+# write: its lesson (lesson-save.sh) and review-queue calls (lesson-write.sh). After the lesson job,
+# other new markdown is synced into the app's documents.
 #
 # Which day it builds:
 #   - run at or after 23:00 -> tomorrow
@@ -25,8 +28,8 @@
 set -euo pipefail
 
 PROJECT_DIR="/mnt/Data/users/Desktop/preparation"
-DAYS_DIR="$PROJECT_DIR/interviews/days"
-TEAM_DIR="$PROJECT_DIR/interviews/team"
+DRAFT_DIR="$PROJECT_DIR/temp/lessons"
+TEAM_DRAFT_DIR="$PROJECT_DIR/temp/team"
 EXPORT_DIR="$PROJECT_DIR/interviews/exports"
 API_HEALTH="http://127.0.0.1:9120/health"
 API_URL="http://127.0.0.1:9120/api/v1"
@@ -51,6 +54,7 @@ RETIRED=(
   "interviews/system-design/lld/backend-builds.md" "interviews/system-design/lld/frontend-builds.md"
   "interviews/system-design/hld/backend-systems.md" "interviews/system-design/hld/frontend-system-design.md"
   "interviews/system-design/daily-stories.md" "interviews/system-design/stories/**"
+  "interviews/days/**" "interviews/team/**"
 )
 # Paths no job may write (enforced by Claude Code's permission rules, relative to PROJECT_DIR).
 PROTECTED_COMMON=(
@@ -59,8 +63,8 @@ PROTECTED_COMMON=(
   "interviews/self/**" "job-search/**" "clg/**" "scripts/**"
   ".claude/settings.json" ".claude/settings.local.json" ".claude/skills/team-lead/guardrails.md"
 )
-PROTECTED_LESSON=( ".claude/**" "interviews/team/**" "interviews/program/**" )   # the lesson job doesn't change the program
-PROTECTED_TEAM=( "interviews/days/**" "lld/**" ".claude/**" )     # never rewrites lessons/check-ins, never touches its own rules
+PROTECTED_LESSON=( ".claude/**" "temp/team/**" "interviews/program/**" )   # the lesson job doesn't change the program
+PROTECTED_TEAM=( "temp/lessons/**" "lld/**" ".claude/**" )     # never rewrites lessons/check-ins, never touches its own rules
 # Program areas the team may change; checked against the size cap and restored on violation.
 TEAM_ZONES=( "interviews/program" "interviews/plan" "interviews/dsa" "interviews/system-design" )
 ALLOWED_AGENT_TOOLS="Read Glob Grep WebSearch WebFetch"
@@ -84,8 +88,8 @@ log() { echo "[$(date '+%F %T')] $*" | tee -a "$STATE_DIR/logs/run.log"; }
 exec 9>"$STATE_DIR/lock"
 flock -n 9 || { log "Another run is in progress, skipping."; exit 0; }
 
-[[ -d "$DAYS_DIR" ]] || { log "Project folder not available: $DAYS_DIR"; exit 1; }
-mkdir -p "$TEAM_DIR/meetings" "$TEAM_DIR/changes"
+[[ -d "$PROJECT_DIR/scripts" ]] || { log "Project folder not available: $PROJECT_DIR"; exit 1; }
+mkdir -p "$TEAM_DRAFT_DIR" "$DRAFT_DIR"
 
 today=$(date +%F)
 if [[ -z "$target" ]]; then
@@ -94,25 +98,39 @@ fi
 date -d "$target" >/dev/null 2>&1 || { log "Bad date: $target"; exit 2; }
 weekday=$(date -d "$target" +%A)
 
-lesson="$DAYS_DIR/$target-lesson.md"
-meeting="$TEAM_DIR/meetings/$target.md"
+draft="$DRAFT_DIR/$target-lesson.md"   # the lesson job's working copy; the database keeps the lesson
+meeting="$TEAM_DRAFT_DIR/$target-meeting.md"   # the team job's working copy; the database keeps the notes
 
-sync_today() {
-  # today.md always shows the newest lesson; never point it back at a past day.
-  [[ -f "$lesson" ]] || return 0
-  [[ "$target" < "$today" ]] && return 0
-  cmp -s "$lesson" "$DAYS_DIR/today.md" || cp "$lesson" "$DAYS_DIR/today.md"
+output_of() { case "$1" in lesson) echo "$draft" ;; team) echo "$meeting" ;; esac; }
+
+# The target's meeting notes in the database: any notes (done_already) / complete ones (valid).
+meeting_notes() { curl -sf --max-time 15 "$API_URL/team/meetings/$target.md"; }
+have_meeting() {
+  local body
+  body=$(meeting_notes) || return 1
+  (( ${#body} >= 800 )) && grep -q "^## Decision" <<<"$body"
+}
+set_team_running() { curl -sf --max-time 10 -X PUT -H 'Content-Type: application/json' -d "{\"running\":$1}" "$API_URL/team/status" >/dev/null || true; }
+
+# The target's lesson is in the database and complete (lesson-save.sh refuses anything less).
+have_lesson() {
+  local body
+  body=$(curl -sf --max-time 15 "$API_URL/documents/lessons/$target.md") || return 1
+  (( ${#body} >= 4000 )) && grep -q "Check-in done" <<<"$body"
 }
 
-output_of() { case "$1" in lesson) echo "$lesson" ;; team) echo "$meeting" ;; esac; }
-
-# A finished output is big enough and has the section the skill always writes.
-valid() {
-  local f; f=$(output_of "$1")
-  [[ -f "$f" ]] || return 1
+# Done = the lesson / meeting is saved in the app and complete (a meeting: big enough, with its Decision
+# section). Partial notes (a crashed run, or only run.sh's guard section) don't count, so the job retries.
+done_already() {
   case "$1" in
-    lesson) (( $(stat -c %s "$f") >= 4000 )) && grep -q "Check-in done" "$f" ;;
-    team)   (( $(stat -c %s "$f") >= 800 ))  && grep -q "^## Decision" "$f" ;;
+    lesson) have_lesson ;;
+    team)   have_meeting ;;
+  esac
+}
+valid() {
+  case "$1" in
+    lesson) have_lesson ;;
+    team)   have_meeting ;;
   esac
 }
 
@@ -121,10 +139,10 @@ prompt_for() {
   case "$1" in
     lesson) echo "Use the daily-lesson skill to write the lesson for target date $target ($weekday).
 $header
-Write interviews/days/$target-lesson.md, copy it to interviews/days/today.md, and update the logs the skill lists." ;;
+Write the lesson to temp/lessons/$target-lesson.md, save it with scripts/prep-api/lesson-save.sh $target temp/lessons/$target-lesson.md, and update the logs the skill lists." ;;
     team) echo "Use the team-lead skill to run the team meeting for target date $target ($weekday).
 $header
-Follow guardrails.md. Write interviews/team/meetings/$target.md and update the team records." ;;
+Follow guardrails.md. Write the meeting notes to temp/team/$target-meeting.md, save them with scripts/prep-api/team-write.sh PUT /team/meetings/$target temp/team/$target-meeting.md, and update the team records through team-write.sh." ;;
   esac
 }
 
@@ -142,11 +160,12 @@ deny_args() {
 tools_for() {
   case "$1" in
     lesson) printf '%s\n' Skill Read Write Edit Glob Grep WebSearch WebFetch \
-              "Bash(date:*)" "Bash(ls:*)" "Bash(cp:*)" "Bash(mkdir:*)" "Bash(node:*)" \
-              "Bash(scripts/prep-api/get.sh:*)" "Bash(scripts/prep-api/lesson-write.sh:*)" ;;
+              "Bash(date:*)" "Bash(ls:*)" "Bash(mkdir:*)" "Bash(node:*)" \
+              "Bash(scripts/prep-api/get.sh:*)" "Bash(scripts/prep-api/lesson-write.sh:*)" \
+              "Bash(scripts/prep-api/lesson-save.sh:*)" ;;
     # No cp/node/shell writes for the team: every change must go through Edit/Write (deny rules apply).
     team)   printf '%s\n' Skill Agent Task Read Write Edit Glob Grep WebSearch WebFetch \
-              "Bash(date:*)" "Bash(ls:*)" "Bash(scripts/prep-api/get.sh:*)" ;;
+              "Bash(date:*)" "Bash(ls:*)" "Bash(scripts/prep-api/get.sh:*)" "Bash(scripts/prep-api/team-write.sh:*)" ;;
   esac
 }
 
@@ -155,7 +174,7 @@ snapshot() {
   local snap="$SNAP_DIR/$target-$(date +%H%M%S)-$$"
   # Only the program files matter here: skip the app's dependencies, build output and databases (~1.3 GB)
   rsync -a --exclude clg/ --exclude .git/ --exclude node_modules/ --exclude .next/ --exclude dist/ \
-    --exclude /db/ "$PROJECT_DIR/" "$snap/"
+    --exclude /db/ --exclude /temp/ "$PROJECT_DIR/" "$snap/"
   ls -1d "$SNAP_DIR"/*/ 2>/dev/null | head -n -"$KEEP_SNAPSHOTS" | xargs -r rm -rf
   echo "$snap"
 }
@@ -204,15 +223,20 @@ guard_team() {
     restore_zones "$snap"
     notes+=("Program changes were $n lines (cap $MAX_TEAM_LINES). Reverted ALL of tonight's program changes; team records kept.")
   fi
-  # 3. Exact record of what changed tonight (team zones + team/research records).
-  local z
-  for z in "${TEAM_ZONES[@]}" interviews/team interviews/research; do
-    diff -ruN --exclude=changes "$snap/$z" "$PROJECT_DIR/$z" 2>/dev/null || true
-  done > "$TEAM_DIR/changes/$target.diff"
-  [[ -s "$TEAM_DIR/changes/$target.diff" ]] || rm -f "$TEAM_DIR/changes/$target.diff"
+  # 3. Exact record of what changed tonight (team zones + research notes), kept in the app (GET /team/changes).
+  local z diff_file="$STATE_DIR/diff-$target"
+  for z in "${TEAM_ZONES[@]}" interviews/research; do
+    diff -ruN "$snap/$z" "$PROJECT_DIR/$z" 2>/dev/null || true
+  done > "$diff_file"
+  if [[ -s "$diff_file" ]]; then
+    curl -sf --max-time 30 -X PUT -H 'Content-Type: text/plain' --data-binary "@$diff_file" \
+      "$API_URL/team/changes/$target" >/dev/null || log "team: could not save tonight's diff (kept in $diff_file)"
+  fi
 
   if (( ${#notes[@]} )); then
-    { echo; echo "## ⚠️ Guard (added by run.sh)"; for f in "${notes[@]}"; do echo "- $f"; done; } >> "$meeting"
+    { echo "## ⚠️ Guard (added by run.sh)"; for f in "${notes[@]}"; do echo "- $f"; done; } |
+      curl -sf --max-time 30 -X POST -H 'Content-Type: text/markdown' --data-binary @- \
+        "$API_URL/team/meetings/$target/append" >/dev/null || log "team: could not add the guard notes to the meeting"
     for f in "${notes[@]}"; do log "team guard: $f"; done
   fi
   log "team: $n program lines changed. Snapshot: $snap"
@@ -221,7 +245,7 @@ guard_team() {
 
 run_job() {
   local job=$1 out; out=$(output_of "$job")
-  if [[ -f "$out" && $force -eq 0 ]]; then return 0; fi
+  if [[ $force -eq 0 ]] && done_already "$job"; then return 0; fi
 
   local attempts_file="$STATE_DIR/attempts-$job-$target" attempts
   attempts=$(cat "$attempts_file" 2>/dev/null || echo 0)
@@ -236,7 +260,8 @@ run_job() {
 
   if [[ $job == team ]]; then
     snap=$(snapshot)
-    touch "$TEAM_DIR/.team-running"   # /day-review waits while this exists
+    team_started=1
+    set_team_running true   # /day-review waits while the app says the team is running
   fi
 
   local tools=() deny=()
@@ -254,8 +279,7 @@ run_job() {
   set -e
 
   if [[ $job == team ]]; then
-    rm -f "$TEAM_DIR/.team-running"
-    [[ -f "$meeting" ]] || echo "# Team meeting $target (incomplete)" > "$meeting"
+    set_team_running false
     guard_team "$snap"
   fi
 
@@ -267,7 +291,9 @@ run_job() {
   fi
 
   rm -f "$attempts_file"
-  log "$job: done: $out"
+  rm -f "$out"   # saved in the database; the draft was only the job's working copy
+  [[ $job == lesson ]] && lesson_built=1
+  log "$job: done: saved for $target"
   return 0
 }
 
@@ -307,7 +333,9 @@ write_exports() {
     curl -sf --max-time 15 "$API_URL/review/export.md" >"$EXPORT_DIR/review-queue.md" &&
     curl -sf --max-time 15 "$API_URL/design/lld/export.md" >"$EXPORT_DIR/lld.md" &&
     curl -sf --max-time 15 "$API_URL/design/hld/export.md" >"$EXPORT_DIR/hld.md" &&
-    curl -sf --max-time 15 "$API_URL/stories/export.md" >"$EXPORT_DIR/stories.md" ||
+    curl -sf --max-time 15 "$API_URL/stories/export.md" >"$EXPORT_DIR/stories.md" &&
+    curl -sf --max-time 15 "$API_URL/documents/lessons/export.md?last=7" >"$EXPORT_DIR/lessons.md" &&
+    curl -sf --max-time 15 "$API_URL/team/export/team.md" >"$EXPORT_DIR/team.md" ||
     log "exports: failed, agents will read stale copies"
 }
 
@@ -316,22 +344,26 @@ sync_documents() {
   r=$(curl -sf --max-time 60 -X POST "$API_URL/documents/sync") && log "documents: $r" || log "documents: sync failed"
 }
 
-trap 'rm -f "$TEAM_DIR/.team-running"; [[ -n "$api_pid" ]] && kill "$api_pid" 2>/dev/null' EXIT
+trap '(( team_started )) && set_team_running false; [[ -n "$api_pid" ]] && kill "$api_pid" 2>/dev/null' EXIT
+team_started=0
+
+failed=0
+api_up=0
+lesson_built=0
+# The lessons live in the database, so the API comes first: it answers "is the lesson built?".
+ensure_api && api_up=1
+lesson_done=0 meeting_done=0
+(( api_up )) && have_lesson && lesson_done=1
+(( api_up )) && have_meeting && meeting_done=1
 
 # Wait up to 10 minutes for the network (right after boot / resume it may not be up yet),
 # but only if some job still has work to do.
-if [[ $force -eq 1 || ! -f "$lesson" || ! -f "$meeting" ]]; then
+if [[ $force -eq 1 || $lesson_done -eq 0 || $meeting_done -eq 0 ]]; then
   for _ in $(seq 1 60); do
     curl -sS -o /dev/null --max-time 8 https://api.anthropic.com && break
     sleep 10
   done
-fi
-
-failed=0
-api_up=0
-if [[ $force -eq 1 || ! -f "$lesson" || ! -f "$meeting" ]]; then
-  if ensure_api; then
-    api_up=1
+  if (( api_up )); then
     backup_db
     write_exports
   fi
@@ -339,10 +371,10 @@ fi
 
 # One class at a time (student rule 2026-10-28): DSA, LLD and HLD each get a new class only when
 # the previous one is over. If none of them is, a new lesson would be the same open work again:
-# build nothing (today.md keeps showing the open lesson) and skip the team, which has nothing new
+# build nothing (the dashboard keeps showing the open lesson) and skip the team, which has nothing new
 # to judge. The hourly timer asks again, so the next lesson comes within the hour after a class ends.
-# --force skips the check. If the API is down, the run goes ahead as before.
-if [[ $force -eq 0 && ! -f "$lesson" && $api_up -eq 1 ]]; then
+# --force skips the check.
+if [[ $force -eq 0 && $lesson_done -eq 0 && $api_up -eq 1 ]]; then
   gate=$(curl -sf --max-time 15 "$API_URL/scheduler/gate?date=$target" || true)
   if [[ "$gate" == *'"ready":false'* ]]; then
     waiting_file="$STATE_DIR/waiting-$target"
@@ -353,17 +385,25 @@ if [[ $force -eq 0 && ! -f "$lesson" && $api_up -eq 1 ]]; then
   fi
 fi
 if [[ -z "$only" || "$only" == lesson ]]; then
-  if run_job lesson; then
-    sync_today
+  if (( ! api_up )); then
+    log "lesson: the API is down, so the lesson can't be saved. Skipping until the next run."
+    failed=1
+  elif run_job lesson; then
     sync_documents
-    write_exports   # the lesson job may have moved review cards
-    [[ -n "$(find "$lesson" -newer "$STATE_DIR/lock" 2>/dev/null)" ]] &&
-      notify-send -a "Daily lesson" "📘 Lesson for $weekday $target is ready" "interviews/days/today.md" 2>/dev/null || true
+    write_exports   # the lesson job may have moved review cards; lessons.md gets the new lesson
+    (( lesson_built )) &&
+      notify-send -a "Daily lesson" "📘 Lesson for $weekday $target is ready" "Open Today: http://localhost:9121" 2>/dev/null || true
   else
     failed=1
   fi
 fi
 if [[ -z "$only" || "$only" == team ]]; then
-  run_job team || failed=1
+  if (( ! api_up )); then
+    log "team: the API is down, so the team's records can't be read or saved. Skipping until the next run."
+    failed=1
+  else
+    run_job team || failed=1
+    write_exports   # team.md gets tonight's records
+  fi
 fi
 exit $failed
