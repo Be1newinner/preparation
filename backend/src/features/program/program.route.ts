@@ -11,10 +11,11 @@ export const programRouter = Router();
 
 /**
  * Program Routes — mounted at /api/v1/program (was interviews/program/ and interviews/plan/)
- * A file is its path under interviews/: program/daily-lesson.md, plan/learner-profile.md, plan/weeks/week-03.md.
+ * A file is its path under interviews/: program/daily-lesson.md, plan/learner-profile.md, plan/weeks/week-03.md;
+ * or under the repo: job-search/resume-checklist.md (the student's own, outside the team's zone).
  *
- * GET   /files                        → every file with its current version
- * GET   /paths.txt                    → the paths, one per line (for run.sh)
+ * GET   /files?roots=                 → files with their current version (roots: program,plan by default; job-search)
+ * GET   /paths.txt?roots=             → the paths, one per line (for run.sh: the team's zone only)
  * GET   /files/<path>                 → the file (text/markdown)
  * PUT   /files/<path>?author=         → replace the whole file (text/markdown) as a new version
  * PATCH /files/<path>                 → exact-text edits { edits: [{ old, new }], append?, author, note? }
@@ -40,11 +41,16 @@ const restoreBody = z
 const relOf = (req: Request) => service.checkPath([req.params.path].flat().join("/"));
 const markdownBody = express.text({ type: ["text/markdown", "text/plain"], limit: "2mb" });
 
-programRouter.get("/files", asyncHandler(async (_req, res) => void sendSuccess(res, await service.listFiles(), "Program files")));
+programRouter.get(
+  "/files",
+  asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await service.listFiles(service.parseRoots(req.query.roots)), "Program files");
+  })
+);
 programRouter.get(
   "/paths.txt",
-  asyncHandler(async (_req: Request, res: Response) => {
-    res.type("text/plain").send((await service.listFiles()).map((f) => f.path).join("\n") + "\n");
+  asyncHandler(async (req: Request, res: Response) => {
+    res.type("text/plain").send((await service.listFiles(service.parseRoots(req.query.roots))).map((f) => f.path).join("\n") + "\n");
   })
 );
 programRouter.get(

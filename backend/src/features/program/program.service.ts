@@ -12,14 +12,34 @@ import { summaryFrom, titleFrom } from "@/features/documents/documents.kinds.js"
  * night's changes the way it did with files.
  */
 
-const PATH = /^(program|plan)\/[A-Za-z0-9][A-Za-z0-9/_-]*\.md$/;
-const sourceOf = (rel: string) => `interviews/${rel}`;
+const PATH = /^(program|plan|job-search)\/[A-Za-z0-9][A-Za-z0-9/_-]*\.md$/;
+
+/**
+ * Roots: program/ and plan/ (was interviews/…) are the team's zone: run.sh snapshots, caps and
+ * reverts exactly these, so they are the default everywhere. job-search/ (was the repo's
+ * job-search/) is the student's own: the team can't write it and a revert never touches it.
+ */
+export const TEAM_ROOTS = ["program", "plan"] as const;
+export const ALL_ROOTS = [...TEAM_ROOTS, "job-search"] as const;
+export type Root = (typeof ALL_ROOTS)[number];
+
+const sourceOf = (rel: string) => (rel.startsWith("job-search/") ? rel : `interviews/${rel}`);
 const relOf = (sourcePath: string) => sourcePath.replace(/^interviews\//, "");
-const where = { OR: [{ sourcePath: { startsWith: "interviews/program/" } }, { sourcePath: { startsWith: "interviews/plan/" } }] };
+const prefixOf = (root: Root) => (root === "job-search" ? "job-search/" : `interviews/${root}/`);
+const whereRoots = (roots: readonly Root[]) => ({ OR: roots.map((r) => ({ sourcePath: { startsWith: prefixOf(r) } })) });
 
 export function checkPath(rel: string) {
-  if (!PATH.test(rel) || rel.includes("..")) throw new AppError(`Not a program file: ${rel} (use program/<name>.md or plan/<name>.md)`, 400);
+  if (!PATH.test(rel) || rel.includes("..")) {
+    throw new AppError(`Not a program file: ${rel} (use program/<name>.md, plan/<name>.md or job-search/<name>.md)`, 400);
+  }
   return rel;
+}
+
+export function parseRoots(value: unknown): readonly Root[] {
+  if (value === undefined || value === "") return TEAM_ROOTS;
+  const roots = String(value).split(",");
+  if (!roots.every((r): r is Root => (ALL_ROOTS as readonly string[]).includes(r))) throw new AppError(`roots: use ${ALL_ROOTS.join(",")}`, 400);
+  return roots as Root[];
 }
 
 async function findDoc(rel: string) {
@@ -30,9 +50,9 @@ async function latestVersion(documentId: string) {
   return (await prisma.documentVersion.aggregate({ where: { documentId }, _max: { version: true } }))._max.version ?? 0;
 }
 
-/** Every program file with its current version. */
-export async function listFiles() {
-  const docs = await prisma.document.findMany({ where, orderBy: { sourcePath: "asc" }, select: { id: true, sourcePath: true, title: true, updatedAt: true } });
+/** Every file under the given roots (default: the team's zone) with its current version. */
+export async function listFiles(roots: readonly Root[] = TEAM_ROOTS) {
+  const docs = await prisma.document.findMany({ where: whereRoots(roots), orderBy: { sourcePath: "asc" }, select: { id: true, sourcePath: true, title: true, updatedAt: true } });
   return Promise.all(docs.map(async (d) => ({ path: relOf(d.sourcePath!), title: d.title, version: await latestVersion(d.id), updatedAt: d.updatedAt })));
 }
 
@@ -51,7 +71,7 @@ export async function writeFile(rel: string, content: string, author: string, no
   }
   const saved = doc
     ? await updateDocument(doc.id, { ...fields, content })
-    : await createDocument({ ...fields, kind: rel.startsWith("program/") ? "program" : "plan", format: "md", content, sourcePath: sourceOf(rel) });
+    : await createDocument({ ...fields, kind: rel.split("/")[0] as Root, format: "md", content, sourcePath: sourceOf(rel) });
   await prisma.document.update({ where: { id: saved.id }, data: { synced: false } });
   const version = (await latestVersion(saved.id)) + 1;
   await prisma.documentVersion.create({ data: { documentId: saved.id, version, content, author, note } });

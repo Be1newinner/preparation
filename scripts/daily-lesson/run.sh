@@ -54,13 +54,13 @@ RETIRED=(
   "interviews/system-design/lld/backend-builds.md" "interviews/system-design/lld/frontend-builds.md"
   "interviews/system-design/hld/backend-systems.md" "interviews/system-design/hld/frontend-system-design.md"
   "interviews/system-design/daily-stories.md" "interviews/system-design/stories/**"
-  "interviews/days/**" "interviews/team/**" "interviews/program/**" "interviews/plan/**"
+  "interviews/days/**" "interviews/team/**" "interviews/program/**" "interviews/plan/**" "job-search/**"
 )
 # Paths no job may write (enforced by Claude Code's permission rules, relative to PROJECT_DIR).
 PROTECTED_COMMON=(
   "CLAUDE.md" "${RETIRED[@]}"
   "interviews/exports/**" "db/**" "backend/**" "frontend/**"
-  "interviews/self/**" "job-search/**" "clg/**" "scripts/**"
+  "interviews/self/**" "clg/**" "scripts/**"
   ".claude/settings.json" ".claude/settings.local.json" ".claude/skills/team-lead/guardrails.md"
 )
 PROTECTED_LESSON=( ".claude/**" "temp/team/**" )   # the lesson job doesn't change the program (lesson-write.sh allows only the learner profile's log)

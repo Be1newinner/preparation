@@ -20,7 +20,7 @@
 - **The prep app's data** (DSA / LLD / HLD trackers, learnings and plans, review queue, check-ins in `db/`): the team only reads it, with `scripts/prep-api/get.sh` or the copies in `interviews/exports/`. Only the student's sessions, `/day-review` and the lesson job (review queue and the day's LLD module only) write it.
 - `db/**`, `backend/**`, `frontend/**`, `interviews/exports/**` (the app, its database and generated copies)
 - Lessons and the student's check-ins are history: they live in the prep app and the team has no write access to them (`temp/lessons/**`, the lesson job's drafts, is protected too)
-- `interviews/self/**`, `lld/**` (the student's code), `job-search/**`, `clg/**`
+- `interviews/self/**`, `lld/**` (the student's code), `clg/**`, and the student's job-search files (`job-search/*` in the prep app; read-only for the team, `team-write.sh` refuses them)
 - `scripts/**` and **all of `.claude/`**: skills, member agents (they stay read-only), settings, the leader's process and this file. Claude Code itself blocks these in unattended runs.
 
 - The student's inbox messages (the team only adds its "handled" note), the nightly diffs and the running flag (`run.sh` writes those); `interviews/team/**` must never be recreated.

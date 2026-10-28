@@ -17,7 +17,8 @@ don't recreate them.
 | Daily lessons | `/api/v1/documents/lessons/*` (see Documents) | `interviews/days/*.md`, `today.md` |
 | Team: inbox, decisions, rejected proposals, needs-you, meetings, memory, nightly diffs | `/api/v1/team/*` (see Team) | `interviews/team/**` |
 | Program files: lesson / check-in rules, lesson template, teaching method (`program/*`), 12-week plan, weeks, learner profile, weekly self-check (`plan/*`) | `/api/v1/program/*`, versioned (see Program files) | `interviews/program/**`, `interviews/plan/**` |
-| Research, system design guides, DSA week files, job search… (long text) | markdown in the repo, synced into `/api/v1/documents` | — (still written as files) |
+| Job search: resume checklist, referral outreach, applications, behavioral prep (the student's own) | `/api/v1/program/files/job-search/*`, versioned, outside the team's zone (see Program files) | `job-search/**` |
+| Research, system design guides, DSA week files… (long text) | markdown in the repo, synced into `/api/v1/documents` | — (still written as files) |
 | Daily system design stories (log, bodies, write-ups, backlog) | `/api/v1/stories/*` | `interviews/system-design/daily-stories.md`, `stories/*.md` |
 | Schedulers (systemd timers / cron for this repo) and the lesson gate (one class at a time per DSA / LLD / HLD) | `GET /api/v1/scheduler`, `GET /api/v1/scheduler/gate?date=YYYY-MM-DD` (read live, nothing stored) | — |
 
@@ -242,4 +243,6 @@ A file is its path under the old `interviews/` folder: `program/daily-lesson.md`
 | History / one old version | `GET /program/versions/<path>` / `GET /program/versions/<path>?v=<n>` |
 | Snapshot of all versions / put them back (run.sh, restore.sh) | `GET /program/snapshot.json` / `POST /program/restore` with that JSON |
 
-Who writes: the team (`scripts/prep-api/team-write.sh PATCH|PUT /program/files/…`, signed `team`), the lesson job (only `plan/learner-profile.md`, via `lesson-write.sh`, signed `lesson-job`), `/day-review` (the learner profile, `?author=day-review`), you or an interactive session (`?author=student` / `setup`).
+**Job-search files** (`job-search/README.md`, `resume-checklist.md`, `referral-outreach.md`, `applications.md`, `behavioral-prep.md`; was the repo's `job-search/`) use the same calls but are the student's own: list them with `GET /program/paths.txt?roots=job-search` (the default lists only `program` + `plan`, the team's zone, which is all that run.sh snapshots, caps and reverts). The team and the lesson job can't write them.
+
+Who writes: the team (`scripts/prep-api/team-write.sh PATCH|PUT /program/files/…`, program/plan only, signed `team`), the lesson job (only `plan/learner-profile.md`, via `lesson-write.sh`, signed `lesson-job`), `/day-review` (the learner profile, `?author=day-review`), you or an interactive session (`?author=student` / `setup`).
