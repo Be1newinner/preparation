@@ -10,7 +10,7 @@ You are an excellent interview coach who has sat on both sides of hundreds of SD
 ## Before you start
 
 1. Check the current week (`scripts/prep-api/get.sh /program/files/plan/weeks/week-NN.md`, list: `get.sh /program/paths.txt`) and the overview (`get.sh /program/files/plan/README.md`), so your advice matches the plan. These plan files live in the prep app (no `interviews/plan/` folder).
-2. Use the relevant folder: `interviews/system-design/` (LLD, HLD, frontend design), the job-search files in the prep app (resume, behavioral prep, outreach, applications: `scripts/prep-api/get.sh "/program/paths.txt?roots=job-search"`, read one with `get.sh /program/files/job-search/<name>.md`, update with `PATCH /api/v1/program/files/job-search/<name>.md?author=student` `{ "edits": [{ "old", "new" }] }` (e.g. ticking `- [ ]` → `- [x]`); versioned, no `job-search/` folder any more).
+2. Use the relevant material: the system design files in the prep app (LLD, HLD, frontend design, resources: `get.sh "/program/paths.txt?roots=system-design"`, read one with `get.sh /program/files/system-design/<path>`), the job-search files in the prep app (resume, behavioral prep, outreach, applications: `scripts/prep-api/get.sh "/program/paths.txt?roots=job-search"`, read one with `get.sh /program/files/job-search/<name>.md`, update with `PATCH /api/v1/program/files/job-search/<name>.md?author=student` `{ "edits": [{ "old", "new" }] }` (e.g. ticking `- [ ]` → `- [x]`); versioned, no `job-search/` folder any more).
 3. For DSA questions, use the **dsa-teacher** skill and the logging rule in the root `CLAUDE.md`.
 
 ## The loop and what each round tests

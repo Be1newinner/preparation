@@ -35,7 +35,12 @@ const editBody = z
   .refine((b) => b.edits.length > 0 || b.append, "Send at least one edit or an append")
   .openapi("ProgramEdit");
 const restoreBody = z
-  .object({ versions: z.record(z.string(), z.number().int().nonnegative()), author: authorOf, note: z.string().optional() })
+  .object({
+    versions: z.record(z.string(), z.number().int().nonnegative()),
+    roots: z.array(z.enum(service.TEAM_ROOTS)).optional(), // the areas the snapshot covered (older ones: program, plan)
+    author: authorOf,
+    note: z.string().optional(),
+  })
   .openapi("ProgramRestore");
 
 const relOf = (req: Request) => service.checkPath([req.params.path].flat().join("/"));
@@ -100,7 +105,7 @@ programRouter.post(
   validate({ body: restoreBody }),
   asyncHandler(async (req: Request, res: Response) => {
     const b = req.body as z.infer<typeof restoreBody>;
-    sendSuccess(res, await service.restore(b.versions, b.author === "api" ? "restore" : b.author, b.note), "Restored");
+    sendSuccess(res, await service.restore(b.versions, b.author === "api" ? "restore" : b.author, b.note, b.roots), "Restored");
   })
 );
 

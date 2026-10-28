@@ -60,6 +60,6 @@ Record each answer straight away, before the next question:
 ## Rules
 
 - Closed book: if they paste text from the story, grade it as missed and ask for their own words.
-- JS/TS framing for any code-ish answer; SDE-2 scope (`interviews/system-design/README.md` "Skip entirely").
+- JS/TS framing for any code-ish answer; SDE-2 scope (the system design README's "Skip entirely": `scripts/prep-api/get.sh /program/files/system-design/README.md`).
 - Be honest about certainty: where the story's "real solution" is an industry approach or an inference, don't mark an equally valid alternative design as wrong.
 - Short messages. One question per message.

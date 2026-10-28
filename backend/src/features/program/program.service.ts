@@ -12,24 +12,32 @@ import { summaryFrom, titleFrom } from "@/features/documents/documents.kinds.js"
  * night's changes the way it did with files.
  */
 
-const PATH = /^(program|plan|job-search)\/[A-Za-z0-9][A-Za-z0-9/_-]*\.md$/;
+const PATH = /^(program|plan|system-design|research|job-search)\/[A-Za-z0-9][A-Za-z0-9/_-]*\.md$/;
 
 /**
- * Roots: program/ and plan/ (was interviews/…) are the team's zone: run.sh snapshots, caps and
- * reverts exactly these, so they are the default everywhere. job-search/ (was the repo's
- * job-search/) is the student's own: the team can't write it and a revert never touches it.
+ * Roots (all were folders: interviews/<root>/, and the repo's job-search/):
+ * - program/, plan/, system-design/: the team's zone. run.sh snapshots, caps and reverts exactly
+ *   these, so they are the default everywhere.
+ * - research/: the team's research notes. Recorded in the nightly diff, never capped or reverted.
+ * - job-search/: the student's own. The team can't write it and a revert never touches it.
  */
-export const TEAM_ROOTS = ["program", "plan"] as const;
-export const ALL_ROOTS = [...TEAM_ROOTS, "job-search"] as const;
+export const TEAM_ROOTS = ["program", "plan", "system-design"] as const;
+export const ALL_ROOTS = [...TEAM_ROOTS, "research", "job-search"] as const;
 export type Root = (typeof ALL_ROOTS)[number];
 
 const sourceOf = (rel: string) => (rel.startsWith("job-search/") ? rel : `interviews/${rel}`);
 const relOf = (sourcePath: string) => sourcePath.replace(/^interviews\//, "");
 const prefixOf = (root: Root) => (root === "job-search" ? "job-search/" : `interviews/${root}/`);
-const whereRoots = (roots: readonly Root[]) => ({ OR: roots.map((r) => ({ sourcePath: { startsWith: prefixOf(r) } })) });
+// Stories kept their old paths (interviews/system-design/stories/…) but are written through
+// /stories (write-ups, shown counts): they are never program files, so never snapshotted or reverted.
+const STORIES = "interviews/system-design/stories/";
+const whereRoots = (roots: readonly Root[]) => ({
+  OR: roots.map((r) => ({ sourcePath: { startsWith: prefixOf(r) } })),
+  NOT: { sourcePath: { startsWith: STORIES } },
+});
 
 export function checkPath(rel: string) {
-  if (!PATH.test(rel) || rel.includes("..")) {
+  if (!PATH.test(rel) || rel.includes("..") || rel.startsWith("system-design/stories/")) {
     throw new AppError(`Not a program file: ${rel} (use program/<name>.md, plan/<name>.md or job-search/<name>.md)`, 400);
   }
   return rel;
@@ -114,20 +122,26 @@ export async function versionText(rel: string, version: number) {
   return row.content;
 }
 
-/** The current version of every file: what run.sh saves before the team runs. */
+/** The current version of every file in the team's zone: what run.sh saves before the team runs. */
 export async function snapshot() {
-  const files = await listFiles();
-  return { at: new Date().toISOString(), versions: Object.fromEntries(files.map((f) => [f.path, f.version])) };
+  const files = await listFiles(TEAM_ROOTS);
+  return { at: new Date().toISOString(), roots: [...TEAM_ROOTS], versions: Object.fromEntries(files.map((f) => [f.path, f.version])) };
 }
 
+/** Snapshots taken before 2026-10-29 had no `roots`: they covered program/ and plan/ only. */
+const LEGACY_ROOTS: readonly Root[] = ["program", "plan"];
+
 /**
- * Puts every file back to its version in a snapshot (as a new version, so history is kept).
- * A file created after the snapshot is removed: it didn't exist then (like rsync --delete did).
+ * Puts every file under the snapshot's roots back to its version (as a new version, so history is
+ * kept). A file there that was created after the snapshot is removed: it didn't exist then (like
+ * rsync --delete did). Files under other roots are never touched, so an older snapshot can't
+ * delete files from an area it didn't cover.
  */
-export async function restore(versions: Record<string, number>, author: string, note?: string) {
+export async function restore(versions: Record<string, number>, author: string, note?: string, roots?: readonly Root[]) {
   const restored: string[] = [];
   const removed: string[] = [];
-  for (const f of await listFiles()) {
+  const covered = (roots ?? LEGACY_ROOTS).filter((r) => (TEAM_ROOTS as readonly string[]).includes(r));
+  for (const f of await listFiles(covered)) {
     const target = versions[f.path];
     if (target === undefined) {
       const doc = await findDoc(f.path);

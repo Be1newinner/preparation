@@ -9,9 +9,9 @@
   - `plan/*` (future plan days, learner profile, weekly self-check)
   (They were `interviews/program/` and `interviews/plan/` until 2026-10-29; those folders must never be recreated.)
 - `interviews/dsa/README.md`, `interviews/dsa/week-*.md` (only weeks the student hasn't reached yet)
-- `interviews/system-design/**` (study material, schedules, backlog)
+- `system-design/*` in the prep app (study material; was `interviews/system-design/`), the same way as the program files (versioned, capped, revertible). Stories are not in it: they're written only through `/stories`.
 - The team records in the prep app, only through `scripts/prep-api/team-write.sh` (meetings, decisions, rejected proposals, needs-you, memory, notes, inbox "handled" notes), with drafts in `temp/team/**`
-- `interviews/research/**` (research notes)
+- `research/*` in the prep app (research notes; was `interviews/research/`), through `team-write.sh PUT|PATCH /program/files/research/…` (recorded in the nightly diff, not capped)
 
 ## 2. Protected (never edit; writes are blocked)
 

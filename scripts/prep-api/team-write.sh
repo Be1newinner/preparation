@@ -9,10 +9,12 @@
 #   POST  /team/rejected                 a rejected proposal                (body: a .json file)
 #   POST  /team/needs, PATCH /team/needs/<id>   things only the student can do
 #   POST  /team/inbox/<id>/handled       the "→ handled" note on the student's message
-#   PATCH /program/files/<program|plan>/<file>.md   exact-text edits to a program file (body: a .json file:
+#   PATCH /program/files/<program|plan|system-design|research>/<file>.md   (research/ = your notes, e.g.
+#                                        research/<date>-<slug>.md: create one with PUT; recorded, not capped)
+#                                        exact-text edits to a program file (body: a .json file:
 #                                        { "edits": [{ "old", "new" }], "append"?, "note"? }; each old text
 #                                        must occur exactly once; all or nothing)  ← prefer this
-#   PUT   /program/files/<program|plan>/<file>.md   replace a whole program file   (body: a .md file)
+#   PUT   /program/files/<program|plan|system-design|research>/<file>.md   replace / create a whole file (body: a .md file)
 # Program writes are versioned and signed author=team; run.sh caps and can revert them.
 # Not allowed: writing the inbox itself (the student's words), the nightly diffs or the running
 # flag (run.sh writes those), and everything else in the app.
@@ -34,7 +36,8 @@ case "$method $path" in
   "PATCH /team/needs/"*) [[ "$path" =~ ^/team/needs/[0-9]+$ ]] && allowed=1 ;;
   "POST /team/inbox/"*"/handled") [[ "$path" =~ ^/team/inbox/[0-9]+/handled$ ]] && allowed=1 ;;
   "PATCH /program/files/"* | "PUT /program/files/"*)
-    [[ "$path" =~ ^/program/files/(program|plan)/[A-Za-z0-9][A-Za-z0-9/_-]*\.md$ && "$path" != *..* ]] && allowed=1 ;;
+    [[ "$path" =~ ^/program/files/(program|plan|system-design|research)/[A-Za-z0-9][A-Za-z0-9/_-]*\.md$ &&
+      "$path" != *..* && "$path" != /program/files/system-design/stories/* ]] && allowed=1 ;;
 esac
 if (( ! allowed )); then
   echo "Refused: $method $path is not a write the team may make. See the header of $0." >&2

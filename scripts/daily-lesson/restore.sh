@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Undo the team's program changes from one night, by restoring the snapshot taken just
 # before that night's team run. Only program areas are restored: the program files in the prep app
-# (program/*, plan/*: back to their versions from before that run, kept as new versions) and the
-# folders interviews/dsa and interviews/system-design. Your lessons and code are never touched, and your
+# (program/*, plan/*, system-design/*: back to their versions from before that run, kept as new
+# versions; research notes and your job-search files are never touched) and the folder
+# interviews/dsa. Your lessons and code are never touched, and your
 # trackers, learnings, review queue and check-ins live in the prep app's database, out of reach. Note: later nights' team changes in those areas are undone too.
 # Needs the app running (pnpm dev).
 #
@@ -12,7 +13,7 @@ set -euo pipefail
 
 PROJECT_DIR="/mnt/Data/users/Desktop/preparation"
 SNAP_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/daily-lesson/snapshots"
-ZONES=( "interviews/dsa" "interviews/system-design" )
+ZONES=( "interviews/dsa" )
 API_URL="${PREP_API_URL:-http://127.0.0.1:9120/api/v1}"
 PROTECTED=( ".claude/skills/team-lead/guardrails.md" )
 # Deleted on 2026-10-28 (their data is in the prep app's database): never restore them from a snapshot.
@@ -49,7 +50,8 @@ if [[ -s "$snap/program-versions.json" ]]; then
     --data-binary "@$snap/program-versions.json" "$API_URL/program/restore"; echo
 else
   # An older snapshot: upload its program files as new versions
-  (cd "$snap/interviews" 2>/dev/null && find program plan -name '*.md' 2>/dev/null) | while read -r f; do
+  # (system-design/stories/ is excluded: stories live in the app's /stories since 2026-10-28)
+  (cd "$snap/interviews" 2>/dev/null && find program plan system-design -name '*.md' -not -path 'system-design/stories/*' 2>/dev/null) | while read -r f; do
     curl -sf --max-time 15 -X PUT -H 'Content-Type: text/markdown' --data-binary "@$snap/interviews/$f" \
       "$API_URL/program/files/$f?author=restore" >/dev/null && echo "  restored $f" || echo "  FAILED $f"
   done

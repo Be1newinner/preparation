@@ -55,6 +55,7 @@ RETIRED=(
   "interviews/system-design/hld/backend-systems.md" "interviews/system-design/hld/frontend-system-design.md"
   "interviews/system-design/daily-stories.md" "interviews/system-design/stories/**"
   "interviews/days/**" "interviews/team/**" "interviews/program/**" "interviews/plan/**" "job-search/**"
+  "interviews/system-design/**" "interviews/research/**"
 )
 # Paths no job may write (enforced by Claude Code's permission rules, relative to PROJECT_DIR).
 PROTECTED_COMMON=(
@@ -66,10 +67,12 @@ PROTECTED_COMMON=(
 PROTECTED_LESSON=( ".claude/**" "temp/team/**" )   # the lesson job doesn't change the program (lesson-write.sh allows only the learner profile's log)
 PROTECTED_TEAM=( "temp/lessons/**" "lld/**" ".claude/**" )     # never rewrites lessons/check-ins, never touches its own rules
 # Program areas the team may change; checked against the size cap and restored on violation.
-# Program areas the team may change. Files: these folders. In the app: the program files
-# (program/*, plan/*: GET /program/files, versioned), downloaded around each team run and
-# compared with the same diff, cap and revert.
-TEAM_ZONES=( "interviews/dsa" "interviews/system-design" )
+# Files: these folders. In the app: the program files (program/*, plan/*, system-design/*:
+# GET /program/files, versioned), downloaded around each team run and compared with the same
+# diff, cap and revert. The team's research notes (research/* in the app) are only recorded in the diff.
+TEAM_ZONES=( "interviews/dsa" )
+APP_ZONES="program,plan,system-design"
+APP_RECORDS="research"
 ALLOWED_AGENT_TOOLS="Read Glob Grep WebSearch WebFetch"
 
 target=""
@@ -173,11 +176,11 @@ tools_for() {
 }
 
 # ---------- team safety ----------
-# Downloads every program file from the app into DIR/<path> (DIR/program/…, DIR/plan/…).
+# Downloads the app's files under ROOTS (default: the team's zone) into DIR/<path> (DIR/program/…).
 dump_program() {
-  local dir=$1 p
-  rm -rf "$dir/program" "$dir/plan"
-  curl -sf --max-time 15 "$API_URL/program/paths.txt" | while read -r p; do
+  local dir=$1 roots=${2:-$APP_ZONES} p r
+  for r in ${roots//,/ }; do rm -rf "${dir:?}/$r"; done
+  curl -sf --max-time 15 "$API_URL/program/paths.txt?roots=$roots" | while read -r p; do
     [[ -n "$p" ]] || continue
     mkdir -p "$dir/$(dirname "$p")"
     curl -sf --max-time 15 "$API_URL/program/files/$p" >"$dir/$p" || log "program: could not download $p"
@@ -191,18 +194,23 @@ snapshot() {
     --exclude /db/ --exclude /temp/ "$PROJECT_DIR/" "$snap/"
   # The program files live in the app: keep their text (for diffs) and versions (for reverts)
   dump_program "$snap/app"
+  dump_program "$snap/records" "$APP_RECORDS"   # research notes: for tonight's diff only
   curl -sf --max-time 15 "$API_URL/program/snapshot.json" >"$snap/program-versions.json" ||
     log "program: could not save the version snapshot (a revert tonight couldn't restore program files)"
   ls -1d "$SNAP_DIR"/*/ 2>/dev/null | head -n -"$KEEP_SNAPSHOTS" | xargs -r rm -rf
   echo "$snap"
 }
 
-# The program files as they are now, next to the snapshot's copy (for the cap and the diff).
+# The app's files as they are now, next to the snapshot's copy (for the cap and the diff).
 NOW_DIR="$STATE_DIR/program-now"
+NOW_RECORDS="$STATE_DIR/records-now"
 
-program_diff() {  # $1 = snapshot: unified diff of the program files, with the old interviews/… paths as labels
-  local old new
-  old=$(realpath -m "$1/app") new=$(realpath -m "$NOW_DIR")
+# Unified diff of the app's files, with the old interviews/… paths as labels.
+# $1 = snapshot; $2 = which copy: app (the team's zone, default) or records (research notes)
+program_diff() {
+  local old new now=$NOW_DIR
+  [[ ${2:-app} == records ]] && now=$NOW_RECORDS
+  old=$(realpath -m "$1/${2:-app}") new=$(realpath -m "$now")
   diff -ruN "$old" "$new" 2>/dev/null |
     sed -e "s#^\(---\|+++\) $old/\([^[:space:]]*\).*#\1 interviews/\2#" -e "s#^\(---\|+++\) $new/\([^[:space:]]*\).*#\1 interviews/\2#" -e "s#^diff -ruN .*#diff#" || true
 }
@@ -261,11 +269,13 @@ guard_team() {
   # 3. Exact record of what changed tonight (team zones + research notes), kept in the app (GET /team/changes).
   local z diff_file="$STATE_DIR/diff-$target"
   (( n > MAX_TEAM_LINES )) && dump_program "$NOW_DIR"   # after a revert, the diff shows what's left
+  dump_program "$NOW_RECORDS" "$APP_RECORDS"
   {
-    for z in "${TEAM_ZONES[@]}" interviews/research; do
+    for z in "${TEAM_ZONES[@]}"; do
       diff -ruN "$snap/$z" "$PROJECT_DIR/$z" 2>/dev/null || true
     done
     program_diff "$snap"
+    program_diff "$snap" records
   } > "$diff_file"
   if [[ -s "$diff_file" ]]; then
     curl -sf --max-time 30 -X PUT -H 'Content-Type: text/plain' --data-binary "@$diff_file" \
@@ -376,7 +386,8 @@ write_exports() {
     curl -sf --max-time 15 "$API_URL/documents/lessons/export.md?last=7" >"$EXPORT_DIR/lessons.md" &&
     curl -sf --max-time 15 "$API_URL/team/export/team.md" >"$EXPORT_DIR/team.md" ||
     log "exports: failed, agents will read stale copies"
-  dump_program "$EXPORT_DIR"   # exports/program/*.md, exports/plan/** for agents without a shell
+  # Read-only copies for agents without a shell: exports/program/, plan/, system-design/, research/
+  dump_program "$EXPORT_DIR" "$APP_ZONES,$APP_RECORDS"
 }
 
 sync_documents() {
