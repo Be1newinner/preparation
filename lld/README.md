@@ -18,7 +18,6 @@ Machine coding / LLD is round 2 almost everywhere at the target companies, and t
 ```
 lld/
   README.md                 ← this file (rules)
-  progress-tracker.md       ← one-page summary of every module: read this first
   01-<project>/
     README.md               the full record of the project (template below)
     src/                    entities/ · services/ · repositories/ · strategies/ … (TS)
@@ -33,7 +32,7 @@ lld/
 
 Read in this order and **stop as soon as you have the answer**:
 
-1. [`progress-tracker.md`](progress-tracker.md): status, verdicts, recurring mistakes, what's next.
+1. The LLD tracker in the prep app (dashboard: LLD → Tracker / Learnings / Plan; API: `GET /api/v1/design/lld/stats`, `/sessions`, `/learnings`): status, verdicts, recurring mistakes, what's next.
 2. The project's `README.md`: requirements, design, per-module record, file map.
 3. Code: only (a) when reviewing a module that has no *Review* yet, (b) when the README can't answer the question, or (c) for files changed after the README's **Last reviewed** line (`ls -l --time-style=+%F lld/NN-<project>/src` shows dates). Read only those files, not the whole project.
 

@@ -13,7 +13,7 @@
 ## 2. Protected (never edit; writes are blocked)
 
 - `CLAUDE.md` (the student's own rules)
-- `interviews/dsa/progress-tracker.md`, `interviews/dsa/learnings.md`, `interviews/plan/review-queue.md` (frozen: the data moved to the prep app)
+- Never recreate the removed tracker files (`interviews/dsa/progress-tracker.md`, `learnings.md`, `interviews/plan/review-queue.md`, `lld/progress-tracker.md`, the LLD/HLD lists, `schedule.md`): their data is in the prep app.
 - **The prep app's data** (DSA / LLD / HLD trackers, learnings and plans, review queue, check-ins in `db/`): the team only reads it, with `scripts/prep-api/get.sh` or the copies in `interviews/exports/`. Only the student's sessions, `/day-review` and the lesson job (review queue and the day's LLD module only) write it.
 - `db/**`, `backend/**`, `frontend/**`, `interviews/exports/**` (the app, its database and generated copies)
 - `interviews/days/**` (lessons and the student's check-ins are history)

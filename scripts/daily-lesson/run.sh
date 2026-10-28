@@ -42,9 +42,17 @@ MAX_ATTEMPTS=3        # per job per date, so a broken setup doesn't retry every 
 MAX_TEAM_LINES=500    # changed lines the team may make to the program in one night
 KEEP_SNAPSHOTS=60
 
+# Markdown files whose data moved into the prep app's database and were deleted (2026-10-28).
+# No job may recreate them, and restores from older snapshots must not bring them back.
+RETIRED=(
+  "interviews/dsa/progress-tracker.md" "interviews/dsa/learnings.md" "interviews/plan/review-queue.md"
+  "lld/progress-tracker.md" "interviews/system-design/schedule.md"
+  "interviews/system-design/lld/backend-builds.md" "interviews/system-design/lld/frontend-builds.md"
+  "interviews/system-design/hld/backend-systems.md" "interviews/system-design/hld/frontend-system-design.md"
+)
 # Paths no job may write (enforced by Claude Code's permission rules, relative to PROJECT_DIR).
 PROTECTED_COMMON=(
-  "CLAUDE.md" "interviews/dsa/progress-tracker.md" "interviews/dsa/learnings.md"
+  "CLAUDE.md" "${RETIRED[@]}"
   "interviews/exports/**" "db/**" "backend/**" "frontend/**"
   "interviews/self/**" "job-search/**" "clg/**" "scripts/**"
   ".claude/settings.json" ".claude/settings.local.json" ".claude/skills/team-lead/guardrails.md"
@@ -160,11 +168,12 @@ changed_lines() {  # changed lines in the team zones vs the snapshot
 }
 
 restore_zones() {
-  local snap=$1 z
+  local snap=$1 z r retired=()
+  # Retired files must not come back from an older snapshot (excluded by file name).
+  for r in "${RETIRED[@]}"; do retired+=(--exclude "$(basename "$r")"); done
   # The team can't write protected files, so any change there is the student's: keep it.
   for z in "${TEAM_ZONES[@]}"; do
-    [[ -d "$snap/$z" ]] && rsync -a --delete \
-      --exclude progress-tracker.md --exclude learnings.md --exclude settings.json \
+    [[ -d "$snap/$z" ]] && rsync -a --delete "${retired[@]}" --exclude settings.json \
       --exclude settings.local.json --exclude guardrails.md \
       "$snap/$z/" "$PROJECT_DIR/$z/"
   done

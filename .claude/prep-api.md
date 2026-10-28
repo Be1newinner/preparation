@@ -2,10 +2,10 @@
 
 The prep web app (`backend/` + `frontend/`, started with `pnpm dev` at the repo root) owns the
 structured data that used to live in markdown tables. **When a feature is in the app, use its
-API, not the old file.** The old files are frozen (they say so at the top) until the student
-deletes them.
+API, not the old file.** The old files were removed on 2026-10-28 (commit 6418e0c has them);
+don't recreate them.
 
-| Data | Source of truth | Old file (frozen, never edit) |
+| Data | Source of truth | Old file (removed) |
 |---|---|---|
 | DSA tracker: week tables, trials, retention log | `/api/v1/dsa/*` | `interviews/dsa/progress-tracker.md` |
 | DSA learnings | `/api/v1/dsa/learnings` | `interviews/dsa/learnings.md` |

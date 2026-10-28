@@ -89,10 +89,20 @@ function toDashboardHref(href: string, basePath?: string): string | null {
     else if (seg && seg !== ".") parts.push(seg);
   }
   const resolved = parts.join("/");
-  // The DSA tracker and learnings live in the database now
-  if (resolved === "interviews/dsa/progress-tracker.md") return "/dsa";
-  if (resolved === "interviews/dsa/learnings.md") return "/dsa/learnings";
-  if (resolved === "interviews/plan/review-queue.md") return "/review";
+  // Files whose data moved into the database (and were deleted) open their app page instead
+  const moved: Record<string, string> = {
+    "interviews/dsa/progress-tracker.md": "/dsa",
+    "interviews/dsa/learnings.md": "/dsa/learnings",
+    "interviews/plan/review-queue.md": "/review",
+    "lld/progress-tracker.md": "/lld/tracker",
+    "interviews/system-design/lld/backend-builds.md": "/lld/plan",
+    "interviews/system-design/lld/frontend-builds.md": "/lld/plan",
+    "interviews/system-design/hld/backend-systems.md": "/hld/plan",
+    "interviews/system-design/hld/frontend-system-design.md": "/hld/plan",
+    "interviews/system-design/schedule.md": "/lld/plan",
+    "interviews/system-design/daily-stories.md": "/library/story",
+  };
+  if (moved[resolved]) return moved[resolved];
   if (!resolved.endsWith(".md")) return null;
   return `/doc/source/${resolved}${hash ? `#${hash}` : ""}`;
 }

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Undo the team's program changes from one night, by restoring the snapshot taken just
 # before that night's team run. Only program areas are restored (interviews/program, interviews/plan,
-# interviews/dsa, interviews/system-design); your tracker, learnings, lessons, check-ins
-# and code are never touched. Note: later nights' team changes in those areas are undone too.
+# interviews/dsa, interviews/system-design); your lessons and code are never touched, and your
+# trackers, learnings, review queue and check-ins live in the prep app's database, out of reach. Note: later nights' team changes in those areas are undone too.
 #
 # Usage: restore.sh            -> list snapshots
 #        restore.sh YYYY-MM-DD [--yes]
@@ -11,7 +11,11 @@ set -euo pipefail
 PROJECT_DIR="/mnt/Data/users/Desktop/preparation"
 SNAP_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/daily-lesson/snapshots"
 ZONES=( "interviews/program" "interviews/plan" "interviews/dsa" "interviews/system-design" )
-PROTECTED=( "interviews/dsa/progress-tracker.md" "interviews/dsa/learnings.md" ".claude/skills/team-lead/guardrails.md" )
+PROTECTED=( ".claude/skills/team-lead/guardrails.md" )
+# Deleted on 2026-10-28 (their data is in the prep app's database): never restore them from a snapshot.
+RETIRED_NAMES=( progress-tracker.md learnings.md review-queue.md schedule.md backend-builds.md frontend-builds.md
+  backend-systems.md frontend-system-design.md )
+retired=(); for r in "${RETIRED_NAMES[@]}"; do retired+=(--exclude "$r"); done
 
 if [[ $# -eq 0 ]]; then ls -1 "$SNAP_DIR" 2>/dev/null || echo "No snapshots yet."; exit 0; fi
 
@@ -26,7 +30,7 @@ fi
 
 # Keep the student's own files exactly as they are now.
 tmp=$(mktemp -d); for p in "${PROTECTED[@]}"; do mkdir -p "$tmp/$(dirname "$p")"; cp "$PROJECT_DIR/$p" "$tmp/$p"; done
-for z in "${ZONES[@]}"; do rsync -a --delete "$snap/$z/" "$PROJECT_DIR/$z/"; done
+for z in "${ZONES[@]}"; do rsync -a --delete "${retired[@]}" "$snap/$z/" "$PROJECT_DIR/$z/"; done
 for p in "${PROTECTED[@]}"; do cp "$tmp/$p" "$PROJECT_DIR/$p"; done; rm -rf "$tmp"
 
 echo "- $(date +%F): you restored program areas to the snapshot before the $1 team run (restore.sh)." >> "$PROJECT_DIR/interviews/team/inbox.md"

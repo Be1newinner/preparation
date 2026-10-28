@@ -10,7 +10,7 @@
 
 ## Prep app: data lives in the database
 
-The structured prep data is in the prep app (`backend/` API + `frontend/` dashboard, `pnpm dev` at the repo root): the **DSA, LLD and HLD trackers / learnings / plans, the review queue and check-ins**. Read and write them through its API as described in **`.claude/prep-api.md`**, never by editing the old markdown files (`interviews/dsa/progress-tracker.md`, `interviews/dsa/learnings.md`, `interviews/plan/review-queue.md`, `lld/progress-tracker.md` and the build/system tables in `interviews/system-design/` are frozen). Long text (lessons, stories, meetings) is still written as markdown and synced in. When more features move into the app, `.claude/prep-api.md` lists them.
+The structured prep data is in the prep app (`backend/` API + `frontend/` dashboard, `pnpm dev` at the repo root): the **DSA, LLD and HLD trackers / learnings / plans, the review queue and check-ins**. Read and write them through its API as described in **`.claude/prep-api.md`**, never through markdown: the old tracker files (`interviews/dsa/progress-tracker.md`, `learnings.md`, `interviews/plan/review-queue.md`, `lld/progress-tracker.md`, the LLD/HLD build and system lists and `schedule.md`) were removed on 2026-10-28. Don't recreate them; they're in git history if ever needed. Long text (lessons, stories, meetings) is still written as markdown and synced in. When more features move into the app, `.claude/prep-api.md` lists them.
 
 ## Skills
 - **`/dsa-teacher`**: teaching DSA patterns, hints, and reviewing LeetCode solutions.
