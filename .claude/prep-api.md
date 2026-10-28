@@ -19,12 +19,12 @@ don't recreate them.
 | Schedulers (systemd timers / cron for this repo) and the lesson gate (one class at a time per DSA / LLD / HLD) | `GET /api/v1/scheduler`, `GET /api/v1/scheduler/gate?date=YYYY-MM-DD` (read live, nothing stored) | — |
 | Team records, learner profile | still markdown | — (not moved yet) |
 
-Dashboard: http://localhost:3000 · API docs (Swagger): http://127.0.0.1:8005/docs
+Dashboard: http://localhost:9121 · API docs (Swagger): http://127.0.0.1:9120/docs
 
 ## Before the first call
 
 ```bash
-curl -s http://127.0.0.1:8005/health
+curl -s http://127.0.0.1:9120/health
 ```
 
 If that fails, the backend isn't running. In an interactive session start it in the background

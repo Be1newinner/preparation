@@ -15,14 +15,14 @@ const envSchema = z
   .object({
     // Server
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-    PORT: z.coerce.number().int().positive().default(8005),
+    PORT: z.coerce.number().int().positive().default(9120),
     // Single-user app with no auth on the prep APIs: listen on this machine only
     HOST: z.string().default("127.0.0.1"),
 
     // Security — CORS (comma-separated list of allowed origins)
     ALLOWED_ORIGINS: z
       .string()
-      .default("http://localhost:3000")
+      .default("http://localhost:9121,http://localhost:3000")
       .transform((val) => val.split(",").map((o) => o.trim())),
 
     // API docs at /docs — defaults to on, except in production

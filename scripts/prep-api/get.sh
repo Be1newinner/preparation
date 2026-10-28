@@ -8,7 +8,7 @@
 #        scripts/prep-api/get.sh /dsa/export/tracker.md
 set -euo pipefail
 
-BASE="${PREP_API_URL:-http://127.0.0.1:8005/api/v1}"
+BASE="${PREP_API_URL:-http://127.0.0.1:9120/api/v1}"
 path="${1:-}"
 
 if [[ ! "$path" =~ ^/[A-Za-z0-9/_.?=\&%-]*$ || "$path" == *..* ]]; then

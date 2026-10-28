@@ -1,10 +1,10 @@
 /**
- * Server-side client for the backend API (backend/, Express on :8005).
+ * Server-side client for the backend API (backend/, Express on :9120).
  * Called from Server Components only; the browser never talks to the API directly.
  */
 import { notFound } from "next/navigation";
 
-const API_URL = process.env.API_URL ?? "http://127.0.0.1:8005/api/v1";
+const API_URL = process.env.API_URL ?? "http://127.0.0.1:9120/api/v1";
 
 export class ApiError extends Error {
   constructor(

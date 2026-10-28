@@ -8,8 +8,8 @@ import { config } from "dotenv";
 
 // Set required env vars before any module imports (avoids Zod startup crash)
 process.env.NODE_ENV = "test";
-process.env.PORT = "8005";
-process.env.ALLOWED_ORIGINS = "http://localhost:3000";
+process.env.PORT = "9120";
+process.env.ALLOWED_ORIGINS = "http://localhost:9121";
 process.env.API_DOCS_ENABLED = "true";
 
 // Fill in anything else (e.g. DATABASE_URL) from .env.example — never overrides the values above

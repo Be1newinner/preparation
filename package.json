@@ -2,16 +2,21 @@
   "name": "preparation",
   "private": true,
   "description": "Personal prep app: runs backend (Express + Prisma/SQLite) and frontend (Next.js) together",
+  "main": "electron/main.cjs",
   "scripts": {
     "setup": "pnpm install && pnpm --dir backend install && pnpm --dir frontend install && pnpm --dir backend db:deploy",
     "predev": "pnpm --dir backend db:deploy",
     "dev": "concurrently --names api,web --prefix-colors blue,magenta --kill-others-on-fail \"pnpm --dir backend dev\" \"pnpm --dir frontend dev\"",
     "dev:all": "pnpm predev && concurrently --names api,web,studio --prefix-colors blue,magenta,green --kill-others-on-fail \"pnpm --dir backend dev\" \"pnpm --dir frontend dev\" \"pnpm --dir backend db:studio --browser none\"",
+    "desktop": "electron .",
+    "desktop:dev": "NODE_ENV=development electron .",
+    "desktop:start": "pnpm build && NODE_ENV=production electron .",
     "build": "pnpm --dir backend build && pnpm --dir frontend build",
     "test": "pnpm --dir backend test"
   },
   "devDependencies": {
-    "concurrently": "10.0.6"
+    "concurrently": "10.0.6",
+    "electron": "^45.0.0"
   },
   "packageManager": "pnpm@11.21.0"
 }

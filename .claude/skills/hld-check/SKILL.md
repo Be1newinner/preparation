@@ -5,13 +5,13 @@ description: Oral HLD check for a system design story. Claude asks questions one
 
 # HLD Check
 
-> **The student does this in the dashboard** (HLD → HLD check, `http://localhost:3000/hld/check/<n>`; the backend runs the same rules through `backend/src/features/stories/hld-check.service.ts`). Point them there. Use this skill only if they explicitly ask for it here or the app is down.
+> **The student does this in the dashboard** (HLD → HLD check, `http://localhost:9121/hld/check/<n>`; the backend runs the same rules through `backend/src/features/stories/hld-check.service.ts`). Point them there. Use this skill only if they explicitly ask for it here or the app is down.
 
 **Student rule (2026-10-28):** an HLD story is completed only after the student has answered Claude's questions and **Claude is satisfied**. A write-up alone isn't enough. This skill is the only way a story gets that status. The nightly team cannot edit it (it lives in `.claude/`).
 
 The app enforces the bar: `POST /stories/<n>/pass` is refused unless the story has a write-up and, in that day's check, at least **3 questions** were asked and each question's **latest** answer is graded `correct`. Never work around a refusal. It means the check isn't done.
 
-API: `http://127.0.0.1:8005/api/v1` (see `.claude/prep-api.md`; if `/health` fails, start it with `pnpm --dir backend dev` in the background). For long text, write the JSON to a scratchpad file and send it with `-d @file.json`.
+API: `http://127.0.0.1:9120/api/v1` (see `.claude/prep-api.md`; if `/health` fails, start it with `pnpm --dir backend dev` in the background). For long text, write the JSON to a scratchpad file and send it with `-d @file.json`.
 
 ## 1. Pick the story
 

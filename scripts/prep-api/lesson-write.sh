@@ -17,7 +17,7 @@
 #   scripts/prep-api/lesson-write.sh POST /review/cards/Q12/results r.json   ({"result":"correct","date":"2026-10-29"})
 set -euo pipefail
 
-BASE="${PREP_API_URL:-http://127.0.0.1:8005/api/v1}"
+BASE="${PREP_API_URL:-http://127.0.0.1:9120/api/v1}"
 method="${1:-}" path="${2:-}" body="${3:-}"
 
 allowed=0

@@ -25,9 +25,9 @@ cp .env.example .env   # then fill in your secrets
 pnpm run dev
 ```
 
-- API: `http://localhost:8005/api/v1`
-- Docs: `http://localhost:8005/docs`
-- Health: `http://localhost:8005/health`
+- API: `http://localhost:9120/api/v1`
+- Docs: `http://localhost:9120/docs`
+- Health: `http://localhost:9120/health`
 
 
 ### Docker
