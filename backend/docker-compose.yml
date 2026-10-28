@@ -1,0 +1,14 @@
+# Run the API in Docker:  cp .env.example .env && docker compose up --build
+services:
+  app:
+    build: .
+    ports:
+      - "${PORT:-8005}:8005"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 8005
+      HOST: 0.0.0.0
+    restart: unless-stopped

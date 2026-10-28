@@ -13,7 +13,9 @@
 ## 2. Protected (never edit; writes are blocked)
 
 - `CLAUDE.md` (the student's own rules)
-- `interviews/dsa/progress-tracker.md`, `interviews/dsa/learnings.md` (the student's record; only the student's sessions and `/day-review` write here)
+- `interviews/dsa/progress-tracker.md`, `interviews/dsa/learnings.md`, `interviews/plan/review-queue.md` (frozen: the data moved to the prep app)
+- **The prep app's data** (DSA / LLD / HLD trackers, learnings and plans, review queue, check-ins in `db/`): the team only reads it, with `scripts/prep-api/get.sh` or the copies in `interviews/exports/`. Only the student's sessions, `/day-review` and the lesson job (review queue and the day's LLD module only) write it.
+- `db/**`, `backend/**`, `frontend/**`, `interviews/exports/**` (the app, its database and generated copies)
 - `interviews/days/**` (lessons and the student's check-ins are history)
 - `interviews/self/**`, `lld/**` (the student's code), `job-search/**`, `clg/**`
 - `scripts/**` and **all of `.claude/`**: skills, member agents (they stay read-only), settings, the leader's process and this file. Claude Code itself blocks these in unattended runs.

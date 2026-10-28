@@ -1,0 +1,180 @@
+# Prep app API: how skills read and write data
+
+The prep web app (`backend/` + `frontend/`, started with `pnpm dev` at the repo root) owns the
+structured data that used to live in markdown tables. **When a feature is in the app, use its
+API, not the old file.** The old files are frozen (they say so at the top) until the student
+deletes them.
+
+| Data | Source of truth | Old file (frozen, never edit) |
+|---|---|---|
+| DSA tracker: week tables, trials, retention log | `/api/v1/dsa/*` | `interviews/dsa/progress-tracker.md` |
+| DSA learnings | `/api/v1/dsa/learnings` | `interviews/dsa/learnings.md` |
+| DSA plan: weeks, day themes + focus notes, problems | `/api/v1/dsa/plan` | `interviews/dsa/week-*.md` (still the source for new weeks: `pnpm --dir backend db:import-dsa-plan`) |
+| LLD: plan (22 builds), tracker (sessions), learnings | `/api/v1/design/lld/*` | `lld/progress-tracker.md`, `interviews/system-design/lld/*-builds.md` |
+| HLD: plan (15 systems), tracker (sessions), learnings | `/api/v1/design/hld/*` | `interviews/system-design/hld/*.md`, `schedule.md` |
+| Spaced review queue (Leitner cards) | `/api/v1/review/*` | `interviews/plan/review-queue.md` |
+| Evening check-ins | `/api/v1/check-ins/*` | the "🌙 Tonight's check-in" section of a lesson |
+| Lessons, stories, meetings, guides… (long text) | markdown in the repo, synced into `/api/v1/documents` | — (still written as files) |
+| Team records, learner profile, daily-stories log | still markdown | — (not moved yet) |
+
+Dashboard: http://localhost:3000 · API docs (Swagger): http://127.0.0.1:8005/docs
+
+## Before the first call
+
+```bash
+curl -s http://127.0.0.1:8005/health
+```
+
+If that fails, the backend isn't running. In an interactive session start it in the background
+with `pnpm --dir backend dev` (from the repo root) and retry. Don't fall back to editing the old
+markdown files.
+
+**Unattended jobs** (nightly lesson/team) can't use curl. They use:
+- `scripts/prep-api/get.sh <path>`: any GET, e.g. `scripts/prep-api/get.sh /dsa/stats`.
+- `scripts/prep-api/lesson-write.sh METHOD PATH JSON_FILE`: lesson job only. Review-queue writes,
+  plus assigning the day's LLD module and marking an untouched one as carried over (see its header).
+- Read-only agents (no shell) read the copies `run.sh` writes before each run:
+  `interviews/exports/dsa-tracker.md`, `dsa-learnings.md`, `review-queue.md`, `lld.md`, `hld.md`.
+
+Responses are `{ "success": true, "message": "…", "data": … }`; errors are
+`{ "success": false, "message": "…" }` with a 4xx status. Dates are `YYYY-MM-DD` strings.
+For writes with long text, put the JSON in a file (scratchpad) and send it with
+`curl -s -X <METHOD> <url> -H 'Content-Type: application/json' -d @file.json`.
+
+## DSA
+
+### Read
+
+| Need | Call |
+|---|---|
+| Summary: solved / 166, per week and day, Up Next | `GET /api/v1/dsa/stats` |
+| Re-solves due, already in the student's order (fewest re-solves, then oldest) | `GET /api/v1/dsa/due?date=YYYY-MM-DD` |
+| Week tables | `GET /api/v1/dsa/weeks` |
+| One problem with all its trials (by LC number) | `GET /api/v1/dsa/problems/53` |
+| All learnings (`repeatCount`, `lcRefs`, `bodyMd`) | `GET /api/v1/dsa/learnings` |
+| Tracker / learnings as markdown (old file shape) | `GET /api/v1/dsa/export/tracker.md`, `GET /api/v1/dsa/export/learnings.md` |
+
+### Log a trial (CLAUDE.md "DSA help" step 2)
+
+`POST /api/v1/dsa/problems/<lc>/attempts`
+
+```json
+{
+  "name": "Pre-skip duplicates at the top of the while",
+  "verdict": "Wrong Answer",
+  "note": "(~9 min)",
+  "session": "Re-solve 2 — 2026-10-29 (blank editor) [Result: N, timed out]",
+  "date": "2026-10-29",
+  "issue": "… with the failing input `[0,0,0,0]` → `[]`",
+  "why": "(inferred) …",
+  "fix": "…",
+  "bodyMd": "- *Polish (not bugs):* …"
+}
+```
+
+- `n` (trial number) defaults to the next one.
+- `session`: omit for the first solve; for a re-solve, the same header text on every trial of that session.
+- Verdicts: `Wrong Answer`, `Time Limit Exceeded (TLE)`, `Accepted, but …`, `Accepted, Interview-Ready`.
+- Fix a logged trial: `PATCH /api/v1/dsa/attempts/<id>` with only the fields that change.
+
+### Update the problem row and retention log
+
+`PATCH /api/v1/dsa/problems/<lc>` with only the fields that change:
+
+| Field | Meaning |
+|---|---|
+| `status` | `Pending` / `Cleared` (mark Cleared without asking once the code is correct and clean) |
+| `dateSolved`, `resolveDue` | solved date, and solved + 7 days |
+| `gotItCold`, `gotItColdNote` | `false` + `"took 3 trials"` if a hint, a solution or more than one trial was needed |
+| `keyTakeaway` | one line |
+| `solvedCold` | latest re-solve result, e.g. `"Y (re-solve 1 on 2026-10-18, 6 min)"` |
+| `nextDue` | next date on the re-solve ladder (+21 / +45 / +3 days), or `"Retired"` |
+| `recallCard` | e.g. `"Q30"` when a review card replaces re-solves |
+| `retentionNotes` | the "Mistakes / Notes on Re-solve" text (send the whole new text) |
+| `retroMd` | retrospective header bullets (date, total time, status, trial count) |
+
+The Overall Summary and Up Next are computed: never write them. A problem not in the tracker
+yet: `POST /api/v1/dsa/weeks` `{ "week": 3, "title": "…" }`, then `POST /api/v1/dsa/problems`
+`{ "week", "day", "slot", "lcNumber", "title", "url", "level", "pattern" }`.
+
+### Learnings (CLAUDE.md "DSA help" step 3)
+
+- **New kind of mistake:** `POST /api/v1/dsa/learnings` `{ "title": "…", "bodyMd": "### The Mistake\n…\n### Why It Happened (inferred)\n…\n### The Rule\n…\n### How I Overcame It\n…", "lcRefs": [16] }`.
+- **Repeat of an existing lesson:** `PATCH /api/v1/dsa/learnings/<n>` `{ "repeated": true, "appendMd": "### ⚠️ Pattern repeated (2nd time, LC 53 re-solve 1, 2026-10-25): …", "lcRefs": [53] }` (`repeated` bumps `repeatCount`; `lcRefs` are merged).
+
+## LLD and HLD (`/api/v1/design/<kind>/…`, kind = `lld` | `hld`)
+
+Both tracks have the same three parts: **plan** (problems: LLD builds #1–22, HLD systems #1–15),
+**tracker** (sessions, one per practice: an LLD module on a day, an HLD design attempt) and
+**learnings** (recurring mistakes as rows: mistake → seen in → the rule).
+
+| Need | Call |
+|---|---|
+| Counts by status / verdict, what's in progress, next planned | `GET …/lld/stats` |
+| The plan, with status, planned week and session counts | `GET …/lld/problems` |
+| Change a build's status (`todo` / `in-progress` / `practised` / `interview-ready`) or week | `PATCH …/lld/problems/<n>` `{ "status": "practised" }` |
+| Session log, newest first | `GET …/lld/sessions` |
+| Log a session (number = next; a `todo` build becomes `in-progress`) | `POST …/lld/sessions` `{ "date", "problemNumber", "project", "projectPath", "task", "mode" }` |
+| Record the result | `PATCH …/lld/sessions/<n>` `{ "verdict": "works-but", "verdictNote": "god class in RateLimiter", "timeSpent": "85 min", "selfScore": 3, "reviewScore": 2, "mainIssue": "…", "learningRef": "§2" }` |
+| Recurring mistakes | `GET …/lld/learnings` |
+| New kind of mistake | `POST …/lld/learnings` `{ "mistake", "seenIn", "rule" }` |
+| It happened again | `PATCH …/lld/learnings/<n>` `{ "repeated": true, "appendSeenIn": "02 Notification · m2 (2nd time)" }` |
+| All three as markdown | `GET …/lld/export.md` |
+
+Verdicts: `interview-ready` (✅ works, edge cases, extensible, clean names) · `works-but` (🟡 say what)
+· `wrong` (❌) · `pending` (⬜ assigned) · `skipped` (⬜ not attempted, carried over).
+
+## DSA plan
+
+`GET /api/v1/dsa/plan`: every week with its intro, each day's theme and focus note, and the
+problems in plan order. A new week's file (`interviews/dsa/week-NN-*.md`) is imported with
+`pnpm --dir backend db:import-dsa-plan` (adds new weeks and problems, never touches progress).
+
+## Review queue (Leitner)
+
+| Need | Call |
+|---|---|
+| Cards due on a date (oldest due, lowest box first) | `GET /api/v1/review/cards?due=YYYY-MM-DD` |
+| All cards (add `includeRetired=true` for retired ones) | `GET /api/v1/review/cards` |
+| One card with its answer history | `GET /api/v1/review/cards/Q12` |
+| Record an answer: the API moves the box and sets Next due (✅ up one box, 🟡/❌ → box 1, box 5 ✅ → retired) | `POST /api/v1/review/cards/Q12/results` `{ "result": "correct" \| "partial" \| "missed", "date": "…", "source": "day-review quiz" }` |
+| Add a card (code defaults to the next Q number, due tomorrow) | `POST /api/v1/review/cards` `{ "cue": "…", "type": "SD", "sourceMd": "[story](../system-design/stories/….md)" }` |
+| Put a card on hold / edit it | `PATCH /api/v1/review/cards/Q12` `{ "holdNote": "until LC 205 is solved", "nextDue": null }` |
+| "Last processed check-in" marker | `GET` / `PUT /api/v1/review/state/review.last-processed-check-in` `{ "value": "2026-10-28 (…)" }` |
+
+Never compute boxes or due dates by hand: send the result and use what comes back.
+
+## Check-ins
+
+| Need | Call |
+|---|---|
+| Recent check-ins with tasks and quiz answers | `GET /api/v1/check-ins?from=YYYY-MM-DD` |
+| One day's check-in (404 = not done) | `GET /api/v1/check-ins/<lesson date>` |
+| Save the check-in (replaces it: send everything) | `PUT /api/v1/check-ins/<lesson date>` |
+
+```json
+{
+  "energy": 4, "load": "about right",
+  "confidenceDsa": 3, "confidenceSd1": 4, "confidenceSd2": null, "confidenceMain": 3, "confidenceLld": null,
+  "confused": "…", "remembered": "…", "tomorrow": "…", "quizScore": "4/6",
+  "tasks": [{ "task": "Re-solve LC 238", "status": "done" }, { "task": "SD 2", "status": "skipped" }],
+  "answers": [{ "question": "Kadane: what do curr and best mean?", "grade": "correct", "cardCode": "Q2" }]
+}
+```
+
+`load`: `too much` | `about right` | `too little`. Task `status`: `done` | `partly` | `skipped`.
+Quiz `grade`: `correct` | `partial` | `missed`. A saved check-in shows as done in the dashboard's
+lessons table; the lesson file itself is not edited any more.
+
+## Documents (long text)
+
+Lessons, stories, team meetings and the rest are still written as markdown files; `run.sh` and
+`POST /api/v1/documents/sync` import them (one document per file, body stored as
+`db/jsons/<id>.md`, metadata in columns: `Lesson`, `Story`, `TeamMeeting`).
+
+| Need | Call |
+|---|---|
+| Lessons table: per lesson its problems and whether each was solved | `GET /api/v1/documents/lessons` |
+| Documents of a kind (`lesson`, `story`, `team-meeting`, `plan`, …), stories by status | `GET /api/v1/documents?kind=story&status=skipped` |
+| One document with its body | `GET /api/v1/documents/<id>` or `GET /api/v1/documents/by-source?path=interviews/…md` |
+| Import new/changed markdown now | `POST /api/v1/documents/sync` |

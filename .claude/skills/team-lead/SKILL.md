@@ -29,7 +29,7 @@ Inputs: a **target date**. Scheduled runs are unattended: never ask questions.
 3. `interviews/team/memory.md`: what the team has learned so far. Treat it as your long-term memory.
 4. `interviews/team/decisions.md`: active experiments and their check dates.
 5. Last night's meeting in `interviews/team/meetings/` (and a `⚠️ Guard` section if the script reverted anything; learn from it).
-6. Signals: the last 7 lessons' check-ins (`interviews/days/*-lesson.md`), the tracker's Overall Summary + retention log, `learnings.md` headings, `interviews/plan/learner-profile.md`, `interviews/plan/review-queue.md`, the current plan week.
+6. Signals: the last 7 lessons' check-ins (`interviews/days/*-lesson.md`), the DSA tracker's summary + retention data and the learnings headings (`scripts/prep-api/get.sh /dsa/stats`, `/dsa/due`, `/dsa/learnings`), `interviews/plan/learner-profile.md`, the review queue and check-ins (`get.sh /review/cards`, `get.sh "/check-ins?from=…"`), the current plan week.
 
 ### 2. Inbox and vetoes
 For each unhandled inbox item: a `VETO D<n>` → revert that decision's changes (they're listed in its row; old versions are in `interviews/team/changes/<date>.diff`), mark it *Vetoed*. A preference or request → apply it, or record it in `learner-profile.md` → Preferences. Then mark the item `→ handled <date>: <what you did>`. The student's word overrides team decisions.

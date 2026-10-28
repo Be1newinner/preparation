@@ -1,0 +1,72 @@
+import { z } from "@/lib/zod.js";
+
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
+const score = z.number().int().min(1).max(5).nullable();
+
+export const kindParams = z.object({ kind: z.enum(["lld", "hld"]) });
+export const numberParams = kindParams.extend({ number: z.coerce.number().int().positive() });
+
+export const problemStatus = z.enum(["todo", "in-progress", "practised", "interview-ready"]);
+export const verdict = z.enum(["interview-ready", "works-but", "wrong", "pending", "skipped"]);
+
+export const updateProblemBody = z
+  .object({
+    status: problemStatus,
+    plannedWeek: z.number().int().positive().nullable(),
+    notes: z.string().nullable(),
+  })
+  .partial()
+  .refine((b) => Object.keys(b).length > 0, "Send at least one field")
+  .openapi("UpdateDesignProblem");
+
+const sessionFields = {
+  date,
+  dateNote: z.string().nullable(),
+  problemNumber: z.number().int().positive().nullable(), // the build / system it practises
+  project: z.string().nullable(),
+  projectPath: z.string().nullable(),
+  task: z.string().min(1),
+  mode: z.string().nullable(),
+  timeSpent: z.string().nullable(),
+  verdict,
+  verdictNote: z.string().nullable(),
+  selfScore: score,
+  reviewScore: score,
+  mainIssue: z.string().nullable(),
+  learningRef: z.string().nullable(),
+};
+
+export const createSessionBody = z
+  .object({ ...sessionFields })
+  .partial()
+  .required({ date: true, task: true })
+  .openapi("CreateDesignSession");
+
+export const updateSessionBody = z
+  .object(sessionFields)
+  .partial()
+  .refine((b) => Object.keys(b).length > 0, "Send at least one field")
+  .openapi("UpdateDesignSession");
+
+export const createLearningBody = z
+  .object({ mistake: z.string().min(1), seenIn: z.string().min(1), rule: z.string().min(1) })
+  .openapi("CreateDesignLearning");
+
+export const updateLearningBody = z
+  .object({
+    mistake: z.string().min(1),
+    seenIn: z.string().min(1), // replaces it
+    appendSeenIn: z.string().min(1), // adds "; <text>" (a repeat)
+    rule: z.string().min(1),
+    repeated: z.boolean(), // true = it happened again: repeatCount + 1
+  })
+  .partial()
+  .refine((b) => Object.keys(b).length > 0, "Send at least one field")
+  .openapi("UpdateDesignLearning");
+
+export type Kind = z.infer<typeof kindParams>["kind"];
+export type UpdateProblemDto = z.infer<typeof updateProblemBody>;
+export type CreateSessionDto = z.infer<typeof createSessionBody>;
+export type UpdateSessionDto = z.infer<typeof updateSessionBody>;
+export type CreateLearningDto = z.infer<typeof createLearningBody>;
+export type UpdateLearningDto = z.infer<typeof updateLearningBody>;

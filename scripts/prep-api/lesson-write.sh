@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# The writes the unattended lesson job is allowed to make. Only these calls are accepted:
+#   POST  /review/cards                  add a recall card
+#   POST  /review/cards/Q<n>/results     record ✅/🟡/❌ (moves the Leitner box)
+#   PATCH /review/cards/Q<n>             edit a card (cue, source, hold)
+#   PUT   /review/state/<key>            e.g. review.last-processed-check-in
+#   POST  /design/lld/sessions           assign the day's LLD module (verdict "pending")
+#   PATCH /design/lld/sessions/<n>       mark an untouched pending module "skipped" (carried over)
+# Anything else (DSA, check-ins, documents, HLD, plans, learnings) is refused, so the job
+# keeps the queue and the LLD schedule up to date but never touches the student's record.
+#
+# Usage: scripts/prep-api/lesson-write.sh METHOD PATH JSON_FILE
+#   scripts/prep-api/lesson-write.sh POST /review/cards/Q12/results r.json   ({"result":"correct","date":"2026-10-29"})
+set -euo pipefail
+
+BASE="${PREP_API_URL:-http://127.0.0.1:8005/api/v1}"
+method="${1:-}" path="${2:-}" body="${3:-}"
+
+allowed=0
+case "$method $path" in
+  "POST /review/cards") allowed=1 ;;
+  "POST /review/cards/Q"*"/results") [[ "$path" =~ ^/review/cards/Q[0-9]+/results$ ]] && allowed=1 ;;
+  "PATCH /review/cards/Q"*) [[ "$path" =~ ^/review/cards/Q[0-9]+$ ]] && allowed=1 ;;
+  "PUT /review/state/"*) [[ "$path" =~ ^/review/state/[a-z0-9.-]+$ ]] && allowed=1 ;;
+  "POST /design/lld/sessions") allowed=1 ;;
+  "PATCH /design/lld/sessions/"*) [[ "$path" =~ ^/design/lld/sessions/[0-9]+$ ]] && allowed=1 ;;
+esac
+if (( ! allowed )); then
+  echo "Refused: $method $path is not a write the lesson job may make. See the header of $0." >&2
+  exit 2
+fi
+if [[ -z "$body" || ! -f "$body" ]]; then
+  echo "Usage: $0 METHOD PATH JSON_FILE (the JSON body must be in a file)" >&2
+  exit 2
+fi
+
+if ! curl -sS --max-time 15 --fail-with-body -X "$method" -H 'Content-Type: application/json' \
+  --data-binary "@$body" "$BASE$path"; then
+  echo >&2
+  echo "Request failed. Is the backend running? (pnpm dev at the repo root)" >&2
+  exit 1
+fi
+echo

@@ -1,0 +1,98 @@
+import Link from "next/link";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeRaw from "rehype-raw";
+import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
+import rehypeKatex from "rehype-katex";
+import "katex/dist/katex.min.css";
+
+/**
+ * Lessons use raw HTML for folded answers (<details><summary>Answer</summary>…</details>).
+ * It's rendered, then sanitized: only the default safe tags plus details/summary survive,
+ * and code keeps the math classes rehype-katex needs.
+ */
+const schema = {
+  ...defaultSchema,
+  tagNames: [...(defaultSchema.tagNames ?? []), "details", "summary"],
+  attributes: {
+    ...defaultSchema.attributes,
+    details: ["open"],
+    code: [["className", /^language-/, "math-inline", "math-display"]],
+  },
+};
+
+/** The bits of a hast node needed to read its text. */
+type HastNode = { type: string; value?: string; children?: HastNode[] };
+
+/** Plain text of a heading, also used to build its id. */
+export function textOf(node: HastNode): string {
+  if (node.type === "text") return node.value ?? "";
+  return node.children?.map(textOf).join("") ?? "";
+}
+
+export function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .trim()
+    .replace(/\s+/g, "-");
+}
+
+/** "## Title" lines of a markdown document, for a table of contents. */
+export function headingsOf(markdown: string, depth = 2): { text: string; id: string }[] {
+  const re = new RegExp(`^${"#".repeat(depth)} (.+)$`, "gm");
+  return [...markdown.matchAll(re)].map((m) => {
+    const text = m[1].replace(/[*_`]/g, "").replace(/\[(.+?)\]\(.+?\)/g, "$1").trim();
+    return { text, id: slugify(text) };
+  });
+}
+
+/**
+ * Renders the repo's markdown. Relative links (../dsa/learnings.md, stories/x.md)
+ * are resolved against `basePath` and opened inside the dashboard.
+ */
+export function Markdown({ children, basePath }: { children: string; basePath?: string }) {
+  return (
+    <div className="markdown prose prose-neutral dark:prose-invert max-w-none prose-headings:scroll-mt-20 prose-table:text-sm prose-blockquote:font-normal prose-blockquote:not-italic">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: true }]]}
+        rehypePlugins={[rehypeRaw, [rehypeSanitize, schema], rehypeKatex]}
+        components={{
+          a: ({ href = "", children }) => {
+            const internal = toDashboardHref(href, basePath);
+            return internal ? (
+              <Link href={internal}>{children}</Link>
+            ) : (
+              <a href={href} target="_blank" rel="noreferrer">
+                {children}
+              </a>
+            );
+          },
+          h2: ({ node, children }) => <h2 id={node ? slugify(textOf(node)) : undefined}>{children}</h2>,
+        }}
+      >
+        {children}
+      </ReactMarkdown>
+    </div>
+  );
+}
+
+/** Maps a relative repo link to a dashboard route; returns null for external links. */
+function toDashboardHref(href: string, basePath?: string): string | null {
+  if (/^[a-z]+:/i.test(href) || href.startsWith("#")) return href.startsWith("#") ? href : null;
+  if (!basePath) return null;
+  const [file, hash] = href.split("#");
+  const parts = basePath.split("/").slice(0, -1); // directory of the current file
+  for (const seg of file.split("/")) {
+    if (seg === "..") parts.pop();
+    else if (seg && seg !== ".") parts.push(seg);
+  }
+  const resolved = parts.join("/");
+  // The DSA tracker and learnings live in the database now
+  if (resolved === "interviews/dsa/progress-tracker.md") return "/dsa";
+  if (resolved === "interviews/dsa/learnings.md") return "/dsa/learnings";
+  if (resolved === "interviews/plan/review-queue.md") return "/review";
+  if (!resolved.endsWith(".md")) return null;
+  return `/doc/source/${resolved}${hash ? `#${hash}` : ""}`;
+}

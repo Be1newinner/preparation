@@ -1,0 +1,23 @@
+/** Calendar-day helpers. Dates are "YYYY-MM-DD" strings in local time, like the API's. */
+
+export const todayIso = () => new Date().toLocaleDateString("en-CA");
+
+/** Whole days from `a` to `b` (positive when b is later). */
+export function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+}
+
+/** "today", "1 day overdue", "in 3 days" for a due date. */
+export function dueLabel(due: string, today = todayIso()): string {
+  const d = daysBetween(today, due);
+  if (d === 0) return "due today";
+  if (d < 0) return `${-d} day${d === -1 ? "" : "s"} overdue`;
+  return `in ${d} day${d === 1 ? "" : "s"}`;
+}
+
+/** "Wed 28 Oct" */
+export const shortDate = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+
+/** Interviews start around April 2027 (CLAUDE.md). */
+export const INTERVIEW_TARGET = "2027-04-01";

@@ -1,0 +1,348 @@
+import { randomUUID } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { prisma } from "@/lib/db.js";
+import { env } from "@/config/env.js";
+import { AppError } from "@/middlewares/errorHandler.js";
+import type { Document } from "@/generated/prisma/client.js";
+import { classify, dateFromPath, KINDS, SOURCE_ROOTS, summaryFrom, titleFrom } from "./documents.kinds.js";
+import { deleteBody, fileNameFor, hashOf, readBody, writeBody } from "./documents.store.js";
+import type {
+  CreateDocumentDto,
+  LessonFields,
+  ListDocumentsQuery,
+  StoryFields,
+  TeamMeetingFields,
+  UpdateDocumentDto,
+} from "./documents.schema.js";
+
+const withDetails = { lesson: true, story: true, teamMeeting: true } as const;
+
+/** API shape: storage details (file name, hash) stay internal. */
+function present<T extends Document>(doc: T) {
+  const { contentPath: _path, contentHash: _hash, ...rest } = doc;
+  return rest;
+}
+
+async function findOrThrow(id: string) {
+  const doc = await prisma.document.findUnique({ where: { id }, include: withDetails });
+  if (!doc) throw new AppError(`Document "${id}" not found`, 404);
+  return doc;
+}
+
+// ─── Read ─────────────────────────────────────────────────────────────────────
+
+export async function listKinds() {
+  const counts = await prisma.document.groupBy({ by: ["kind"], _count: { _all: true } });
+  return Object.entries(KINDS).map(([kind, label]) => ({
+    kind,
+    label,
+    count: counts.find((c) => c.kind === kind)?._count._all ?? 0,
+  }));
+}
+
+export async function listDocuments({ kind, q, status, limit }: ListDocumentsQuery) {
+  const docs = await prisma.document.findMany({
+    where: { kind, title: q ? { contains: q } : undefined, story: status ? { status } : undefined },
+    include: withDetails,
+    // Dated content newest first; undated alphabetically after it
+    orderBy: [{ date: { sort: "desc", nulls: "last" } }, { title: "asc" }],
+    take: limit,
+  });
+  return docs.map(present);
+}
+
+export async function getDocument(id: string) {
+  const doc = await findOrThrow(id);
+  return { ...present(doc), content: await readBody(doc.contentPath) };
+}
+
+/** Looks a document up by the repo path it was imported from (for old relative links). */
+export async function getBySource(sourcePath: string) {
+  const doc = await prisma.document.findUnique({ where: { sourcePath }, include: withDetails });
+  if (!doc) throw new AppError(`No document imported from "${sourcePath}"`, 404);
+  return { ...present(doc), content: await readBody(doc.contentPath) };
+}
+
+/**
+ * The lessons table: one row per lesson with its DSA problems and whether each
+ * was done. New problem: solved once DsaProblem.dateSolved is set. Re-solve: done
+ * once a re-solve trial is logged on or after the lesson date.
+ */
+export async function listLessons() {
+  const lessons = await prisma.lesson.findMany({
+    include: {
+      document: true,
+      problems: { orderBy: { position: "asc" } },
+      checkIn: { select: { energy: true, load: true, quizScore: true } },
+    },
+    orderBy: { number: "desc" },
+  });
+  const lcs = [...new Set(lessons.flatMap((l) => l.problems.map((p) => p.lcNumber)))];
+  const dsa = await prisma.dsaProblem.findMany({
+    where: { lcNumber: { in: lcs } },
+    include: { attempts: { where: { session: { not: null } }, select: { date: true } } },
+  });
+  const byLc = new Map(dsa.map((p) => [p.lcNumber, p]));
+
+  return lessons.map(({ document, problems, checkIn, ...lesson }) => ({
+    id: document.id,
+    date: document.date,
+    title: document.title,
+    ...lesson,
+    checkInDone: lesson.checkInDone || checkIn !== null, // ticked in the file, or recorded through the API
+    checkIn,
+    problems: problems.map((p) => {
+      const d = byLc.get(p.lcNumber);
+      const lessonDate = document.date ?? "";
+      const done =
+        p.role === "new"
+          ? Boolean(d?.dateSolved)
+          : Boolean(d?.attempts.some((a) => a.date && a.date >= lessonDate));
+      return { lcNumber: p.lcNumber, role: p.role, optional: p.optional, title: d?.title ?? null, done };
+    }),
+  }));
+}
+
+// ─── Write ────────────────────────────────────────────────────────────────────
+
+const emptyLesson = { weekday: "", week: null, day: null, topic: "" };
+
+/** Lesson columns for Prisma: the problem list goes to LessonProblem rows. */
+function lessonData(l: Partial<LessonFields>) {
+  const { problems, ...columns } = l;
+  return { columns, problems: problems?.map((p, position) => ({ ...p, position })) };
+}
+
+const bodyOf = (content: unknown) => (typeof content === "string" ? content : JSON.stringify(content, null, 2));
+
+/** Lessons are numbered 1…n in date order; renumbered whenever one is added. */
+async function renumberLessons() {
+  const lessons = await prisma.lesson.findMany({ include: { document: { select: { date: true } } } });
+  lessons.sort((a, b) => (a.document.date ?? "").localeCompare(b.document.date ?? ""));
+  await prisma.$transaction([
+    // Two passes so the unique index never sees a duplicate mid-update
+    ...lessons.map((l, i) => prisma.lesson.update({ where: { documentId: l.documentId }, data: { number: -(i + 1) } })),
+    ...lessons.map((l, i) => prisma.lesson.update({ where: { documentId: l.documentId }, data: { number: i + 1 } })),
+  ]);
+}
+
+type Details = { lesson?: Partial<LessonFields>; story?: StoryFields; teamMeeting?: TeamMeetingFields };
+
+/** Only the detail row that matches the document's kind is written. */
+function detailWrites(kind: string, d: Details) {
+  return {
+    lesson: kind === "lesson" && d.lesson ? d.lesson : undefined,
+    story: kind === "story" && d.story ? d.story : undefined,
+    teamMeeting: kind === "team-meeting" && d.teamMeeting ? d.teamMeeting : undefined,
+  };
+}
+
+export async function createDocument(dto: CreateDocumentDto) {
+  const id = randomUUID();
+  const body = bodyOf(dto.content);
+  const contentPath = fileNameFor(id, dto.format);
+  if (dto.kind === "lesson" && !dto.lesson) throw new AppError("A lesson needs its `lesson` fields", 400);
+  // Body first: a crash in between leaves an orphan file (harmless), never a row without a body
+  await writeBody(contentPath, body);
+  const details = detailWrites(dto.kind, dto);
+  const doc = await prisma.document.create({
+    data: {
+      id,
+      kind: dto.kind,
+      title: dto.title ?? (dto.format === "md" ? titleFrom(body, id) : id),
+      summary: dto.summary !== undefined ? dto.summary : dto.format === "md" ? summaryFrom(body) : null,
+      date: dto.date ?? null,
+      format: dto.format,
+      contentPath,
+      contentHash: hashOf(body),
+      sourcePath: dto.sourcePath ?? null,
+      lesson: details.lesson
+        ? {
+            create: {
+              ...emptyLesson,
+              ...lessonData(details.lesson).columns,
+              number: -Date.now(),
+              problems: { create: lessonData(details.lesson).problems ?? [] },
+            },
+          }
+        : undefined,
+      story: details.story ? { create: details.story } : undefined,
+      teamMeeting: details.teamMeeting ? { create: details.teamMeeting } : undefined,
+    },
+  });
+  if (details.lesson) await renumberLessons();
+  return present(await findOrThrow(doc.id));
+}
+
+export async function updateDocument(id: string, dto: UpdateDocumentDto) {
+  const doc = await findOrThrow(id);
+  let contentHash: string | undefined;
+  if (dto.content !== undefined) {
+    const body = bodyOf(dto.content);
+    await writeBody(doc.contentPath, body);
+    contentHash = hashOf(body);
+  }
+  const details = detailWrites(doc.kind, dto);
+  await prisma.document.update({
+    where: { id },
+    data: {
+      title: dto.title,
+      summary: dto.summary,
+      date: dto.date,
+      contentHash,
+      lesson: details.lesson
+        ? {
+            upsert: {
+              create: { ...emptyLesson, ...lessonData(details.lesson).columns, number: -Date.now() },
+              update: lessonData(details.lesson).columns,
+            },
+          }
+        : undefined,
+      story: details.story ? { upsert: { create: details.story, update: details.story } } : undefined,
+      teamMeeting: details.teamMeeting
+        ? { upsert: { create: details.teamMeeting, update: details.teamMeeting } }
+        : undefined,
+    },
+  });
+  const problems = details.lesson && lessonData(details.lesson).problems;
+  if (problems) {
+    await prisma.$transaction([
+      prisma.lessonProblem.deleteMany({ where: { lessonId: id } }),
+      prisma.lessonProblem.createMany({ data: problems.map((p) => ({ ...p, lessonId: id })) }),
+    ]);
+  }
+  if (details.lesson && (!doc.lesson || dto.date)) await renumberLessons();
+  return present(await findOrThrow(id));
+}
+
+// ─── Sync from the repo's markdown ────────────────────────────────────────────
+
+const repoRoot = () => path.resolve(env.CONTENT_ROOT);
+
+async function walk(dir: string): Promise<string[]> {
+  const entries = await readdir(path.join(repoRoot(), dir), { withFileTypes: true }).catch(() => []);
+  const nested = await Promise.all(
+    entries
+      .filter((e) => !e.name.startsWith(".") && !e.isSymbolicLink())
+      .map((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : Promise.resolve([`${dir}/${e.name}`])))
+  );
+  return nested.flat();
+}
+
+/** Each story's row in the daily-stories.md log: # | Date | Topic | Takeaway | Status | Shown. */
+async function storyLog(): Promise<Map<string, Omit<StoryFields, "category">>> {
+  const log = await readFile(path.join(repoRoot(), "interviews/system-design/daily-stories.md"), "utf8").catch(() => "");
+  const out = new Map<string, Omit<StoryFields, "category">>();
+  for (const line of log.split("\n")) {
+    const c = line.split("|").map((s) => s.trim());
+    const link = c[3]?.match(/\]\((stories\/.+?\.md)\)/);
+    if (!line.startsWith("|") || !link) continue;
+    out.set(`interviews/system-design/${link[1]}`, {
+      number: Number(c[1]) || null,
+      takeaway: c[4] || null,
+      status: c[5]?.includes("⏳") ? ("skipped" as const) : ("written" as const),
+      shownCount: Number(c[6]) || 0,
+    });
+  }
+  return out;
+}
+
+/** "# Wednesday 2026-10-28 · Week 3, Day 1: new week" → weekday, week, day, topic. */
+function lessonFields(markdown: string): LessonFields {
+  const h1 = markdown.match(/^# (.+)$/m)?.[1] ?? "";
+  const weekday = h1.match(/^(\w+day)\b/)?.[1] ?? "";
+  const week = h1.match(/Week (\d+)/)?.[1];
+  const day = h1.match(/Day (\d+)/)?.[1];
+  const topic = h1.includes(":") ? h1.slice(h1.indexOf(":") + 1).trim() : h1;
+  const boxes = markdown.match(/^\s*(?:- |#{1,6} )\[[ xX]\]/gm) ?? [];
+
+  // New problems: "#### [ ] LC 205 — …"; re-solves: "- [ ] **LC 238 …" or "## 🧩 LC 189 … re-solve"
+  const problems: LessonFields["problems"] = [];
+  const add = (lcNumber: number, role: "new" | "resolve", optional: boolean) => {
+    if (!problems.some((p) => p.lcNumber === lcNumber)) problems.push({ lcNumber, role, optional });
+  };
+  for (const line of markdown.split("\n")) {
+    const optional = /optional/i.test(line);
+    const fresh = line.match(/^#{2,4} \[[ xX]\] LC (\d+) —/);
+    const resolve = line.match(/^\s*- \[[ xX]\] \*\*LC (\d+) /) ?? line.match(/^## .*LC (\d+) .*re-solve/i);
+    if (fresh) add(Number(fresh[1]), "new", optional);
+    else if (resolve) add(Number(resolve[1]), "resolve", optional);
+  }
+
+  return {
+    weekday,
+    week: week ? Number(week) : null,
+    day: day ? Number(day) : null,
+    topic,
+    tasksTotal: boxes.length,
+    tasksDone: boxes.filter((b) => /\[[xX]\]/.test(b)).length,
+    checkInDone: /^\s*- \[[xX]\] \*\*Check-in done\*\*/m.test(markdown),
+    problems,
+  };
+}
+
+const storyCategory = (markdown: string) => markdown.match(/\*\*Category:\*\*\s*(.+)$/m)?.[1].trim() ?? null;
+const meetingPresent = (markdown: string) => markdown.match(/\*\*Present:\*\*\s*([^·\n]+)/)?.[1].trim() ?? "";
+
+/**
+ * Imports every markdown file under SOURCE_ROOTS (one document per file) and
+ * updates documents whose source or log row changed. Deleting a markdown original
+ * keeps its document; only files whose data moved into tables are dropped.
+ */
+export async function syncFromRepo() {
+  const files = (await Promise.all(SOURCE_ROOTS.map(walk))).flat();
+  const stories = await storyLog();
+  const result = { created: 0, updated: 0, unchanged: 0, skipped: 0 };
+
+  for (const sourcePath of files) {
+    const kind = classify(sourcePath);
+    if (!kind) {
+      result.skipped++;
+      continue;
+    }
+    const body = await readFile(path.join(repoRoot(), sourcePath), "utf8");
+    const fields = {
+      kind,
+      title: titleFrom(body, sourcePath),
+      summary: summaryFrom(body),
+      date: dateFromPath(sourcePath),
+      lesson: kind === "lesson" ? lessonFields(body) : undefined,
+      story: kind === "story" ? { status: "skipped" as const, shownCount: 0, ...stories.get(sourcePath), category: storyCategory(body) } : undefined,
+      teamMeeting: kind === "team-meeting" ? { present: meetingPresent(body) } : undefined,
+    };
+    const existing = await prisma.document.findUnique({ where: { sourcePath }, include: { story: true } });
+
+    if (!existing) {
+      await createDocument({ ...fields, format: "md", content: body, sourcePath });
+      result.created++;
+      continue;
+    }
+    // A story's status/shown count changes in the log, not in its own file
+    const s = existing.story;
+    const storyChanged =
+      fields.story && (!s || s.status !== fields.story.status || s.shownCount !== fields.story.shownCount || s.takeaway !== (fields.story.takeaway ?? null));
+    const reclassified = existing.kind !== kind; // e.g. the LLD guides moved from system-design to lld
+    const summaryMissing = existing.summary === null && fields.summary !== null; // some files have no plain paragraph
+    if (existing.contentHash !== hashOf(body) || storyChanged || summaryMissing || reclassified) {
+      if (reclassified) await prisma.document.update({ where: { id: existing.id }, data: { kind } });
+      await updateDocument(existing.id, { ...fields, content: body });
+      result.updated++;
+    } else {
+      result.unchanged++;
+    }
+  }
+
+  // Files that stopped being documents because their data moved into tables
+  // (e.g. the daily-stories log → Story columns): drop the copies, the files stay in the repo.
+  const imported = await prisma.document.findMany({
+    where: { sourcePath: { not: null } },
+    select: { id: true, sourcePath: true, contentPath: true },
+  });
+  const retired = imported.filter((d) => classify(d.sourcePath!) === null);
+  for (const d of retired) {
+    await prisma.document.delete({ where: { id: d.id } });
+    await deleteBody(d.contentPath);
+  }
+  return { ...result, removed: retired.length };
+}

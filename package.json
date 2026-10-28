@@ -1,0 +1,17 @@
+{
+  "name": "preparation",
+  "private": true,
+  "description": "Personal prep app: runs backend (Express + Prisma/SQLite) and frontend (Next.js) together",
+  "scripts": {
+    "setup": "pnpm install && pnpm --dir backend install && pnpm --dir frontend install && pnpm --dir backend db:deploy",
+    "predev": "pnpm --dir backend db:deploy",
+    "dev": "concurrently --names api,web --prefix-colors blue,magenta --kill-others-on-fail \"pnpm --dir backend dev\" \"pnpm --dir frontend dev\"",
+    "dev:all": "pnpm predev && concurrently --names api,web,studio --prefix-colors blue,magenta,green --kill-others-on-fail \"pnpm --dir backend dev\" \"pnpm --dir frontend dev\" \"pnpm --dir backend db:studio --browser none\"",
+    "build": "pnpm --dir backend build && pnpm --dir frontend build",
+    "test": "pnpm --dir backend test"
+  },
+  "devDependencies": {
+    "concurrently": "10.0.6"
+  },
+  "packageManager": "pnpm@11.21.0"
+}

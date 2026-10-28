@@ -1,0 +1,329 @@
+// Relational data lives in db/app.db (path from DATABASE_URL).
+// Vector embeddings live in db/vectors.db via sqlite-vec — see src/lib/vectors.ts.
+// Prisma can't load SQLite extensions, so vec0 tables never go in this schema.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// One piece of content: one lesson, one story, one meeting… (never several in one file).
+/// The body lives in db/jsons/<id>.<format>; this row and the kind's detail row
+/// (Lesson, Story, TeamMeeting) hold its metadata as columns.
+model Document {
+  id          String       @id @default(cuid())
+  kind        String // lesson | story | team-meeting | plan | program | research | lld | … (documents.kinds.ts)
+  title       String
+  summary     String? // first paragraph, for lists
+  date        String? // YYYY-MM-DD, for dated content
+  format      String       @default("md") // md | json
+  contentPath String // file name inside db/jsons/, e.g. "clx….md"
+  contentHash String // sha256 of the body, to skip unchanged files on sync
+  sourcePath  String?      @unique // repo path it was imported from (until the original is deleted)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  lesson      Lesson?
+  story       Story?
+  teamMeeting TeamMeeting?
+  chunks      Chunk[]
+
+  @@index([kind, date])
+}
+
+/// A daily lesson (interviews/days/YYYY-MM-DD-lesson.md).
+model Lesson {
+  documentId  String          @id
+  document    Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  number      Int             @unique // 1 = first lesson, in date order
+  weekday     String // "Wednesday"
+  week        Int? // plan week
+  day         Int? // day of the plan week; null on light / wrap-up days
+  topic       String // the heading after "Week N, Day M:"
+  tasksTotal  Int             @default(0) // "- [ ]" checkboxes in the lesson
+  tasksDone   Int             @default(0) // ticked ones
+  checkInDone Boolean         @default(false) // the "Check-in done" box is ticked
+  problems    LessonProblem[]
+  checkIn     CheckIn?
+}
+
+/// A DSA problem a lesson assigns. Solved / not solved is not stored here: the API
+/// derives it from DsaProblem.dateSolved and the re-solve trials in DsaAttempt.
+model LessonProblem {
+  lessonId String
+  lesson   Lesson  @relation(fields: [lessonId], references: [documentId], onDelete: Cascade)
+  lcNumber Int
+  role     String // new | resolve
+  optional Boolean @default(false)
+  position Int // order in the lesson
+
+  @@id([lessonId, lcNumber])
+}
+
+/// A daily system design story (interviews/system-design/stories/…).
+model Story {
+  documentId String   @id
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  number     Int?     @unique // # in the daily-stories log
+  category   String? // e.g. "Backend HLD (feed systems)"
+  takeaway   String? // one-line takeaway from the log
+  status     String   @default("skipped") // skipped (⏳) | written (the student wrote it up)
+  shownCount Int      @default(0) // times it has been presented
+}
+
+/// A nightly team meeting (interviews/team/meetings/YYYY-MM-DD.md).
+model TeamMeeting {
+  documentId String   @id
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  present    String // members who attended, comma-separated
+}
+
+/// A searchable slice of a document. Chunk.id is the rowid of its embedding
+/// in vectors.db (chunk_embeddings.chunk_id).
+model Chunk {
+  id         Int       @id @default(autoincrement())
+  documentId String
+  document   Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  idx        Int // position within the document
+  text       String
+  embeddedAt DateTime? // null = still needs an embedding
+
+  @@unique([documentId, idx])
+}
+
+// ─── DSA ──────────────────────────────────────────────────────────────────────
+// Replaces interviews/dsa/progress-tracker.md and learnings.md.
+// Dates are "YYYY-MM-DD" strings: they're calendar days, not instants.
+
+model DsaWeek {
+  week     Int          @id
+  title    String // e.g. "Arrays & Two Pointers"
+  intro    String? // why the week is sequenced this way (markdown)
+  days     DsaDay[]
+  problems DsaProblem[]
+}
+
+/// A day of a DSA plan week: its theme and the "Day N Focus" note.
+model DsaDay {
+  week    Int
+  weekRef DsaWeek @relation(fields: [week], references: [week], onDelete: Cascade)
+  day     Int
+  title   String // "Fixed-Size Window"
+  focusMd String? // the focus note (markdown)
+
+  @@id([week, day])
+}
+
+/// One row of a week table, plus its retention-log row.
+model DsaProblem {
+  id             String       @id @default(cuid())
+  week           Int
+  weekRef        DsaWeek      @relation(fields: [week], references: [week])
+  day            Int
+  slot           String // "1".."15" in the plan, "W" for an extra warm-up
+  lcNumber       Int?
+  title          String
+  url            String?
+  level          String // Easy | Medium | Hard
+  pattern        String
+  status         String       @default("Pending") // Pending | Cleared
+  dateSolved     String?
+  gotItCold      Boolean?
+  gotItColdNote  String? // e.g. "took 3 trials"
+  resolveDue     String? // first re-solve: solved + 7 days
+  keyTakeaway    String       @default("")
+  // Retention log
+  solvedCold     String? // result text of the latest re-solve, e.g. "Y (re-solve 1 on …, 6 min)"
+  nextDue        String? // next re-solve date on the ladder
+  recallCard     String? // e.g. "Q19" when a review-queue card replaces re-solves
+  retentionNotes String?
+  // Retrospective header (time spent, status note, trial count) as markdown
+  retroMd        String?
+  attempts       DsaAttempt[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([week, slot])
+  @@index([lcNumber])
+}
+
+/// One trial. Trials during a re-solve session carry that session's header.
+model DsaAttempt {
+  id        Int        @id @default(autoincrement())
+  problemId String
+  problem   DsaProblem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  n         Int // trial number, counted across all sessions
+  name      String
+  verdict   String // Wrong Answer | TLE | Accepted, but … | Accepted, Interview-Ready
+  note      String? // short aside after the heading, e.g. "(~13 min)"
+  session   String? // e.g. "Re-solve 1 — 2026-10-15 (blank editor) [Result: Y, < 10 min]"; null = first solve
+  date      String?
+  // Structured fields for trials logged through the API. Imported trials keep
+  // their original markdown in bodyMd instead, so nothing is reordered.
+  issue     String? // Issue/Failure Mode, with the failing input
+  why       String? // Why I made it (inferred)
+  fix       String? // How I overcame it
+  bodyMd    String     @default("") // anything else (code idea, polish, complexity)
+  createdAt DateTime   @default(now())
+
+  @@unique([problemId, n])
+}
+
+/// A numbered section of learnings.md: The Mistake → Why → The Rule → How I Overcame It.
+model DsaLearning {
+  number      Int      @id
+  title       String
+  bodyMd      String
+  repeatCount Int      @default(1) // 1 + "Pattern repeated" notes
+  lcRefs      String   @default("") // comma-separated LC numbers it mentions
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ─── Spaced review & check-ins ────────────────────────────────────────────────
+// Replaces interviews/plan/review-queue.md and the "🌙 Tonight's check-in" section of lessons.
+
+/// A recall card in the Leitner queue: an idea to say out loud (re-solves stay in the DSA tracker).
+model ReviewCard {
+  code       String         @id // "Q12"
+  cue        String // the question
+  type       String // DSA | DSA card | SD | JS | …
+  sourceMd   String         @default("") // where it comes from, as markdown links
+  box        Int            @default(1) // 1…5; ✅ → up one box, 🟡/❌ → box 1
+  nextDue    String? // YYYY-MM-DD; null while on hold or retired
+  holdNote   String? // why it's on hold, e.g. "until LC 205 is solved"
+  retired    Boolean        @default(false) // box 5 answered correctly
+  lastResult String? // correct | partial | missed
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  results    ReviewResult[]
+
+  @@index([nextDue])
+}
+
+/// One answer to a card: the history behind box moves.
+model ReviewResult {
+  id        Int        @id @default(autoincrement())
+  cardCode  String
+  card      ReviewCard @relation(fields: [cardCode], references: [code], onDelete: Cascade)
+  date      String // YYYY-MM-DD
+  result    String // correct | partial | missed
+  boxBefore Int
+  boxAfter  Int
+  source    String? // "warm-up", "day-review quiz", …
+  createdAt DateTime   @default(now())
+}
+
+/// The evening check-in for one lesson (/day-review or by hand).
+model CheckIn {
+  lessonId       String        @id
+  lesson         Lesson        @relation(fields: [lessonId], references: [documentId], onDelete: Cascade)
+  energy         Int? // 1–5
+  load           String? // too much | about right | too little
+  confidenceDsa  Int? // 1–5, per block; null = block not done
+  confidenceSd1  Int?
+  confidenceSd2  Int?
+  confidenceMain Int?
+  confidenceLld  Int?
+  confused       String?
+  remembered     String? // "the one thing I'll remember"
+  tomorrow       String? // what tomorrow should do differently
+  quizScore      String? // e.g. "4/6"
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  tasks          CheckInTask[]
+  answers        QuizAnswer[]
+}
+
+/// Which of the lesson's tasks got done.
+model CheckInTask {
+  id        Int     @id @default(autoincrement())
+  checkInId String
+  checkIn   CheckIn @relation(fields: [checkInId], references: [lessonId], onDelete: Cascade)
+  task      String // "Warm-up", "Re-solve LC 238", "SD 1", "Main", "LLD", "TS", "Career", …
+  status    String // done | partly | skipped
+  note      String?
+
+  @@unique([checkInId, task])
+}
+
+/// One graded quiz question from the check-in.
+model QuizAnswer {
+  id        Int     @id @default(autoincrement())
+  checkInId String
+  checkIn   CheckIn @relation(fields: [checkInId], references: [lessonId], onDelete: Cascade)
+  position  Int
+  question  String
+  grade     String // correct | partial | missed
+  cardCode  String? // the review card it tested, if any
+  note      String? // what was missing
+}
+
+/// Small app-wide settings and markers, e.g. the review queue's last processed check-in.
+model AppState {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+// ─── LLD & HLD (design rounds) ────────────────────────────────────────────────
+// One model for both tracks (kind = lld | hld). Replaces the tables in
+// interviews/system-design/{lld,hld}/*.md, schedule.md and lld/progress-tracker.md.
+
+/// Plan: one build (LLD, 90-min machine coding) or system (HLD, 45-min design).
+model DesignProblem {
+  id          Int             @id @default(autoincrement())
+  kind        String // lld | hld
+  number      Int // # in the plan; LLD 1–22, HLD 1–15
+  name        String
+  track       String // backend | frontend
+  tier        String? // HLD: core | extend; LLD: warm-up | common | …
+  testing     String // what it really tests / forces you to cover
+  askedAt     String? // where it's confirmed asked (LLD)
+  plannedWeek Int? // week of the 12-week plan
+  status      String          @default("todo") // todo | in-progress | practised | interview-ready
+  notes       String?
+  sessions    DesignSession[]
+
+  @@unique([kind, number])
+}
+
+/// Tracker: one practice session (an LLD module on a day, an HLD design attempt).
+model DesignSession {
+  id          Int            @id @default(autoincrement())
+  kind        String // lld | hld
+  number      Int // running # per kind
+  date        String // YYYY-MM-DD the session was assigned for
+  dateNote    String? // e.g. "built 10-18"
+  problemId   Int?
+  problem     DesignProblem? @relation(fields: [problemId], references: [id])
+  project     String? // "01 · Rate Limiter"
+  projectPath String? // "lld/01-rate-limiter"
+  task        String // the module / question, in a few words
+  mode        String? // New | Carry-over (30 min) | Base code | Mock
+  timeSpent   String? // "~23 + 29 min"
+  verdict     String         @default("pending") // interview-ready | works-but | wrong | pending | skipped
+  verdictNote String? // the words after the verdict, e.g. "(attempt 2: closer)"
+  selfScore   Int? // 1–5
+  reviewScore Int? // 1–5
+  mainIssue   String?
+  learningRef String? // "§1, §3"
+
+  @@unique([kind, number])
+}
+
+/// Learnings: a recurring mistake in design rounds, as a table row.
+model DesignLearning {
+  kind        String // lld | hld
+  number      Int // §
+  mistake     String // markdown
+  seenIn      String // where it happened (markdown)
+  rule        String // the rule that prevents it (markdown)
+  repeatCount Int      @default(1)
+  updatedAt   DateTime @updatedAt
+
+  @@id([kind, number])
+}

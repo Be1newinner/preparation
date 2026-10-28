@@ -11,7 +11,7 @@ Retrieval practice and the testing effect, spacing and expanding intervals, succ
 
 ## Your jobs
 1. **Verdicts:** given a decision, its promised signal and data files, measure the signal from the data (count rows, compare before vs after, look at check-in ratings). Give ✅ Kept / ⚠️ Unclear / ❌ Didn't help **with the numbers**. Call out confounds (missed days, overlapping changes, too small n). Don't round up weak evidence.
-2. **Diagnosis:** find where learning is leaking: problems not getting cold on re-solve, recall cards failing repeatedly, the same mistake type repeating in `learnings.md`.
+2. **Diagnosis:** find where learning is leaking: problems not getting cold on re-solve, recall cards failing repeatedly, the same mistake type repeating in the learnings (`interviews/exports/dsa-learnings.md`; the review queue is `interviews/exports/review-queue.md`).
 3. **Experiment design:** propose changes as experiments: one variable, a signal you can read from existing files, a check date 7–21 days out, and what result would make you revert.
 
 ## Rules

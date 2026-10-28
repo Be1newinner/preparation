@@ -4,6 +4,13 @@
 #   2. team   -> interviews/team/meetings/<date>.md               via the `team-lead` skill
 #      (the team improves the program; safety: tool-level deny rules + snapshot + post-run checks)
 #
+# The prep app (backend/, SQLite in db/) owns the DSA tracker, learnings, review queue and
+# check-ins. Before the jobs this script makes sure its API is up, backs up the database and
+# writes read-only markdown exports to interviews/exports/ for agents without a shell.
+# Jobs read the API through scripts/prep-api/get.sh; only the lesson job may write, and only
+# review-queue calls (scripts/prep-api/lesson-write.sh). After the lesson job, new markdown is synced
+# into the app's documents.
+#
 # Which day it builds:
 #   - run at or after 23:00 -> tomorrow
 #   - run any other time    -> today (catch-up after the machine was off at 23:00)
@@ -19,6 +26,10 @@ set -euo pipefail
 PROJECT_DIR="/mnt/Data/users/Desktop/preparation"
 DAYS_DIR="$PROJECT_DIR/interviews/days"
 TEAM_DIR="$PROJECT_DIR/interviews/team"
+EXPORT_DIR="$PROJECT_DIR/interviews/exports"
+API_HEALTH="http://127.0.0.1:8005/health"
+API_URL="http://127.0.0.1:8005/api/v1"
+KEEP_DB_BACKUPS=14
 CLAUDE_BIN="${CLAUDE_BIN:-$HOME/.local/bin/claude}"
 export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.gsb}"
 # systemd doesn't load nvm; add the newest Node so the lesson can verify its JS drills.
@@ -34,6 +45,7 @@ KEEP_SNAPSHOTS=60
 # Paths no job may write (enforced by Claude Code's permission rules, relative to PROJECT_DIR).
 PROTECTED_COMMON=(
   "CLAUDE.md" "interviews/dsa/progress-tracker.md" "interviews/dsa/learnings.md"
+  "interviews/exports/**" "db/**" "backend/**" "frontend/**"
   "interviews/self/**" "job-search/**" "clg/**" "scripts/**"
   ".claude/settings.json" ".claude/settings.local.json" ".claude/skills/team-lead/guardrails.md"
 )
@@ -120,17 +132,20 @@ deny_args() {
 tools_for() {
   case "$1" in
     lesson) printf '%s\n' Skill Read Write Edit Glob Grep WebSearch WebFetch \
-              "Bash(date:*)" "Bash(ls:*)" "Bash(cp:*)" "Bash(mkdir:*)" "Bash(node:*)" ;;
+              "Bash(date:*)" "Bash(ls:*)" "Bash(cp:*)" "Bash(mkdir:*)" "Bash(node:*)" \
+              "Bash(scripts/prep-api/get.sh:*)" "Bash(scripts/prep-api/lesson-write.sh:*)" ;;
     # No cp/node/shell writes for the team: every change must go through Edit/Write (deny rules apply).
     team)   printf '%s\n' Skill Agent Task Read Write Edit Glob Grep WebSearch WebFetch \
-              "Bash(date:*)" "Bash(ls:*)" ;;
+              "Bash(date:*)" "Bash(ls:*)" "Bash(scripts/prep-api/get.sh:*)" ;;
   esac
 }
 
 # ---------- team safety ----------
 snapshot() {
   local snap="$SNAP_DIR/$target-$(date +%H%M%S)-$$"
-  rsync -a --exclude clg/ --exclude .git/ "$PROJECT_DIR/" "$snap/"
+  # Only the program files matter here: skip the app's dependencies, build output and databases (~1.3 GB)
+  rsync -a --exclude clg/ --exclude .git/ --exclude node_modules/ --exclude .next/ --exclude dist/ \
+    --exclude /db/ "$PROJECT_DIR/" "$snap/"
   ls -1d "$SNAP_DIR"/*/ 2>/dev/null | head -n -"$KEEP_SNAPSHOTS" | xargs -r rm -rf
   echo "$snap"
 }
@@ -242,7 +257,51 @@ run_job() {
   return 0
 }
 
-trap 'rm -f "$TEAM_DIR/.team-running"' EXIT
+# ---------- prep app ----------
+api_pid=""
+
+# Starts the backend if `pnpm dev` isn't already running it; stopped again on exit.
+ensure_api() {
+  curl -sf --max-time 3 "$API_HEALTH" >/dev/null && return 0
+  log "api: not running, starting it for this run"
+  (cd "$PROJECT_DIR/backend" && exec node_modules/.bin/tsx src/index.ts) >>"$STATE_DIR/logs/api.log" 2>&1 &
+  api_pid=$!
+  for _ in $(seq 1 30); do
+    curl -sf --max-time 3 "$API_HEALTH" >/dev/null && return 0
+    sleep 1
+  done
+  log "api: did not come up in 30 s (see $STATE_DIR/logs/api.log)"
+  return 1
+}
+
+# Consistent copy of the database while the API keeps running (SQLite online backup).
+backup_db() {
+  local dir="$PROJECT_DIR/db/backups" out
+  mkdir -p "$dir"
+  out="$dir/app-$(date +%F).db"
+  [[ -f "$out" ]] && return 0
+  (cd "$PROJECT_DIR/backend" && node -e 'require("better-sqlite3")("../db/app.db",{readonly:true}).backup(process.argv[1]).then(()=>{})' "$out") &&
+    log "db: backup $out"
+  ls -1 "$dir"/app-????-??-??.db 2>/dev/null | head -n -"$KEEP_DB_BACKUPS" | xargs -r rm -f
+}
+
+# Markdown views of the app's data, for read-only agents (generated: never edit).
+write_exports() {
+  mkdir -p "$EXPORT_DIR"
+  curl -sf --max-time 15 "$API_URL/dsa/export/tracker.md" >"$EXPORT_DIR/dsa-tracker.md" &&
+    curl -sf --max-time 15 "$API_URL/dsa/export/learnings.md" >"$EXPORT_DIR/dsa-learnings.md" &&
+    curl -sf --max-time 15 "$API_URL/review/export.md" >"$EXPORT_DIR/review-queue.md" &&
+    curl -sf --max-time 15 "$API_URL/design/lld/export.md" >"$EXPORT_DIR/lld.md" &&
+    curl -sf --max-time 15 "$API_URL/design/hld/export.md" >"$EXPORT_DIR/hld.md" ||
+    log "exports: failed, agents will read stale copies"
+}
+
+sync_documents() {
+  local r
+  r=$(curl -sf --max-time 60 -X POST "$API_URL/documents/sync") && log "documents: $r" || log "documents: sync failed"
+}
+
+trap 'rm -f "$TEAM_DIR/.team-running"; [[ -n "$api_pid" ]] && kill "$api_pid" 2>/dev/null' EXIT
 
 # Wait up to 10 minutes for the network (right after boot / resume it may not be up yet),
 # but only if some job still has work to do.
@@ -254,9 +313,17 @@ if [[ $force -eq 1 || ! -f "$lesson" || ! -f "$meeting" ]]; then
 fi
 
 failed=0
+if [[ $force -eq 1 || ! -f "$lesson" || ! -f "$meeting" ]]; then
+  if ensure_api; then
+    backup_db
+    write_exports
+  fi
+fi
 if [[ -z "$only" || "$only" == lesson ]]; then
   if run_job lesson; then
     sync_today
+    sync_documents
+    write_exports   # the lesson job may have moved review cards
     [[ -n "$(find "$lesson" -newer "$STATE_DIR/lock" 2>/dev/null)" ]] &&
       notify-send -a "Daily lesson" "📘 Lesson for $weekday $target is ready" "interviews/days/today.md" 2>/dev/null || true
   else

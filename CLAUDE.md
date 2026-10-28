@@ -8,6 +8,10 @@
 - **Plan:** 12-week plan in `interviews/plan/`; DSA rules in `interviews/dsa/README.md`.
 - Judge every answer at the **SDE-2 bar**: optimal complexity for the constraints, a clean loop invariant, clear naming, and an explanation I can say out loud. "Accepted on LeetCode" is not the bar.
 
+## Prep app: data lives in the database
+
+The structured prep data is in the prep app (`backend/` API + `frontend/` dashboard, `pnpm dev` at the repo root): the **DSA, LLD and HLD trackers / learnings / plans, the review queue and check-ins**. Read and write them through its API as described in **`.claude/prep-api.md`**, never by editing the old markdown files (`interviews/dsa/progress-tracker.md`, `interviews/dsa/learnings.md`, `interviews/plan/review-queue.md`, `lld/progress-tracker.md` and the build/system tables in `interviews/system-design/` are frozen). Long text (lessons, stories, meetings) is still written as markdown and synced in. When more features move into the app, `.claude/prep-api.md` lists them.
+
 ## Skills
 - **`/dsa-teacher`**: teaching DSA patterns, hints, and reviewing LeetCode solutions.
 - **`/interview-coach`**: every other round (JS/React internals, machine coding, system design, behavioral), mock interviews with scorecards.
@@ -22,20 +26,20 @@ Applies whenever I ask for help on a DSA / LeetCode problem and you see **anythi
 - Give hints first. If you include a full solution, mark it as a spoiler so I can try it myself first.
 - Point out interview polish separately from correctness bugs, so I know which ones would actually cost me.
 
-### 2. Log it in `interviews/dsa/progress-tracker.md`
-For each problem, under **Detailed Problem Retrospectives & Trial Logs**, add one entry per trial:
+### 2. Log it in the DSA tracker (prep app API, see `.claude/prep-api.md`)
+For each problem, log one trial per attempt (`POST /api/v1/dsa/problems/<lc>/attempts`):
 - **Trial N — short name [Verdict: Wrong Answer / TLE / Accepted, but … / Accepted, Interview-Ready]**
 - *Issue/Failure Mode:* what broke, with the failing input.
 - *Why I made it:* the thinking that led to the bug (not just the symptom).
 - *How I overcame it:* the question or insight that fixed it.
 
-Also keep these up to date: the problem's row in the week table (Status, Date Solved, Got-It-Cold, Re-solve Due = solved + 7 days, Key Takeaway), the **Overall Summary** counts, and the **7-Day Re-solve Retention Log**.
+Also keep these up to date (`PATCH /api/v1/dsa/problems/<lc>`): the problem's row (Status, Date Solved, Got-It-Cold, Re-solve Due = solved + 7 days, Key Takeaway) and its retention fields (Solved Cold?, Next due, notes). The Overall Summary and Up Next are computed by the app.
 - **Got-It-Cold = N** if I needed a hint, saw a solution, or took more than one trial.
 - Once my code is correct and clean, mark it **Cleared** without asking.
 
-### 3. Capture the lesson in `interviews/dsa/learnings.md`
-- **New kind of mistake** → add a numbered section: *The Mistake → Why It Happened → The Rule → How I Overcame It*, plus a short pre-coding checklist if it fits.
-- **Repeat of an existing lesson** → don't duplicate it. Add the new problem as another example under the existing section and say clearly that **the pattern repeated** (e.g. "2nd time: LC 11, LC 121"). Also point this out to me in the reply.
+### 3. Capture the lesson in the DSA learnings (prep app API)
+- **New kind of mistake** → add a numbered section (`POST /api/v1/dsa/learnings`): *The Mistake → Why It Happened → The Rule → How I Overcame It*, plus a short pre-coding checklist if it fits.
+- **Repeat of an existing lesson** → don't duplicate it (`PATCH /api/v1/dsa/learnings/<n>` with `repeated: true`). Add the new problem as another example under the existing section and say clearly that **the pattern repeated** (e.g. "2nd time: LC 11, LC 121"). Also point this out to me in the reply.
 - Link related problems coming up in the plan that have the same trap.
 
 ### 4. Be honest about the "why"
@@ -44,9 +48,9 @@ The *Why I made it* part is your inference. Say so in the reply and ask me to co
 ## LLD help: README first, code only if needed (every time)
 
 Applies whenever I ask about or share an LLD / machine coding module in `lld/`.
-- **Read in order, stop when answered:** `lld/progress-tracker.md` → the project's `README.md` → only the code files changed after the README's *Last reviewed* date. Never re-read a whole project to answer something the README already records.
+- **Read in order, stop when answered:** the LLD tracker in the prep app (`GET /api/v1/design/lld/stats`, `/sessions`, `/learnings`; see `.claude/prep-api.md`) → the project's `README.md` → only the code files changed after the README's *Last reviewed* date. Never re-read a whole project to answer something the README already records.
 - **After reading code for the first time** (or new code): fill the project README right away from the template in `lld/README.md`: the question, design as built, file map, and a module record (what I did, how, performance, issues with a concrete failing input or extension, *why I made it* marked as your inference, fix, the interviewer's next "now add X"). Update *Last reviewed*.
-- **Then log:** that module's row in `lld/progress-tracker.md` (verdict, time, score, main issue), the Summary counts, and *Recurring LLD mistakes* (new kind → new §; repeat → add it to the existing § and tell me the pattern repeated). Same honesty and spoiler rules as DSA.
+- **Then log** through the API: that module's session (`PATCH /api/v1/design/lld/sessions/<n>`: verdict, time, scores, main issue, learning §; or `POST …/sessions` if it has no row), the build's status (`PATCH …/problems/<n>`), and the recurring LLD mistakes (`POST …/learnings` for a new kind; `PATCH …/learnings/<n>` with `repeated: true` and `appendSeenIn` for a repeat, and tell me the pattern repeated). The Summary counts are computed. Same honesty and spoiler rules as DSA.
 
 ## Daily system design story (every day, every session)
 
@@ -54,7 +58,8 @@ Each day I work with you, share **at least one real-world system design problem*
 
 - **Format:** *Situation* (what breaks and why, with numbers) → *Naive approach and why it fails* → *Real solution* (how the company handles it) → *Trade-offs* → *How to say it in an interview* (2–3 sentences) → *Follow-up questions* an interviewer would ask.
 - **Topics:** real company problems, e.g. Twitter feed fan-out on write vs read, YouTube video delivery (CDN, adaptive bitrate), Uber/Ola fake driver supply suppression to trigger surge pricing. Mix backend HLD, frontend system design, and tricky edge problems (abuse, fraud, hot keys, thundering herd).
-- **Log it** in `interviews/system-design/daily-stories.md` (date, topic, one-line takeaway) so topics don't repeat. Read that file first and pick a new topic.
+- **Learnt only when I write it.** A story counts as learnt only after I write what I understood, in my own words, under `## ✍️ My write-up` in its story file (I can type it to you; paste it verbatim, then add 2–3 lines of feedback). Until then it is **⏳ skipped** in `daily-stories.md`. **The daily story repeats the oldest skipped story** (not used in today's lesson) instead of a new topic, every time, until I write it; add +1 to its *Shown* count and end with the ✍️ write-it prompt. New topics only when nothing is skipped.
+- **Log it** in `interviews/system-design/daily-stories.md` (date, topic, one-line takeaway) so topics don't repeat. Read that file first: repeat the oldest ⏳ skipped story, or pick a new topic only if none is skipped.
 - **Save the full write-up** (story, follow-up questions and their answers, recall card) as `interviews/system-design/stories/YYYY-MM-DD-topic.md`, and link it from the log row. When I ask for follow-up answers, add them to that same file.
 - **Be honest about certainty:** where a company's exact internals are public (engineering blogs, papers), say so; where it's a common industry approach or my inference, say that instead of presenting it as the company's confirmed design.
 - Keep it SDE-2 scoped (see `interviews/system-design/README.md` "Skip entirely"). Don't skip the story because the session was short.
@@ -62,12 +67,12 @@ Each day I work with you, share **at least one real-world system design problem*
 ## Daily lessons (`interviews/days/`)
 
 - A systemd user timer runs `scripts/daily-lesson/run.sh` at 23:00 and builds the **next day's** lesson with the `/daily-lesson` skill: `interviews/days/YYYY-MM-DD-lesson.md`, copied to `today.md`. If the machine was off at 23:00, it builds **today's** lesson on boot/resume. Missed past days are never backfilled.
-- Lesson state: `interviews/plan/learner-profile.md` (my preferences override defaults) and `interviews/plan/review-queue.md` (spaced recall).
+- Lesson state: `interviews/plan/learner-profile.md` (my preferences override defaults), the review queue and check-ins (spaced recall, in the prep app). The nightly script starts the app's API if needed, backs up the database and writes read-only exports to `interviews/exports/`.
 - `/day-review` = guided end-of-day check-in. It quizzes me and records results for tomorrow.
 - **The team (`interviews/team/`):** after the lesson, the nightly run uses the `team-lead` skill. The leader convenes read-only expert members (`.claude/agents/`: learning-scientist, researcher, psychologist, teacher, interviewer), checks verdicts on past changes, then **decides and implements** up to 2 changes to the program in `interviews/program/` (the lesson and check-in rules the skills follow) within `.claude/skills/team-lead/guardrails.md`. Writes to protected files are blocked by the script. I can veto with `VETO D<n>` in `interviews/team/inbox.md`, and my word overrides the team. Research notes go to `interviews/research/`.
 - The 2 SD studies in a lesson count as that day's system design story (they're logged in `daily-stories.md`). In a session, still give a story at the end, but pick a topic not used today.
 
 ## General
-- Read `learnings.md` before reviewing, so feedback uses my own terms and catches repeat mistakes.
+- Read the DSA learnings (`GET /api/v1/dsa/learnings`) before reviewing, so feedback uses my own terms and catches repeat mistakes.
 - Keep replies short and concrete. Use tables for dry runs and comparisons.
-- Next problem: follow the day-by-day order in `interviews/dsa/week-*.md` and the tracker's "Up Next".
+- Next problem: follow the day-by-day order in `interviews/dsa/week-*.md` and "Up Next" from `GET /api/v1/dsa/stats`.
