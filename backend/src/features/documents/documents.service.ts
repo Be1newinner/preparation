@@ -43,7 +43,12 @@ export async function listKinds() {
 
 export async function listDocuments({ kind, q, status, limit }: ListDocumentsQuery) {
   const docs = await prisma.document.findMany({
-    where: { kind, title: q ? { contains: q } : undefined, story: status ? { status } : undefined },
+    where: {
+      kind,
+      title: q ? { contains: q } : undefined,
+      // "open" = not learnt yet (skipped or written, HLD check not passed)
+      story: status === "open" ? { status: { not: "passed" } } : status ? { status } : undefined,
+    },
     include: withDetails,
     // Dated content newest first; undated alphabetically after it
     orderBy: [{ date: { sort: "desc", nulls: "last" } }, { title: "asc" }],

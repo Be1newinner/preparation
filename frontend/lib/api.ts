@@ -27,6 +27,24 @@ async function get<T>(path: string): Promise<T> {
   return body.data as T;
 }
 
+/** Writes, for Server Actions (app/hld/check/actions.ts). */
+export async function post<T>(path: string, body: unknown = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(`Backend not reachable at ${API_URL}. Is \`pnpm dev\` running?`, 503);
+  }
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) throw new ApiError(json?.message ?? `HTTP ${res.status}`, res.status);
+  return json.data as T;
+}
+
 /** Turns the API's 404 into Next's not-found page; other errors go to app/error.tsx. */
 export async function orNotFound<T>(promise: Promise<T>): Promise<T> {
   try {
@@ -113,7 +131,7 @@ export interface DocumentRow {
     number: number | null;
     category: string | null;
     takeaway: string | null;
-    status: "skipped" | "written";
+    status: "skipped" | "written" | "passed";
     shownCount: number;
   } | null;
   teamMeeting: { present: string } | null;
@@ -195,7 +213,32 @@ export const api = {
   designProblems: (kind: DesignKind) => get<DesignProblem[]>(`/design/${kind}/problems`),
   designSessions: (kind: DesignKind) => get<DesignSession[]>(`/design/${kind}/sessions`),
   designLearnings: (kind: DesignKind) => get<DesignLearning[]>(`/design/${kind}/learnings`),
+  schedulers: () => get<Scheduler[]>("/scheduler"),
+  lessonGate: (date: string) => get<LessonGate>(`/scheduler/gate?date=${date}`),
+  hldCheck: (n: number) => get<HldCheck>(`/stories/${n}/check`),
 };
+
+// ─── Schedulers (read live from systemd / crontab, not the database) ─────────
+
+export interface Scheduler {
+  id: string;
+  source: "systemd" | "cron";
+  name: string;
+  description: string | null;
+  enabled: boolean;
+  state: string;
+  running: boolean;
+  schedules: string[];
+  persistent: boolean;
+  nextRun: string | null;
+  lastRun: string | null;
+  lastResult: string | null;
+  lastExitCode: number | null;
+  command: string;
+  unitFile: string | null;
+  about: string | null;
+  recentLog: { time: string; message: string }[];
+}
 
 // ─── Plans and design tracks ──────────────────────────────────────────────────
 
@@ -257,4 +300,26 @@ export interface DesignStats {
   inProgress: DesignProblem[];
   nextPlanned: DesignProblem | null;
   latestSession: DesignSession | null;
+}
+
+export interface LessonGate {
+  date: string;
+  ready: boolean;
+  reason: string;
+  previousLesson: { date: string; title: string } | null;
+  tracks: { track: "DSA" | "LLD" | "HLD"; over: boolean | null; open: string[]; done: string[] }[];
+}
+
+// ─── HLD check (Claude asks and grades; the story is learnt only when it passes) ─
+
+export interface HldCheck {
+  date: string;
+  story: { number: number; id: string; title: string; status: "skipped" | "written" | "passed"; writtenAt: string | null; passedAt: string | null };
+  needsWriteUp: boolean;
+  turns: { id: number; question: string; answer: string; grade: "correct" | "partial" | "missed"; feedback: string | null }[];
+  pendingQuestion: string | null;
+  stopped: boolean;
+  minQuestions: number;
+  blockers: string[];
+  lastNote?: string | null;
 }

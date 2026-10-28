@@ -1,12 +1,14 @@
 import { prisma } from "@/lib/db.js";
 import { AppError } from "@/middlewares/errorHandler.js";
 import { createDocument, getDocument, updateDocument } from "@/features/documents/documents.service.js";
-import type { CreateStoryDto, UpdateStoryDto, WriteUpDto } from "./stories.schema.js";
+import type { CheckAnswerDto, CreateStoryDto, PassDto, StoryStatus, UpdateStoryDto, WriteUpDto } from "./stories.schema.js";
 
 /**
  * Daily system design stories. Each story is a Document (kind "story", body in db/jsons)
  * with a Story row: number, category, takeaway, status, shown count. The rules from
- * CLAUDE.md live here: numbering, +1 shown on a repeat, "learnt only when written".
+ * CLAUDE.md live here: numbering, +1 shown on a repeat, and "learnt only when the HLD check is
+ * passed": the write-up alone moves it to "written"; it's learnt ("passed") only after Claude has
+ * graded every question of an /hld-check as correct (enforced in passCheck).
  */
 
 async function findStory(number: number) {
@@ -23,7 +25,7 @@ const flat = ({ document, ...story }: Awaited<ReturnType<typeof findStory>>) => 
   ...story,
 });
 
-export async function listStories(status?: "skipped" | "written") {
+export async function listStories(status?: StoryStatus) {
   const stories = await prisma.story.findMany({
     where: { status, number: { not: null } },
     include: { document: true },
@@ -37,10 +39,10 @@ export async function getStory(number: number) {
   return { ...flat(story), content: (await getDocument(story.documentId)).content };
 }
 
-/** The story to repeat: the oldest ⏳ skipped one not already in today's lesson; null = pick a new topic. */
+/** The story to repeat: the oldest one not passed yet, not already in today's lesson; null = pick a new topic. */
 export async function nextRepeat(exclude: number[] = []) {
   const story = await prisma.story.findFirst({
-    where: { status: "skipped", number: { notIn: exclude, not: null } },
+    where: { status: { not: "passed" }, number: { notIn: exclude, not: null } },
     include: { document: true },
     orderBy: { number: "asc" },
   });
@@ -80,13 +82,16 @@ export async function markShown(number: number, date: string) {
   });
 }
 
-/** The student's own words, pasted verbatim under "## ✍️ My write-up": the story counts as learnt. */
+/** The student's own words, pasted verbatim under "## ✍️ My write-up". Not learnt yet: that needs the HLD check. */
 export async function addWriteUp(number: number, dto: WriteUpDto) {
   const story = await findStory(number);
   const { content } = await getDocument(story.documentId);
   const section = [`## ✍️ My write-up (${dto.date})`, "", dto.text, ...(dto.feedback ? ["", `**Feedback:** ${dto.feedback}`] : [])];
   await updateDocument(story.documentId, { content: `${content.trimEnd()}\n\n${section.join("\n")}\n` });
-  await prisma.story.update({ where: { documentId: story.documentId }, data: { status: "written", writtenAt: dto.date } });
+  await prisma.story.update({
+    where: { documentId: story.documentId },
+    data: { status: story.status === "passed" ? "passed" : "written", writtenAt: dto.date },
+  });
   return getStory(number);
 }
 
@@ -105,6 +110,60 @@ export async function updateStory(number: number, dto: UpdateStoryDto) {
   if (category !== undefined || takeaway !== undefined) {
     await prisma.story.update({ where: { documentId: story.documentId }, data: { category, takeaway } });
   }
+  return getStory(number);
+}
+
+// ─── HLD check: Claude asks, the student answers, Claude grades ───────────────
+
+export const MIN_CHECK_QUESTIONS = 3;
+
+export async function listChecks(number: number) {
+  const story = await findStory(number);
+  return prisma.storyCheck.findMany({ where: { storyId: story.documentId }, orderBy: { id: "asc" } });
+}
+
+/** One graded answer. Asking the same question again later (after a re-explain) is a new row. */
+export async function addCheckAnswer(number: number, dto: CheckAnswerDto) {
+  const story = await findStory(number);
+  if (story.status === "passed") throw new AppError(`Story #${number} is already passed`, 409);
+  return prisma.storyCheck.create({ data: { storyId: story.documentId, ...dto } });
+}
+
+/** Where a check session stands: each question's latest grade, and what still blocks a pass. */
+export async function checkSummary(number: number, date: string) {
+  const story = await findStory(number);
+  // "pending" = the question the dashboard is waiting on; not answered yet, so it doesn't count
+  const rows = await prisma.storyCheck.findMany({ where: { storyId: story.documentId, date, grade: { not: "pending" } }, orderBy: { id: "asc" } });
+  const latest = new Map<string, (typeof rows)[number]>();
+  for (const r of rows) latest.set(r.question.trim(), r);
+  const questions = [...latest.values()].map((r) => ({ question: r.question, grade: r.grade, tries: rows.filter((x) => x.question.trim() === r.question.trim()).length }));
+  const blockers = [
+    ...(story.writtenAt ? [] : ["No write-up saved yet (POST /stories/<n>/write-up)"]),
+    ...(questions.length < MIN_CHECK_QUESTIONS ? [`Only ${questions.length} of ${MIN_CHECK_QUESTIONS} questions asked`] : []),
+    ...questions.filter((q) => q.grade !== "correct").map((q) => `Not correct yet (${q.grade}): ${q.question}`),
+  ];
+  return { number, date, status: story.status, questions, canPass: blockers.length === 0, blockers };
+}
+
+/**
+ * Claude is satisfied: the story is learnt. Refused unless a write-up exists and, in that day's
+ * check, at least MIN_CHECK_QUESTIONS questions were asked and each one's latest answer is correct.
+ */
+export async function passCheck(number: number, dto: PassDto) {
+  const story = await findStory(number);
+  if (story.status === "passed") throw new AppError(`Story #${number} is already passed`, 409);
+  const summary = await checkSummary(number, dto.date);
+  if (!summary.canPass) throw new AppError(`Can't pass story #${number} yet: ${summary.blockers.join("; ")}`, 400);
+
+  const { content } = await getDocument(story.documentId);
+  const section = [
+    `## ✅ HLD check passed (${dto.date})`,
+    "",
+    ...summary.questions.map((q) => `- ${q.question}${q.tries > 1 ? ` (correct on try ${q.tries})` : ""}`),
+    ...(dto.note ? ["", `**Verdict:** ${dto.note}`] : []),
+  ];
+  await updateDocument(story.documentId, { content: `${content.trimEnd()}\n\n${section.join("\n")}\n` });
+  await prisma.story.update({ where: { documentId: story.documentId }, data: { status: "passed", passedAt: dto.date } });
   return getStory(number);
 }
 
@@ -134,7 +193,7 @@ export async function logMarkdown(): Promise<string> {
     "|---|---|---|---|---|---|",
     ...stories.map(
       (s) =>
-        `| ${s.number} | ${s.date ?? "—"} | ${cell(s.title)} | ${cell(s.takeaway)} | ${s.status === "written" ? "✅ written" : "⏳ skipped"} | ${s.shownCount} |`
+        `| ${s.number} | ${s.date ?? "—"} | ${cell(s.title)} | ${cell(s.takeaway)} | ${s.status === "passed" ? "✅ passed" : s.status === "written" ? "✍️ written, check pending" : "⏳ skipped"} | ${s.shownCount} |`
     ),
     "",
     "## Backlog",

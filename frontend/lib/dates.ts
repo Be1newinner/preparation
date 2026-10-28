@@ -21,3 +21,7 @@ export const shortDate = (iso: string) =>
 
 /** Interviews start around April 2027 (CLAUDE.md). */
 export const INTERVIEW_TARGET = "2027-04-01";
+
+/** "2026-10-28" + 1 → "2026-10-29" */
+export const addDays = (iso: string, n: number) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);

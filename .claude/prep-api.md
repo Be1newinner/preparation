@@ -16,6 +16,7 @@ don't recreate them.
 | Evening check-ins | `/api/v1/check-ins/*` | the "🌙 Tonight's check-in" section of a lesson |
 | Lessons, stories, meetings, guides… (long text) | markdown in the repo, synced into `/api/v1/documents` | — (still written as files) |
 | Daily system design stories (log, bodies, write-ups, backlog) | `/api/v1/stories/*` | `interviews/system-design/daily-stories.md`, `stories/*.md` |
+| Schedulers (systemd timers / cron for this repo) and the lesson gate (one class at a time per DSA / LLD / HLD) | `GET /api/v1/scheduler`, `GET /api/v1/scheduler/gate?date=YYYY-MM-DD` (read live, nothing stored) | — |
 | Team records, learner profile | still markdown | — (not moved yet) |
 
 Dashboard: http://localhost:3000 · API docs (Swagger): http://127.0.0.1:8005/docs
@@ -131,11 +132,15 @@ The app does the bookkeeping: numbering, +1 shown, the `## ✍️ My write-up` h
 
 | Need | Call |
 |---|---|
-| The log (number, date, title, takeaway, status, shownCount, lastShown) | `GET /stories` · only ⏳ ones: `GET /stories?status=skipped` |
-| Which story to repeat today (null = pick a new topic) | `GET /stories/next-repeat?exclude=<numbers already in today's lesson>` |
+| The log (number, date, title, takeaway, status, shownCount, lastShown, writtenAt, passedAt) | `GET /stories` · by status: `?status=skipped` (⏳) / `written` (✍️, check pending) / `passed` (✅ learnt) |
+| Which story to repeat today: the oldest not passed (null = pick a new topic) | `GET /stories/next-repeat?exclude=<numbers already in today's lesson>` |
 | One story with its full body | `GET /stories/<n>` |
 | Repeated it | `POST /stories/<n>/shown` `{ "date" }` |
-| The student wrote it up (their words, verbatim) | `POST /stories/<n>/write-up` `{ "date", "text", "feedback" }` → status written |
+| The student wrote it up (their words, verbatim) | `POST /stories/<n>/write-up` `{ "date", "text", "feedback" }` → status written (not learnt yet) |
+| HLD check (`/hld-check` skill): one graded answer | `POST /stories/<n>/checks` `{ "date", "question", "answer", "grade": "correct\|partial\|missed", "feedback" }` · all: `GET /stories/<n>/checks` |
+| Where today's check stands (latest grade per question, blockers) | `GET /stories/<n>/checks/summary?date=YYYY-MM-DD` |
+| Dashboard check (what the page calls; Claude CLI grades) | `GET /stories/<n>/check` · `POST /stories/<n>/check/start` · `POST …/check/write-up` `{ "text" }` · `POST …/check/answer` `{ "text" }` |
+| Claude is satisfied → learnt | `POST /stories/<n>/pass` `{ "date", "note" }` → status passed. Refused unless there's a write-up and ≥ 3 questions that day, each with its latest answer `correct` |
 | Follow-up answers asked for later | `POST /stories/<n>/append` `{ "markdown" }` |
 | New story | `POST /stories` `{ "date", "title", "category", "takeaway", "content", "ideaId"? }` |
 | Backlog of future topics | `GET /stories/ideas` · `POST /stories/ideas` `{ "topic" }` · `DELETE /stories/ideas/<id>` |

@@ -38,6 +38,10 @@ const envSchema = z
     // Document bodies, one file per document: <id>.md / <id>.json
     DOCUMENT_STORE_DIR: z.string().default("../db/jsons"),
 
+    // HLD check in the dashboard: the local Claude Code CLI asks and grades (uses its own login)
+    CLAUDE_BIN: z.string().default(`${process.env.HOME ?? ""}/.local/bin/claude`),
+    CLAUDE_CONFIG_DIR: z.string().default(`${process.env.HOME ?? ""}/.gsb`),
+
     // ── Add your own vars below ──────────────────────────────────────────────
     // REDIS_URL: z.string().url("REDIS_URL must be a valid URL").optional(),
     // SMTP_HOST: z.string().optional(),

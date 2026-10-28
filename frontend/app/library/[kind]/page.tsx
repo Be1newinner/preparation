@@ -33,8 +33,10 @@ const columnsByKind: Record<string, Column[]> = {
     {
       head: "Status",
       cell: (d) =>
-        d.story?.status === "written" ? (
-          <StatusBadge tone="success">written</StatusBadge>
+        d.story?.status === "passed" ? (
+          <StatusBadge tone="success">✅ passed</StatusBadge>
+        ) : d.story?.status === "written" ? (
+          <StatusBadge tone="warning">✍️ written · check pending</StatusBadge>
         ) : (
           <StatusBadge tone="warning">⏳ skipped</StatusBadge>
         ),

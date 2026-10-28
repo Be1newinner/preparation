@@ -71,10 +71,28 @@ model Story {
   number     Int?     @unique // # in the daily-stories log
   category   String? // e.g. "Backend HLD (feed systems)"
   takeaway   String? // one-line takeaway from the log
-  status     String   @default("skipped") // skipped (⏳) | written (the student wrote it up)
+  status     String   @default("skipped") // skipped (⏳) | written (write-up saved, check not passed yet) | passed (learnt: passed the HLD check)
   shownCount Int      @default(0) // times it has been presented
   lastShown  String? // YYYY-MM-DD it was last presented
   writtenAt  String? // YYYY-MM-DD the student's write-up was added
+  passedAt   String? // YYYY-MM-DD Claude was satisfied with every answer of the HLD check
+  checks     StoryCheck[]
+}
+
+/// One question of an HLD check (/hld-check): Claude asks, the student answers, Claude grades.
+/// A story is passed only when every question asked that day ends on a "correct" answer.
+model StoryCheck {
+  id        Int      @id @default(autoincrement())
+  storyId   String
+  story     Story    @relation(fields: [storyId], references: [documentId], onDelete: Cascade)
+  date      String // YYYY-MM-DD of the check session
+  question  String
+  answer    String // the student's words, verbatim
+  grade     String // correct | partial | missed | pending (asked in the dashboard, not answered yet)
+  feedback  String? // what was right / what was missing
+  createdAt DateTime @default(now())
+
+  @@index([storyId, date])
 }
 
 /// A future story topic (the backlog). Picked only when no story is ⏳ skipped.

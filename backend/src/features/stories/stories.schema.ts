@@ -5,7 +5,11 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 export const storyNumberParams = z.object({ number: z.coerce.number().int().positive() });
 export const ideaIdParams = z.object({ id: z.coerce.number().int().positive() });
 
-export const listStoriesQuery = z.object({ status: z.enum(["skipped", "written"]).optional() });
+/** skipped ⏳ → written ✍️ (write-up saved) → passed ✅ (HLD check passed: learnt) */
+export const storyStatus = z.enum(["skipped", "written", "passed"]);
+export type StoryStatus = z.infer<typeof storyStatus>;
+
+export const listStoriesQuery = z.object({ status: storyStatus.optional() });
 
 /** The oldest ⏳ skipped story, leaving out the ones today's lesson already uses. */
 export const nextRepeatQuery = z.object({
@@ -36,6 +40,26 @@ export const writeUpBody = z
   })
   .openapi("StoryWriteUp");
 
+/** One question of an /hld-check: asked by Claude, answered by the student, graded by Claude. */
+export const checkAnswerBody = z
+  .object({
+    date: date,
+    question: z.string().min(1),
+    answer: z.string().min(1), // the student's words, verbatim
+    grade: z.enum(["correct", "partial", "missed"]),
+    feedback: z.string().min(1).optional(),
+  })
+  .openapi("StoryCheckAnswer");
+
+/** The student's text in the dashboard check: a write-up or an answer. */
+export const checkTextBody = z.object({ text: z.string().trim().min(1).max(5000) }).openapi("StoryCheckText");
+
+export const checkSummaryQuery = z.object({ date: date });
+
+export const passBody = z
+  .object({ date: date, note: z.string().min(1).optional() }) // note: 1–2 lines on why Claude is satisfied
+  .openapi("StoryPass");
+
 export const appendBody = z
   .object({ markdown: z.string().min(1) }) // e.g. follow-up answers asked for later
   .openapi("StoryAppend");
@@ -56,3 +80,5 @@ export const createIdeaBody = z.object({ topic: z.string().min(1) }).openapi("Cr
 export type CreateStoryDto = z.infer<typeof createStoryBody>;
 export type WriteUpDto = z.infer<typeof writeUpBody>;
 export type UpdateStoryDto = z.infer<typeof updateStoryBody>;
+export type CheckAnswerDto = z.infer<typeof checkAnswerBody>;
+export type PassDto = z.infer<typeof passBody>;

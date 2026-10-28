@@ -30,7 +30,7 @@ export const storyFields = z
     number: z.number().int().positive().nullable().optional(),
     category: z.string().nullable().optional(),
     takeaway: z.string().nullable().optional(),
-    status: z.enum(["skipped", "written"]).optional(),
+    status: z.enum(["skipped", "written", "passed", "open"]).optional(),
     shownCount: z.number().int().nonnegative().optional(),
   })
   .openapi("StoryFields");
@@ -44,7 +44,7 @@ export const documentIdParams = z.object({ id: z.string().min(1) }).openapi("Doc
 export const listDocumentsQuery = z.object({
   kind: z.enum(kinds).optional(),
   q: z.string().optional(), // title contains
-  status: z.enum(["skipped", "written"]).optional(), // stories only
+  status: z.enum(["skipped", "written", "passed", "open"]).optional(), // stories only
   limit: z.coerce.number().int().positive().max(500).optional(),
 });
 

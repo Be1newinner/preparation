@@ -17,6 +17,7 @@
 #   Missed past days are never backfilled.
 #
 # Safe to run often: a job whose output for the date already exists is skipped.
+# No new lesson while every DSA / LLD / HLD class of the last lesson is still open (GET /scheduler/gate).
 # The systemd timer runs it at 23:00, hourly, and 2 min after boot (see install.sh).
 #
 # Usage: run.sh [--date YYYY-MM-DD] [--force] [--only lesson|team]
@@ -327,10 +328,28 @@ if [[ $force -eq 1 || ! -f "$lesson" || ! -f "$meeting" ]]; then
 fi
 
 failed=0
+api_up=0
 if [[ $force -eq 1 || ! -f "$lesson" || ! -f "$meeting" ]]; then
   if ensure_api; then
+    api_up=1
     backup_db
     write_exports
+  fi
+fi
+
+# One class at a time (student rule 2026-10-28): DSA, LLD and HLD each get a new class only when
+# the previous one is over. If none of them is, a new lesson would be the same open work again:
+# build nothing (today.md keeps showing the open lesson) and skip the team, which has nothing new
+# to judge. The hourly timer asks again, so the next lesson comes within the hour after a class ends.
+# --force skips the check. If the API is down, the run goes ahead as before.
+if [[ $force -eq 0 && ! -f "$lesson" && $api_up -eq 1 ]]; then
+  gate=$(curl -sf --max-time 15 "$API_URL/scheduler/gate?date=$target" || true)
+  if [[ "$gate" == *'"ready":false'* ]]; then
+    waiting_file="$STATE_DIR/waiting-$target"
+    # Log once per target date, not every hour
+    [[ -f "$waiting_file" ]] || log "lesson: not building $target, previous class not over: $(grep -o '"reason":"[^"]*"' <<<"$gate" | cut -d'"' -f4)"
+    touch "$waiting_file"
+    exit 0
   fi
 fi
 if [[ -z "$only" || "$only" == lesson ]]; then

@@ -21,7 +21,7 @@ async function Overview() {
     api.stats(),
     api.due(),
     api.lessons(),
-    api.documents("story", "&status=skipped"),
+    api.documents("story", "&status=open"),
     api.reviewCards(),
   ]);
   const today = todayIso();
@@ -31,7 +31,7 @@ async function Overview() {
   const required = lesson?.problems.filter((p) => !p.optional) ?? [];
   const optional = lesson?.problems.filter((p) => p.optional) ?? [];
   const cardsDue = cards.filter((c) => !c.holdNote && c.nextDue !== null && c.nextDue <= today).length;
-  // The daily story repeats the oldest skipped one
+  // The daily story repeats the oldest one not passed yet
   const skipped = [...skippedDocs].sort((a, b) => (a.story?.number ?? 0) - (b.story?.number ?? 0));
   const daysLeft = daysBetween(today, INTERVIEW_TARGET);
   const coldPct = stats.gotItColdRate === null ? "—" : `${Math.round(stats.gotItColdRate * 100)}%`;
@@ -115,7 +115,7 @@ async function Overview() {
         />
         <StatCard label="Got it cold" value={coldPct} hint="solved without a hint, first try" />
         <StatCard label="Re-solve backlog" value={due.length} hint="the lesson picks at most 2 a day" />
-        <StatCard label="Stories to write up" value={skipped.length} hint="⏳ learnt only once written" />
+        <StatCard label="Stories to learn" value={skipped.length} hint="learnt once you pass its HLD check" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -198,9 +198,9 @@ async function Overview() {
 
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>System design stories waiting for your write-up</CardTitle>
+            <CardTitle>System design stories not learnt yet</CardTitle>
             <CardDescription>
-              The oldest one comes back in tomorrow&apos;s lesson until you write it in your own words
+              The oldest one comes back in tomorrow&apos;s lesson until you pass its HLD check
             </CardDescription>
           </CardHeader>
           <CardContent>

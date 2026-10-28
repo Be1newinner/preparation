@@ -60,10 +60,19 @@ export function DocumentView({
           {doc.story && (
             <>
               {doc.story.number && <StatusBadge>Story #{doc.story.number}</StatusBadge>}
-              <StatusBadge tone={doc.story.status === "written" ? "success" : "warning"}>
-                {doc.story.status === "written" ? "written" : "⏳ waiting for your write-up"}
+              <StatusBadge tone={doc.story.status === "passed" ? "success" : "warning"}>
+                {doc.story.status === "passed"
+                  ? "✅ passed: learnt"
+                  : doc.story.status === "written"
+                    ? "✍️ written · check pending"
+                    : "⏳ waiting for your write-up"}
               </StatusBadge>
               <StatusBadge>shown {doc.story.shownCount}×</StatusBadge>
+              {doc.story.number && doc.story.status !== "passed" && (
+                <Link href={`/hld/check/${doc.story.number}`} className="text-sm underline">
+                  Take the HLD check →
+                </Link>
+              )}
             </>
           )}
           {doc.teamMeeting?.present && <StatusBadge>Present: {doc.teamMeeting.present}</StatusBadge>}

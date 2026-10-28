@@ -5,8 +5,13 @@ import { validate } from "@/middlewares/validate.js";
 import { sendSuccess } from "@/utils/response.js";
 import { errorResponse, jsonBody, registry, successResponse } from "@/docs/openapi.js";
 import * as service from "./stories.service.js";
+import * as hldCheck from "./hld-check.service.js";
 import {
   appendBody,
+  checkAnswerBody,
+  checkSummaryQuery,
+  checkTextBody,
+  passBody,
   createIdeaBody,
   createStoryBody,
   ideaIdParams,
@@ -16,7 +21,10 @@ import {
   storyNumberParams,
   updateStoryBody,
   writeUpBody,
+  type CheckAnswerDto,
   type CreateStoryDto,
+  type PassDto,
+  type StoryStatus,
   type UpdateStoryDto,
   type WriteUpDto,
 } from "./stories.schema.js";
@@ -26,13 +34,21 @@ export const storiesRouter = Router();
 /**
  * Story Routes — mounted at /api/v1/stories (daily system design stories)
  *
- * GET    /?status=skipped|written     → the log, by number
- * GET    /next-repeat?exclude=3,4     → the oldest ⏳ skipped story to repeat (null = pick a new topic)
+ * GET    /?status=skipped|written|passed → the log, by number
+ * GET    /next-repeat?exclude=3,4     → the oldest story not passed yet, to repeat (null = pick a new topic)
  * POST   /                            → a new story (number = next, shown 1, ⏳ skipped)
  * GET    /:number                     → one story with its body
  * PATCH  /:number                     → title, category, takeaway, body
  * POST   /:number/shown               → presented again: +1 shown
- * POST   /:number/write-up            → the student's own words: status → written
+ * POST   /:number/write-up            → the student's own words: status → written (not learnt yet)
+ * GET    /:number/checks              → every graded HLD-check answer
+ * POST   /:number/checks              → one question + the student's answer + Claude's grade
+ * GET    /:number/checks/summary?date= → that day's check: latest grade per question, what blocks a pass
+ * POST   /:number/pass                → Claude is satisfied: status → passed (refused while anything blocks)
+ * GET    /:number/check               → the dashboard's HLD check for today (turns, waiting question, blockers)
+ * POST   /:number/check/start         → Claude asks the next question
+ * POST   /:number/check/write-up      → the write-up (verbatim) + Claude's feedback + the first question
+ * POST   /:number/check/answer        → Claude grades the waiting question, then asks / passes / stops
  * POST   /:number/append              → add a section (e.g. follow-up answers)
  * GET    /ideas, POST /ideas, DELETE /ideas/:id → the backlog of future topics
  * GET    /export.md                   → log + backlog as markdown, for read-only agents
@@ -44,7 +60,7 @@ storiesRouter.get(
   "/",
   validate({ query: listStoriesQuery }),
   asyncHandler(async (req: Request, res: Response): Promise<void> => {
-    const { status } = req.query as { status?: "skipped" | "written" };
+    const { status } = req.query as { status?: StoryStatus };
     sendSuccess(res, await service.listStories(status), "Stories");
   })
 );
@@ -128,6 +144,62 @@ storiesRouter.post(
     sendSuccess(res, await service.appendToStory(num(req), (req.body as { markdown: string }).markdown), "Appended");
   })
 );
+storiesRouter.get(
+  "/:number/checks",
+  validate({ params: storyNumberParams }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    sendSuccess(res, await service.listChecks(num(req)), "HLD check answers");
+  })
+);
+storiesRouter.post(
+  "/:number/checks",
+  validate({ params: storyNumberParams, body: checkAnswerBody }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    sendSuccess(res, await service.addCheckAnswer(num(req), req.body as CheckAnswerDto), "Answer graded", 201);
+  })
+);
+storiesRouter.get(
+  "/:number/checks/summary",
+  validate({ params: storyNumberParams, query: checkSummaryQuery }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    sendSuccess(res, await service.checkSummary(num(req), String(req.query.date)), "HLD check summary");
+  })
+);
+storiesRouter.post(
+  "/:number/pass",
+  validate({ params: storyNumberParams, body: passBody }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    sendSuccess(res, await service.passCheck(num(req), req.body as PassDto), "HLD check passed");
+  })
+);
+storiesRouter.get(
+  "/:number/check",
+  validate({ params: storyNumberParams }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    sendSuccess(res, await hldCheck.checkState(num(req)), "HLD check");
+  })
+);
+storiesRouter.post(
+  "/:number/check/start",
+  validate({ params: storyNumberParams }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    sendSuccess(res, await hldCheck.startCheck(num(req)), "Next question");
+  })
+);
+storiesRouter.post(
+  "/:number/check/write-up",
+  validate({ params: storyNumberParams, body: checkTextBody }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    sendSuccess(res, await hldCheck.submitWriteUp(num(req), (req.body as { text: string }).text), "Write-up saved");
+  })
+);
+storiesRouter.post(
+  "/:number/check/answer",
+  validate({ params: storyNumberParams, body: checkTextBody }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    sendSuccess(res, await hldCheck.submitAnswer(num(req), (req.body as { text: string }).text), "Answer graded");
+  })
+);
 
 // ── OpenAPI Docs ──────────────────────────────────────────────────────────────
 const tags = ["Stories"];
@@ -146,3 +218,11 @@ registry.registerPath({ method: "get", path: `${p}/ideas`, tags, summary: "Backl
 registry.registerPath({ method: "post", path: `${p}/ideas`, tags, summary: "Add a backlog idea", request: { body: jsonBody(createIdeaBody) }, responses: { 201: successResponse(any, "Added") } });
 registry.registerPath({ method: "delete", path: `${p}/ideas/{id}`, tags, summary: "Remove a backlog idea", request: { params: ideaIdParams }, responses: { 200: successResponse(any, "Removed") } });
 registry.registerPath({ method: "get", path: `${p}/export.md`, tags, summary: "Log + backlog as markdown", responses: { 200: { description: "Markdown", content: { "text/markdown": { schema: z.string() } } } } });
+registry.registerPath({ method: "get", path: `${p}/{number}/checks`, tags, summary: "Graded HLD-check answers", request: { params: storyNumberParams }, responses: { 200: successResponse(any, "Answers") } });
+registry.registerPath({ method: "post", path: `${p}/{number}/checks`, tags, summary: "Record one graded HLD-check answer", request: { params: storyNumberParams, body: jsonBody(checkAnswerBody) }, responses: { 201: successResponse(any, "Recorded"), 409: errorResponse("Already passed") } });
+registry.registerPath({ method: "get", path: `${p}/{number}/checks/summary`, tags, summary: "A day's HLD check: latest grade per question, blockers", request: { params: storyNumberParams, query: checkSummaryQuery }, responses: { 200: successResponse(any, "Summary") } });
+registry.registerPath({ method: "post", path: `${p}/{number}/pass`, tags, summary: "Mark the story learnt (only when every check answer is correct)", request: { params: storyNumberParams, body: jsonBody(passBody) }, responses: { 200: successResponse(any, "Passed"), 400: errorResponse("Something still blocks the pass") } });
+registry.registerPath({ method: "get", path: `${p}/{number}/check`, tags, summary: "Today's HLD check (dashboard)", request: { params: storyNumberParams }, responses: { 200: successResponse(any, "State") } });
+registry.registerPath({ method: "post", path: `${p}/{number}/check/start`, tags, summary: "Claude asks the next question", request: { params: storyNumberParams }, responses: { 200: successResponse(any, "State"), 502: errorResponse("Claude unreachable") } });
+registry.registerPath({ method: "post", path: `${p}/{number}/check/write-up`, tags, summary: "Write-up + first question", request: { params: storyNumberParams, body: jsonBody(checkTextBody) }, responses: { 200: successResponse(any, "State") } });
+registry.registerPath({ method: "post", path: `${p}/{number}/check/answer`, tags, summary: "Grade the answer, then ask / pass / stop", request: { params: storyNumberParams, body: jsonBody(checkTextBody) }, responses: { 200: successResponse(any, "State") } });

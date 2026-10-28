@@ -9,12 +9,14 @@ import {
   Brain,
   Briefcase,
   CalendarDays,
+  AlarmClock,
   ChevronRight,
   Code,
   FlaskConical,
   Layers,
   LayoutDashboard,
   ListChecks,
+  MessageSquareText,
   Network,
   Newspaper,
   ScrollText,
@@ -72,6 +74,7 @@ const nav: { label: string; items: NavItem[] }[] = [
       { href: "/hld/learnings", title: "Learnings", icon: Brain },
       { href: "/hld/plan", title: "Plan", icon: Waypoints },
       { href: "/library/story", title: "Daily stories", icon: Newspaper },
+      { href: "/hld/check", title: "HLD check", icon: MessageSquareText },
     ],
   },
   {
@@ -89,6 +92,7 @@ const behindTheScenes: NavItem[] = [
   { href: "/library/team", title: "Team records", icon: Users },
   { href: "/library/program", title: "Program rules", icon: ScrollText },
   { href: "/library/research", title: "Research", icon: FlaskConical },
+  { href: "/scheduler", title: "Scheduler", icon: AlarmClock },
 ];
 
 /** The most specific nav entry that matches the current path. */
