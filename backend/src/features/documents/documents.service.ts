@@ -111,6 +111,13 @@ export async function listLessons() {
 
 // ─── Write ────────────────────────────────────────────────────────────────────
 
+/** Marks a lesson read on `date` (the dashboard's "Mark as read"), or unread with null. */
+export async function setLessonRead(id: string, readAt: string | null) {
+  const doc = await findOrThrow(id);
+  if (!doc.lesson) throw new AppError(`Document "${id}" is not a lesson`, 400);
+  return prisma.lesson.update({ where: { documentId: id }, data: { readAt } });
+}
+
 const emptyLesson = { weekday: "", week: null, day: null, topic: "" };
 
 /** Lesson columns for Prisma: the problem list goes to LessonProblem rows. */

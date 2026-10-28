@@ -47,6 +47,7 @@ model Lesson {
   tasksTotal  Int             @default(0) // "- [ ]" checkboxes in the lesson
   tasksDone   Int             @default(0) // ticked ones
   checkInDone Boolean         @default(false) // the "Check-in done" box is ticked
+  readAt      String? // YYYY-MM-DD it was marked read on the dashboard; null = not read
   problems    LessonProblem[]
   checkIn     CheckIn?
 }
@@ -243,7 +244,9 @@ model ReviewResult {
   result    String // correct | partial | missed
   boxBefore Int
   boxAfter  Int
-  source    String? // "warm-up", "day-review quiz", …
+  source    String? // "warm-up", "day-review quiz", "dashboard practice", …
+  answer    String? // what the student said, when it was typed (dashboard practice)
+  feedback  String? // the grader's feedback and model answer, markdown
   createdAt DateTime   @default(now())
 }
 

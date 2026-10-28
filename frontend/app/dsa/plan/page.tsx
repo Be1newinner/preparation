@@ -13,8 +13,8 @@ export default function DsaPlanPage() {
   return (
     <>
       <PageHeader
-        title="DSA plan"
-        description="Week by week, day by day: what each day practises, the focus note, and its problems in order."
+        title="Plan"
+        description="What each day practises and its problems, week by week."
       />
       <Suspense fallback={<PageSkeleton />}>
         <Plan />

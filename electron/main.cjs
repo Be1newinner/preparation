@@ -3,12 +3,87 @@ const { app, BrowserWindow } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const http = require('http');
+const fs = require('fs');
 
-const isDev = process.env.NODE_ENV !== 'production';
-const rootDir = path.resolve(__dirname, '..');
+const isDev = !app.isPackaged && process.env.NODE_ENV !== 'production';
+const rootDir = app.isPackaged ? app.getAppPath() : path.resolve(__dirname, '..');
 
 let mainWindow = null;
 const spawnedProcesses = [];
+
+/**
+ * Ensure node from user environment (like ~/.nvm) is reachable in GUI mode
+ */
+function resolveNodePath() {
+  const home = process.env.HOME || '';
+  const candidates = [];
+  const nvmDir = path.join(home, '.nvm', 'versions', 'node');
+  if (fs.existsSync(nvmDir)) {
+    try {
+      const versions = fs.readdirSync(nvmDir).sort();
+      if (versions.length > 0) {
+        candidates.push(path.join(nvmDir, versions[versions.length - 1], 'bin'));
+      }
+    } catch {}
+  }
+  candidates.push('/usr/local/bin', '/usr/bin', path.join(home, '.local', 'bin'));
+  return candidates.filter(fs.existsSync).join(':');
+}
+
+/**
+ * Set up database directory and return environment overrides for packaged apps.
+ */
+function setupDatabaseEnv() {
+  if (!app.isPackaged) {
+    return {};
+  }
+
+  // In packaged mode, store writable SQLite db in userData if DATABASE_URL not set
+  if (process.env.DATABASE_URL) {
+    return {};
+  }
+
+  const userDataDbDir = path.join(app.getPath('userData'), 'db');
+  if (!fs.existsSync(userDataDbDir)) {
+    fs.mkdirSync(userDataDbDir, { recursive: true });
+  }
+
+  const userAppDb = path.join(userDataDbDir, 'app.db');
+  const templateAppDb = path.join(rootDir, 'db', 'app.db');
+  if (!fs.existsSync(userAppDb) && fs.existsSync(templateAppDb)) {
+    try {
+      fs.copyFileSync(templateAppDb, userAppDb);
+    } catch (e) {
+      console.warn('⚠️ Could not copy initial app.db to userData:', e);
+    }
+  }
+
+  const userVectorsDb = path.join(userDataDbDir, 'vectors.db');
+  const templateVectorsDb = path.join(rootDir, 'db', 'vectors.db');
+  if (!fs.existsSync(userVectorsDb) && fs.existsSync(templateVectorsDb)) {
+    try {
+      fs.copyFileSync(templateVectorsDb, userVectorsDb);
+    } catch (e) {
+      console.warn('⚠️ Could not copy initial vectors.db to userData:', e);
+    }
+  }
+
+  return {
+    DATABASE_URL: `file:${userAppDb}`,
+    VECTOR_DB_PATH: userVectorsDb,
+  };
+}
+
+const extraPath = resolveNodePath();
+const dbOverrides = setupDatabaseEnv();
+
+const serviceEnv = {
+  ...process.env,
+  ...dbOverrides,
+  PATH: extraPath ? `${extraPath}:${process.env.PATH || ''}` : process.env.PATH,
+  PORT: '9120',
+  FRONTEND_PORT: '9121',
+};
 
 /**
  * Check if an HTTP service is responding on a given port.
@@ -49,11 +124,7 @@ function spawnService(cmd, args, cwd) {
     shell: true,
     detached: process.platform !== 'win32',
     stdio: 'inherit',
-    env: {
-      ...process.env,
-      PORT: '9120',
-      FRONTEND_PORT: '9121',
-    },
+    env: serviceEnv,
   });
 
   spawnedProcesses.push(proc);
@@ -104,12 +175,20 @@ async function startServices() {
     // Production mode
     if (!backendAlreadyUp) {
       console.log('🚀 [Electron] Spawning Backend (prod)...');
-      spawnService('node', ['backend/dist/index.js'], rootDir);
+      const backendScript = path.join(rootDir, 'backend', 'dist', 'index.js');
+      const backendCwd = path.join(rootDir, 'backend');
+      spawnService('node', [JSON.stringify(backendScript)], backendCwd);
+    } else {
+      console.log('ℹ️ [Electron] Backend already running on port 9120.');
     }
 
     if (!frontendAlreadyUp) {
       console.log('🚀 [Electron] Spawning Frontend (prod)...');
-      spawnService('pnpm', ['--dir', 'frontend', 'start'], rootDir);
+      const nextCli = path.join(rootDir, 'frontend', 'node_modules', 'next', 'dist', 'bin', 'next');
+      const frontendCwd = path.join(rootDir, 'frontend');
+      spawnService('node', [JSON.stringify(nextCli), 'start', '-p', '9121'], frontendCwd);
+    } else {
+      console.log('ℹ️ [Electron] Frontend already running on port 9121.');
     }
   }
 }
@@ -121,6 +200,7 @@ function createMainWindow() {
     minWidth: 1000,
     minHeight: 700,
     title: 'Preparation — Full Stack SDE-2 Workspace',
+    icon: path.join(__dirname, 'icon.png'),
     backgroundColor: '#09090b', // Matches dark mode zinc/slate
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

@@ -53,7 +53,7 @@ export async function DesignTracker({ kind }: { kind: DesignKind }) {
 
   return (
     <>
-      <PageHeader title={`${t.name}: tracker`} description={`Every practice session, newest first. ${t.rep}.`} />
+      <PageHeader title="Sessions" description={`Every practice session, newest first. ${t.rep}.`} />
       <div className="flex flex-col gap-6">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard
@@ -184,8 +184,8 @@ export async function DesignLearnings({ kind }: { kind: DesignKind }) {
   return (
     <>
       <PageHeader
-        title={`${t.name}: learnings`}
-        description="Recurring mistakes. A new kind gets a number; a repeat adds where it happened again."
+        title="My mistakes"
+        description="Mistakes that keep coming back, and where each one happened."
       />
       {learnings.length === 0 ? (
         <EmptyState>
@@ -237,7 +237,7 @@ export async function DesignPlan({ kind }: { kind: DesignKind }) {
   return (
     <>
       <PageHeader
-        title={`${t.name}: plan`}
+        title="Plan"
         description={`${problems.length} ${t.units} in the order the 12-week plan schedules them. ${t.rep}.`}
       />
       <div className="flex flex-col gap-6">

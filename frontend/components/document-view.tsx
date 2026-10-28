@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { headingsOf, Markdown } from "@/components/markdown";
 import { KIND_LABELS, kindHref } from "@/lib/kinds";
 import { StatusBadge } from "@/components/dashboard";
+import { MarkReadButton } from "@/components/mark-read-button";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -57,6 +58,7 @@ export function DocumentView({
               {doc.lesson.day ? ` · Day ${doc.lesson.day}` : ""}
             </StatusBadge>
           )}
+          {doc.lesson?.readAt && <StatusBadge tone="success">✅ read {doc.lesson.readAt}</StatusBadge>}
           {doc.story && (
             <>
               {doc.story.number && <StatusBadge>Story #{doc.story.number}</StatusBadge>}
@@ -85,6 +87,15 @@ export function DocumentView({
           <pre className="overflow-x-auto rounded-lg bg-muted p-4 text-sm">{doc.content}</pre>
         ) : (
           <Markdown basePath={doc.sourcePath ?? undefined}>{doc.content}</Markdown>
+        )}
+
+        {doc.lesson && (
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+            <span className="text-sm text-muted-foreground">
+              {doc.lesson.readAt ? `Marked read on ${doc.lesson.readAt}.` : "Finished reading? Tick it off on Today."}
+            </span>
+            <MarkReadButton id={doc.id} read={!!doc.lesson.readAt} variant={doc.lesson.readAt ? "ghost" : "default"} />
+          </div>
         )}
 
         {(prev || next) && (

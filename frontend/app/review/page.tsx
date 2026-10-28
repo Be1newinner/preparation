@@ -1,19 +1,27 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { api, type ReviewCard } from "@/lib/api";
 import { Markdown } from "@/components/markdown";
-import { PageHeader, PageSkeleton, StatCard, StatusBadge, type Tone } from "@/components/dashboard";
+import { PageHeader, PageSkeleton, StatusBadge, type Tone } from "@/components/dashboard";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-export const metadata: Metadata = { title: "Review queue" };
+export const metadata: Metadata = { title: "Recall cards" };
 
 export default function ReviewPage() {
   return (
     <>
       <PageHeader
-        title="Review queue"
-        description="Ideas to say out loud (Leitner boxes). ✅ moves a card up a box, 🟡 / ❌ sends it back to box 1."
+        title="Recall cards"
+        description={
+          <>
+            Every card and where it is. ✅ moves a card up a box, 🟡 or ❌ sends it back to box 1.{" "}
+            <Link href="/review/practice" className="font-medium text-foreground underline underline-offset-4">
+              Practise the due ones
+            </Link>
+          </>
+        }
       />
       <Suspense fallback={<PageSkeleton />}>
         <Queue />
@@ -90,23 +98,9 @@ async function Queue() {
   const today = new Date().toLocaleDateString("en-CA");
   const due = cards.filter((c) => !c.holdNote && c.nextDue !== null && c.nextDue <= today);
   const later = cards.filter((c) => !due.includes(c));
-  const byBox = [1, 2, 3, 4, 5].map((b) => cards.filter((c) => c.box === b && !c.retired).length);
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Due today" value={due.length} hint="including overdue" />
-        <StatCard label="Cards" value={cards.length} hint={`${cards.filter((c) => c.holdNote).length} on hold`} />
-        <StatCard label="In box 1" value={byBox[0]} hint="still shaky" />
-        <StatCard label="Box 3+" value={byBox[2] + byBox[3] + byBox[4]} hint="getting solid" />
-      </div>
-      {due.length > 12 && (
-        <p className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
-          <strong>{due.length} cards are due</strong> because boxes only move when answers are recorded. The morning
-          warm-up asks ~6 of them; run <code className="rounded bg-muted px-1">/day-review</code> in the evening and
-          each answer moves its card, so this list shrinks day by day.
-        </p>
-      )}
       <Card>
         <CardHeader>
           <CardTitle>Due ({due.length})</CardTitle>

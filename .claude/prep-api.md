@@ -164,6 +164,10 @@ problems in plan order. A new week's file (`interviews/dsa/week-NN-*.md`) is imp
 | Record an answer: the API moves the box and sets Next due (✅ up one box, 🟡/❌ → box 1, box 5 ✅ → retired) | `POST /api/v1/review/cards/Q12/results` `{ "result": "correct" \| "partial" \| "missed", "date": "…", "source": "day-review quiz" }` |
 | Add a card (code defaults to the next Q number, due tomorrow) | `POST /api/v1/review/cards` `{ "cue": "…", "type": "SD", "sourceMd": "[story](/doc/<story id>)" }` |
 | Put a card on hold / edit it | `PATCH /api/v1/review/cards/Q12` `{ "holdNote": "until LC 205 is solved", "nextDue": null }` |
+| Dashboard practice (Practise recall page): Claude grades a typed answer against the card's notes, then records it like `/results` with `source: "dashboard practice"`; the typed `answer` and `feedback` are kept on the result row | `POST /api/v1/review/cards/Q12/grade` `{ "answer": "…" }` |
+| Today's dashboard practice: cards graded today and the daily goal (10) | `GET /api/v1/review/practice` |
+
+Cards graded on the dashboard already moved box that day: a quiz or warm-up should pick cards still due (`?due=`), not re-grade those. Their answers and feedback (`GET /api/v1/review/cards/Q12` → `results`) show what the student got wrong.
 | "Last processed check-in" marker | `GET` / `PUT /api/v1/review/state/review.last-processed-check-in` `{ "value": "2026-10-28 (…)" }` |
 
 Never compute boxes or due dates by hand: send the result and use what comes back.
@@ -199,6 +203,7 @@ Lessons, stories, team meetings and the rest are still written as markdown files
 | Need | Call |
 |---|---|
 | Lessons table: per lesson its problems and whether each was solved | `GET /api/v1/documents/lessons` |
+| Mark a lesson read / unread (dashboard button; `readAt` shows in the lessons table) | `POST /api/v1/documents/<id>/read` `{ "readAt": "YYYY-MM-DD" }` or `{ "readAt": null }` |
 | Documents of a kind (`lesson`, `story`, `team-meeting`, `plan`, …), stories by status | `GET /api/v1/documents?kind=story&status=skipped` |
 | One document with its body | `GET /api/v1/documents/<id>` or `GET /api/v1/documents/by-source?path=interviews/…md` |
 | Import new/changed markdown now | `POST /api/v1/documents/sync` |

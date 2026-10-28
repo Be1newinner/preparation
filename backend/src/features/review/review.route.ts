@@ -5,9 +5,11 @@ import { validate } from "@/middlewares/validate.js";
 import { sendSuccess } from "@/utils/response.js";
 import { errorResponse, jsonBody, registry, successResponse } from "@/docs/openapi.js";
 import * as service from "./review.service.js";
+import * as practice from "./practice.service.js";
 import {
   cardCodeParams,
   createCardBody,
+  gradeAnswerBody,
   listCardsQuery,
   recordResultBody,
   stateBody,
@@ -28,6 +30,8 @@ export const reviewRouter = Router();
  * GET   /cards/:code                       → one card with its answer history
  * PATCH /cards/:code                       → edit cue/source/box/due/hold
  * POST  /cards/:code/results               → record ✅/🟡/❌: moves the box, sets next due
+ * POST  /cards/:code/grade                 → Claude grades a typed answer, then records it like /results
+ * GET   /practice                          → today's dashboard practice: graded count and daily goal
  * GET   /state/:key, PUT /state/:key       → markers like review.last-processed-check-in
  * GET   /export.md                         → the queue as markdown (old review-queue.md shape)
  */
@@ -69,6 +73,20 @@ reviewRouter.post(
     sendSuccess(res, await service.recordResult(code(req), req.body as RecordResultDto), "Result recorded", 201);
   })
 );
+reviewRouter.post(
+  "/cards/:code/grade",
+  validate({ params: cardCodeParams, body: gradeAnswerBody }),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { answer } = req.body as { answer: string };
+    sendSuccess(res, await practice.gradeAnswer(code(req), answer), "Answer graded");
+  })
+);
+reviewRouter.get(
+  "/practice",
+  asyncHandler(async (_req: Request, res: Response) => {
+    sendSuccess(res, await practice.practiceToday(), "Practice progress");
+  })
+);
 reviewRouter.get(
   "/state/:key",
   validate({ params: stateKeyParams }),
@@ -103,3 +121,5 @@ registry.registerPath({ method: "post", path: "/api/v1/review/cards/{code}/resul
 registry.registerPath({ method: "get", path: "/api/v1/review/state/{key}", tags, summary: "Read a marker", request: { params: stateKeyParams }, responses: { 200: successResponse(any, "State"), 404: errorResponse("Not set") } });
 registry.registerPath({ method: "put", path: "/api/v1/review/state/{key}", tags, summary: "Set a marker", request: { params: stateKeyParams, body: jsonBody(stateBody) }, responses: { 200: successResponse(any, "Saved") } });
 registry.registerPath({ method: "get", path: "/api/v1/review/export.md", tags, summary: "Queue as markdown", responses: { 200: { description: "Markdown", content: { "text/markdown": { schema: z.string() } } } } });
+registry.registerPath({ method: "post", path: "/api/v1/review/cards/{code}/grade", tags, summary: "Claude grades a typed answer and records it", request: { params: cardCodeParams, body: jsonBody(gradeAnswerBody) }, responses: { 200: successResponse(any, "Grade"), 404: errorResponse("Not found"), 502: errorResponse("Claude unavailable") } });
+registry.registerPath({ method: "get", path: "/api/v1/review/practice", tags, summary: "Today's dashboard practice progress", responses: { 200: successResponse(any, "Progress") } });

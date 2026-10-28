@@ -14,7 +14,7 @@ export default function HldCheckListPage() {
     <>
       <PageHeader
         title="HLD check"
-        description="A story is learnt only when you pass its check: write it in your own words, then answer Claude's questions one at a time until it's satisfied with every answer."
+        description="Write a story in your own words, then answer Claude's questions. It counts as learnt once every answer passes."
       />
       <Suspense fallback={<PageSkeleton />}>
         <Stories />
@@ -30,15 +30,20 @@ function StoryRow({ d, highlight }: { d: DocumentRow; highlight?: boolean }) {
       <div className="flex min-w-0 items-center gap-2">
         <span className="tabular-nums text-muted-foreground">#{s?.number}</span>
         <span className="truncate">{d.title}</span>
-        {highlight && <StatusBadge tone="warning">the next lesson waits for this</StatusBadge>}
+        {highlight && <StatusBadge tone="warning">next lesson waits for this</StatusBadge>}
       </div>
       <div className="flex items-center gap-2">
         {s?.status === "passed" ? (
           <StatusBadge tone="success">✅ passed</StatusBadge>
         ) : (
           <>
-            <StatusBadge>{s?.status === "written" ? "✍️ written" : "⏳ not written"}</StatusBadge>
-            <Button size="sm" render={<Link href={`/hld/check/${s?.number}`} />}>
+            {s?.status === "written" && <StatusBadge>✍️ written</StatusBadge>}
+            <Button
+              size="sm"
+              variant={highlight ? "default" : "outline"}
+              nativeButton={false}
+              render={<Link href={`/hld/check/${s?.number}`} />}
+            >
               {s?.status === "written" ? "Continue the check" : "Start"}
             </Button>
           </>

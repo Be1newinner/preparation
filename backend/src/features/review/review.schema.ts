@@ -45,6 +45,9 @@ export const recordResultBody = z
   })
   .openapi("RecordReviewResult");
 
+/** A typed answer for Claude to grade (dashboard practice). */
+export const gradeAnswerBody = z.object({ answer: z.string().max(4000) }).openapi("GradeRecallAnswer");
+
 export const stateBody = z.object({ value: z.string() }).openapi("AppStateValue");
 export const stateKeyParams = z.object({ key: z.string().regex(/^[a-z0-9.-]+$/) });
 

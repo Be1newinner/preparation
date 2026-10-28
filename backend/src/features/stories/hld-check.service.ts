@@ -1,7 +1,4 @@
-import { execFile } from "node:child_process";
-import os from "node:os";
-import { promisify } from "node:util";
-import { env } from "@/config/env.js";
+import { askClaude as askClaudeCli } from "@/lib/claude.js";
 import { prisma } from "@/lib/db.js";
 import { AppError } from "@/middlewares/errorHandler.js";
 import { getDocument } from "@/features/documents/documents.service.js";
@@ -15,7 +12,6 @@ import { addWriteUp, checkSummary, MIN_CHECK_QUESTIONS, passCheck } from "./stor
  * "pending", so a refresh or a closed tab never loses the place.
  */
 
-const run = promisify(execFile);
 const today = () => new Date().toLocaleDateString("en-CA");
 const MAX_QUESTIONS_PER_DAY = 8;
 const MAX_TRIES = 3; // asked once + re-asked twice, then the check stops for the day
@@ -65,37 +61,7 @@ const gradeSchema = {
   required: ["grade", "feedback", "reexplain", "action", "question", "note"],
 };
 
-async function askClaude<T>(prompt: string, schema: object): Promise<T> {
-  let stdout: string;
-  try {
-    ({ stdout } = await run(
-      env.CLAUDE_BIN,
-      [
-        "-p",
-        prompt,
-        "--output-format",
-        "json",
-        "--json-schema",
-        JSON.stringify(schema),
-        "--system-prompt",
-        SYSTEM,
-        "--tools",
-        "",
-        "--setting-sources",
-        "",
-        "--strict-mcp-config",
-        "--no-session-persistence",
-      ],
-      // A neutral folder: the repo's CLAUDE.md must not steer the grader
-      { cwd: os.tmpdir(), timeout: 180_000, maxBuffer: 10 * 1024 * 1024, env: { ...process.env, CLAUDE_CONFIG_DIR: env.CLAUDE_CONFIG_DIR } }
-    ));
-  } catch (e) {
-    throw new AppError(`Claude couldn't be reached (${(e as Error).message.split("\n")[0]}). Is the claude CLI logged in?`, 502);
-  }
-  const out = JSON.parse(stdout) as { is_error?: boolean; result?: string; structured_output?: T };
-  if (out.is_error || !out.structured_output) throw new AppError(`Claude returned an error: ${out.result ?? "no output"}`, 502);
-  return out.structured_output;
-}
+const askClaude = <T>(prompt: string, schema: object) => askClaudeCli<T>(prompt, schema, SYSTEM);
 
 async function context(number: number, date: string) {
   const story = await prisma.story.findUnique({ where: { number }, include: { document: true, checks: { orderBy: { id: "asc" } } } });

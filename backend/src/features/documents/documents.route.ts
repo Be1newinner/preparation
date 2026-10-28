@@ -9,6 +9,7 @@ import {
   bySourceQuery,
   createDocumentBody,
   documentIdParams,
+  lessonReadBody,
   listDocumentsQuery,
   updateDocumentBody,
   type CreateDocumentDto,
@@ -28,6 +29,7 @@ export const documentsRouter = Router();
  * GET   /:id                   → one document with its body
  * POST  /                      → create (body is stored as db/jsons/<id>.<format>)
  * PATCH /:id                   → update title/date/body/detail columns
+ * POST  /:id/read              → lesson only: mark read ({ readAt: date }) or unread ({ readAt: null })
  * POST  /sync                  → import new/changed markdown from the repo
  */
 
@@ -93,6 +95,15 @@ documentsRouter.patch(
   })
 );
 
+documentsRouter.post(
+  "/:id/read",
+  validate({ params: documentIdParams, body: lessonReadBody }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const lesson = await service.setLessonRead(String(req.params.id), req.body.readAt);
+    sendSuccess(res, lesson, lesson.readAt ? "Lesson marked read" : "Lesson marked unread");
+  })
+);
+
 // ── OpenAPI Docs ──────────────────────────────────────────────────────────────
 const tags = ["Documents"];
 const any = z.any();
@@ -105,3 +116,4 @@ registry.registerPath({ method: "post", path: "/api/v1/documents/sync", tags, su
 registry.registerPath({ method: "get", path: "/api/v1/documents/{id}", tags, summary: "One document with its body", request: { params: documentIdParams }, responses: { 200: successResponse(any, "Document"), 404: errorResponse("Not found") } });
 registry.registerPath({ method: "post", path: "/api/v1/documents", tags, summary: "Create a document", request: { body: jsonBody(createDocumentBody) }, responses: { 201: successResponse(any, "Created"), 400: errorResponse("Validation failed") } });
 registry.registerPath({ method: "patch", path: "/api/v1/documents/{id}", tags, summary: "Update a document", request: { params: documentIdParams, body: jsonBody(updateDocumentBody) }, responses: { 200: successResponse(any, "Updated"), 404: errorResponse("Not found") } });
+registry.registerPath({ method: "post", path: "/api/v1/documents/{id}/read", tags, summary: "Mark a lesson read or unread", request: { params: documentIdParams, body: jsonBody(lessonReadBody) }, responses: { 200: successResponse(any, "Lesson"), 400: errorResponse("Not a lesson"), 404: errorResponse("Not found") } });

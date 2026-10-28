@@ -126,7 +126,14 @@ export interface DocumentRow {
   format: "md" | "json";
   sourcePath: string | null;
   updatedAt: string;
-  lesson: { number: number; weekday: string; week: number | null; day: number | null; topic: string } | null;
+  lesson: {
+    number: number;
+    weekday: string;
+    week: number | null;
+    day: number | null;
+    topic: string;
+    readAt: string | null;
+  } | null;
   story: {
     number: number | null;
     category: string | null;
@@ -149,6 +156,7 @@ export interface LessonRow {
   tasksTotal: number;
   tasksDone: number;
   checkInDone: boolean;
+  readAt: string | null; // YYYY-MM-DD marked read on the dashboard
   checkIn: { energy: number | null; load: string | null; quizScore: string | null } | null;
   problems: { lcNumber: number; role: "new" | "resolve"; optional: boolean; title: string | null; done: boolean }[];
 }
@@ -163,6 +171,22 @@ export interface ReviewCard {
   holdNote: string | null;
   retired: boolean;
   lastResult: "correct" | "partial" | "missed" | null;
+}
+
+export interface GradedAnswer {
+  code: string;
+  grade: "correct" | "partial" | "missed";
+  feedback: string;
+  modelAnswer: string;
+  box: number;
+  nextDue: string | null;
+  retired: boolean;
+}
+
+export interface PracticeProgress {
+  date: string;
+  graded: number;
+  goal: number;
 }
 
 export interface CheckIn {
@@ -197,6 +221,7 @@ export const api = {
   learnings: () => get<DsaLearning[]>("/dsa/learnings"),
   kinds: () => get<Kind[]>("/documents/kinds"),
   reviewCards: () => get<ReviewCard[]>("/review/cards"),
+  practice: () => get<PracticeProgress>("/review/practice"),
   /** null when that day has no check-in yet */
   checkIn: (date: string) =>
     get<CheckIn>(`/check-ins/${date}`).catch((e) => {

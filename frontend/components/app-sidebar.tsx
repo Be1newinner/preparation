@@ -4,24 +4,22 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import {
+  AlarmClock,
   BookOpen,
-  Bot,
   Brain,
   Briefcase,
   CalendarDays,
-  AlarmClock,
   ChevronRight,
   Code,
   FlaskConical,
+  History,
   Layers,
-  LayoutDashboard,
   ListChecks,
-  MessageSquareText,
+  MoreHorizontal,
   Network,
-  Newspaper,
   ScrollText,
+  Sun,
   Users,
-  Waypoints,
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
@@ -37,57 +35,25 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import { sectionFor } from "@/components/section-tabs";
 
 type NavItem = { href: string; title: string; icon: typeof BookOpen };
 
-/** What I study and track. */
-const nav: { label: string; items: NavItem[] }[] = [
-  {
-    label: "Today",
-    items: [
-      { href: "/", title: "Overview", icon: LayoutDashboard },
-      { href: "/lessons", title: "Daily lessons", icon: CalendarDays },
-      { href: "/review", title: "Review queue", icon: Layers },
-    ],
-  },
-  // DSA, LLD and HLD each get the same three pages: Tracker, Learnings, Plan
-  {
-    label: "DSA",
-    items: [
-      { href: "/dsa", title: "Tracker", icon: ListChecks },
-      { href: "/dsa/learnings", title: "Learnings", icon: Brain },
-      { href: "/dsa/plan", title: "Plan", icon: Waypoints },
-    ],
-  },
-  {
-    label: "LLD · machine coding",
-    items: [
-      { href: "/lld/tracker", title: "Tracker", icon: Code },
-      { href: "/lld/learnings", title: "Learnings", icon: Brain },
-      { href: "/lld/plan", title: "Plan", icon: Waypoints },
-    ],
-  },
-  {
-    label: "HLD · system design",
-    items: [
-      { href: "/hld/tracker", title: "Tracker", icon: Network },
-      { href: "/hld/learnings", title: "Learnings", icon: Brain },
-      { href: "/hld/plan", title: "Plan", icon: Waypoints },
-      { href: "/library/story", title: "Daily stories", icon: Newspaper },
-      { href: "/hld/check", title: "HLD check", icon: MessageSquareText },
-    ],
-  },
-  {
-    label: "Career",
-    items: [
-      { href: "/library/plan", title: "12-week plan", icon: CalendarDays },
-      { href: "/library/job-search", title: "Job search", icon: Briefcase },
-    ],
-  },
+/** The daily loop: Today says what to do, the tracks hold their own pages as tabs (section-tabs.tsx). */
+const main: NavItem[] = [
+  { href: "/", title: "Today", icon: Sun },
+  { href: "/review/practice", title: "Practise recall", icon: Brain },
+  { href: "/dsa", title: "DSA", icon: ListChecks },
+  { href: "/lld/tracker", title: "LLD", icon: Code },
+  { href: "/hld/check", title: "HLD", icon: Network },
 ];
 
-/** How the prep program runs itself: the nightly team's working files, not study material. */
-const behindTheScenes: NavItem[] = [
+/** Rarely needed: reference lists, history, career docs and how the program runs itself. */
+const more: NavItem[] = [
+  { href: "/review", title: "Recall cards", icon: Layers },
+  { href: "/lessons", title: "Past lessons", icon: History },
+  { href: "/library/plan", title: "12-week plan", icon: CalendarDays },
+  { href: "/library/job-search", title: "Job search", icon: Briefcase },
   { href: "/library/team-meeting", title: "Team meetings", icon: Users },
   { href: "/library/team", title: "Team records", icon: Users },
   { href: "/library/program", title: "Program rules", icon: ScrollText },
@@ -95,9 +61,11 @@ const behindTheScenes: NavItem[] = [
   { href: "/scheduler", title: "Scheduler", icon: AlarmClock },
 ];
 
-/** The most specific nav entry that matches the current path. */
+/** A track is active on any of its tabs; other entries match their own path. */
 function activeHref(pathname: string): string | undefined {
-  return [...nav.flatMap((g) => g.items), ...behindTheScenes]
+  const section = sectionFor(pathname);
+  if (section) return main.find((i) => sectionFor(i.href) === section)?.href;
+  return [...main, ...more]
     .map((i) => i.href)
     .filter((href) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`)))
     .sort((a, b) => b.length - a.length)[0];
@@ -150,34 +118,31 @@ function NavItems({ items, active }: { items: NavItem[]; active?: string }) {
 }
 
 function NavBody({ active }: { active?: string }) {
-  const insideBehind = behindTheScenes.some((i) => i.href === active);
+  const insideMore = more.some((i) => i.href === active);
   return (
     <>
       <SidebarContent>
-        {nav.map((group) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <NavItems items={group.items} active={active} />
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <NavItems items={main} active={active} />
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
         {/* Collapsed unless you're on one of its pages */}
-        <Collapsible key={String(insideBehind)} defaultOpen={insideBehind} className="group/behind">
+        <Collapsible key={String(insideMore)} defaultOpen={insideMore} className="group/more">
           <SidebarGroup className="p-0">
             <SidebarGroupLabel
               render={<CollapsibleTrigger />}
               className="cursor-pointer gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
-              <Bot className="size-4" />
-              Behind the scenes
-              <ChevronRight className="ml-auto size-4 transition-transform group-data-[open]/behind:rotate-90" />
+              <MoreHorizontal className="size-4" />
+              More
+              <ChevronRight className="ml-auto size-4 transition-transform group-data-[open]/more:rotate-90" />
             </SidebarGroupLabel>
             <CollapsibleContent>
               <SidebarGroupContent>
-                <NavItems items={behindTheScenes} active={active} />
+                <NavItems items={more} active={active} />
               </SidebarGroupContent>
             </CollapsibleContent>
           </SidebarGroup>

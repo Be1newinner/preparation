@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "DSA tracker" };
 export default function DsaPage() {
   return (
     <>
-      <PageHeader title="DSA tracker" description="Week tables, retention ladder and trial logs" />
+      <PageHeader title="Problems" description="Re-solves due first, then every week's problems. Open one to see your attempts." />
       <Suspense fallback={<PageSkeleton />}>
         <Tracker />
       </Suspense>

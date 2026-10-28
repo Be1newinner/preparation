@@ -1,7 +1,12 @@
 {
   "name": "preparation",
+  "version": "1.0.0",
   "private": true,
-  "description": "Personal prep app: runs backend (Express + Prisma/SQLite) and frontend (Next.js) together",
+  "description": "Preparation — Full Stack SDE-2 Workspace",
+  "author": {
+    "name": "Vijay Kumar",
+    "email": "vijay@preparation.app"
+  },
   "main": "electron/main.cjs",
   "scripts": {
     "setup": "pnpm install && pnpm --dir backend install && pnpm --dir frontend install && pnpm --dir backend db:deploy",
@@ -12,11 +17,44 @@
     "desktop:dev": "NODE_ENV=development electron .",
     "desktop:start": "pnpm build && NODE_ENV=production electron .",
     "build": "pnpm --dir backend build && pnpm --dir frontend build",
+    "build:electron": "pnpm build && electron-builder",
+    "build:electron:dir": "pnpm build && electron-builder --dir",
     "test": "pnpm --dir backend test"
+  },
+  "build": {
+    "appId": "com.preparation.app",
+    "productName": "Preparation",
+    "directories": {
+      "output": "dist-electron"
+    },
+    "asar": false,
+    "npmRebuild": false,
+    "files": [
+      "electron/**/*",
+      "backend/dist/**/*",
+      "backend/node_modules/**/*",
+      "backend/package.json",
+      "backend/.env",
+      "frontend/.next/**/*",
+      "frontend/public/**/*",
+      "frontend/node_modules/**/*",
+      "frontend/package.json",
+      "db/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Education",
+      "icon": "electron/icon.png"
+    }
   },
   "devDependencies": {
     "concurrently": "10.0.6",
-    "electron": "^45.0.0"
+    "electron": "^45.0.0",
+    "electron-builder": "^26.18.0"
   },
   "packageManager": "pnpm@11.21.0"
 }

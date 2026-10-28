@@ -48,6 +48,9 @@ export const listDocumentsQuery = z.object({
   limit: z.coerce.number().int().positive().max(500).optional(),
 });
 
+/** date = the day it was read; null = mark unread. */
+export const lessonReadBody = z.object({ readAt: date.nullable() }).openapi("LessonReadBody");
+
 export const bySourceQuery = z.object({ path: z.string().min(1) });
 
 export const createDocumentBody = z
