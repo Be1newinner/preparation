@@ -17,8 +17,8 @@
     "desktop:dev": "NODE_ENV=development electron .",
     "desktop:start": "pnpm build && NODE_ENV=production electron .",
     "build": "pnpm --dir backend build && pnpm --dir frontend build",
-    "build:electron": "pnpm build && electron-builder",
-    "build:electron:dir": "pnpm build && electron-builder --dir",
+    "build:electron": "node scripts/bump-patch.js && pnpm build && electron-builder",
+    "build:electron:dir": "node scripts/bump-patch.js && pnpm build && electron-builder --dir",
     "test": "pnpm --dir backend test"
   },
   "build": {
