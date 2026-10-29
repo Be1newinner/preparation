@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AiChat } from "@/components/ai-chat";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ModeToggle } from "@/components/mode-toggle";
 import { SectionTabs } from "@/components/section-tabs";
@@ -38,7 +39,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <SidebarInset>
                 <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur">
                   <SidebarTrigger className="-ml-1" />
-                  <div className="ml-auto">
+                  <div className="ml-auto flex items-center gap-2">
+                    <Suspense>
+                      <AiChat />
+                    </Suspense>
                     <ModeToggle />
                   </div>
                 </header>

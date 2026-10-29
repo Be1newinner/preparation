@@ -322,6 +322,31 @@ model DocumentVersion {
   @@unique([documentId, version])
 }
 
+// ─── AI chat (the dashboard's "Ask Claude" panel) ─────────────────────────────
+
+/// One conversation with the local Claude CLI; id = the CLI's session id (resumed per message).
+model ChatSession {
+  id        String        @id
+  title     String // the first message, shortened
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  messages  ChatMessage[]
+}
+
+/// One turn shown in the panel. Claude's own transcript stays with the CLI session.
+model ChatMessage {
+  id        Int         @id @default(autoincrement())
+  sessionId String
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role      String // user | assistant
+  content   String // markdown
+  tools     String? // assistant: what it ran, one summary per line ("Read the DSA tracker")
+  page      String? // user: the dashboard page they were on
+  createdAt DateTime    @default(now())
+
+  @@index([sessionId, id])
+}
+
 // ─── The nightly team (was interviews/team/) ──────────────────────────────────
 // Meetings, memory and notes are Documents (kind team-meeting / team). These are the records.
 

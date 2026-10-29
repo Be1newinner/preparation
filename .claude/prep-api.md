@@ -250,3 +250,12 @@ A file is its path under the old `interviews/` folder: `program/daily-lesson.md`
 **Areas (roots):** `program`, `plan`, `system-design` = the team's zone (snapshot, 500-line cap, revert; the default for lists) · `research` = the team's notes (`?roots=research`; recorded in the nightly diff, never capped or reverted) · `job-search` = the student's own (`?roots=job-search`; the team can't write it). Stories keep their old `interviews/system-design/stories/…` paths but are never program files: they're written only through `/stories`.
 
 Who writes: the team (`scripts/prep-api/team-write.sh PATCH|PUT /program/files/…`, program/plan only, signed `team`), the lesson job (only `plan/learner-profile.md`, via `lesson-write.sh`, signed `lesson-job`), `/day-review` (the learner profile, `?author=day-review`), you or an interactive session (`?author=student` / `setup`).
+
+## AI chat (`/api/v1/chat`, the dashboard's "Ask Claude" panel)
+
+The header's **Ask Claude** button opens a right-side panel that runs the Claude Code CLI in this project (`claude -p`, resumed per conversation, `--strict-mcp-config`), so it follows `CLAUDE.md` and the skills. It can **read** any file and the prep data (`scripts/prep-api/get.sh`) and **write prep data only** through `scripts/prep-api/chat-write.sh METHOD PATH 'JSON'` (POST/PATCH/PUT to the local API; program-file writes are signed `chat`). It has no Write/Edit tools and no other shell commands. Conversations are stored in `ChatSession` / `ChatMessage`.
+
+| Need | Call |
+|---|---|
+| Send a message (server-sent events: `session`, `text`, `tool`, `done` \| `error`) | `POST /chat/stream` `{ "message", "sessionId"?, "page"? }` |
+| Recent chats / one chat | `GET /chat/sessions` / `GET /chat/sessions/<id>` |

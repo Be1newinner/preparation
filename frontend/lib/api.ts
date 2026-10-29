@@ -173,6 +173,20 @@ export interface ReviewCard {
   lastResult: "correct" | "partial" | "missed" | null;
 }
 
+export interface ChatMessage {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  tools: string | null; // one summary per line
+  createdAt: string;
+}
+
+export interface ChatSummary {
+  id: string;
+  title: string;
+  updatedAt: string;
+}
+
 export interface TeamInboxItem {
   id: number;
   date: string;
@@ -259,6 +273,8 @@ export const api = {
   kinds: () => get<Kind[]>("/documents/kinds"),
   reviewCards: () => get<ReviewCard[]>("/review/cards"),
   practice: () => get<PracticeProgress>("/review/practice"),
+  chats: () => get<ChatSummary[]>("/chat/sessions"),
+  chat: (id: string) => get<ChatSummary & { messages: ChatMessage[]; running: boolean }>(`/chat/sessions/${encodeURIComponent(id)}`),
   teamInbox: () => get<TeamInboxItem[]>("/team/inbox"),
   teamDecisions: () => get<TeamDecision[]>("/team/decisions"),
   teamNeeds: () => get<TeamNeed[]>("/team/needs"),
