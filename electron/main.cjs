@@ -31,6 +31,20 @@ function resolveNodePath() {
 }
 
 /**
+ * Path of the live repo, recorded at build time by scripts/write-repo-root.js.
+ * PREP_REPO_ROOT overrides it.
+ */
+function resolveRepoRoot() {
+  if (process.env.PREP_REPO_ROOT) return process.env.PREP_REPO_ROOT;
+  try {
+    const { repoRoot } = JSON.parse(fs.readFileSync(path.join(__dirname, 'repo-root.json'), 'utf8'));
+    return repoRoot;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Set up database directory and return environment overrides for packaged apps.
  */
 function setupDatabaseEnv() {
@@ -41,6 +55,18 @@ function setupDatabaseEnv() {
   // In packaged mode, store writable SQLite db in userData if DATABASE_URL not set
   if (process.env.DATABASE_URL) {
     return {};
+  }
+
+  // Prefer the live repo: the nightly lesson, team and scripts all write there,
+  // and Claude needs its CLAUDE.md, skills and scripts.
+  const repoRoot = resolveRepoRoot();
+  if (repoRoot && fs.existsSync(path.join(repoRoot, 'db', 'app.db'))) {
+    return {
+      DATABASE_URL: `file:${path.join(repoRoot, 'db', 'app.db')}`,
+      VECTOR_DB_PATH: path.join(repoRoot, 'db', 'vectors.db'),
+      DOCUMENT_STORE_DIR: path.join(repoRoot, 'db', 'jsons'),
+      CONTENT_ROOT: repoRoot,
+    };
   }
 
   const userDataDbDir = path.join(app.getPath('userData'), 'db');

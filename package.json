@@ -1,6 +1,6 @@
 {
   "name": "preparation",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Preparation — Full Stack SDE-2 Workspace",
   "author": {
@@ -17,8 +17,8 @@
     "desktop:dev": "NODE_ENV=development electron .",
     "desktop:start": "pnpm build && NODE_ENV=production electron .",
     "build": "pnpm --dir backend build && pnpm --dir frontend build",
-    "build:electron": "node scripts/bump-patch.js && pnpm build && electron-builder",
-    "build:electron:dir": "node scripts/bump-patch.js && pnpm build && electron-builder --dir",
+    "build:electron": "node scripts/bump-patch.js && node scripts/write-repo-root.js && pnpm build && electron-builder",
+    "build:electron:dir": "node scripts/bump-patch.js && node scripts/write-repo-root.js && pnpm build && electron-builder --dir",
     "test": "pnpm --dir backend test"
   },
   "build": {
