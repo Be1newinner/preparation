@@ -12,6 +12,9 @@ export const remindersRouter = Router();
  *
  * GET  /next   → up to 3 random unread items + progress { read, total, cycle }
  * POST /read   → { key } OK pressed: read until the next cycle (SKIP needs no call)
+ * POST /skip   → { key } SKIP pressed: listed under "skipped today" until read (resets each day)
+ * GET  /skipped → the cards skipped today and not read since (the header button)
+ * PUT  /quick  → { key, text } the one-line version the card shows first (max 200 chars)
  * GET  /all    → every item with its read flag
  * POST /notes  → { title, bodyMd } a term or fact to remind about (joins the stack)
  */
@@ -30,6 +33,27 @@ remindersRouter.post(
   validate({ body: keyBody }),
   asyncHandler(async (req: Request, res: Response) => {
     sendSuccess(res, await service.markRead((req.body as { key: string }).key), "Marked read");
+  })
+);
+remindersRouter.post(
+  "/skip",
+  validate({ body: keyBody }),
+  asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await service.skip((req.body as { key: string }).key), "Skipped");
+  })
+);
+remindersRouter.get(
+  "/skipped",
+  asyncHandler(async (_req: Request, res: Response) => {
+    sendSuccess(res, await service.skippedToday(), "Skipped today");
+  })
+);
+remindersRouter.put(
+  "/quick",
+  validate({ body: keyBody.extend({ text: z.string().min(5).max(200) }) }),
+  asyncHandler(async (req: Request, res: Response) => {
+    const b = req.body as { key: string; text: string };
+    sendSuccess(res, await service.setQuick(b.key, b.text), "Quick text saved");
   })
 );
 remindersRouter.get(

@@ -2,8 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GripHorizontal } from "lucide-react";
-import { fetchReminderStack, markReminderRead, type ReminderCard, type ReminderProgress } from "@/app/reminders-actions";
+import {
+  fetchReminderStack,
+  markReminderRead,
+  skipReminder,
+  type ReminderCard,
+  type ReminderProgress,
+} from "@/app/reminders-actions";
 import { Markdown } from "@/components/markdown";
+import { REMINDERS_CHANGED } from "@/components/skipped-reminders";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -36,6 +43,7 @@ function store<T>(key: string, value?: T): T | null {
 export function ReminderStack() {
   const [cards, setCards] = useState<ReminderCard[]>([]);
   const [progress, setProgress] = useState<ReminderProgress | null>(null);
+  const [expanded, setExpanded] = useState(false); // "More": the full text instead of the quick read
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null); // top-left, px
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const open = useRef(false);
@@ -62,6 +70,7 @@ export function ReminderStack() {
   }, [schedule]);
 
   const finish = (rest: ReminderCard[]) => {
+    setExpanded(false);
     setCards(rest);
     if (rest.length === 0) {
       open.current = false;
@@ -74,8 +83,15 @@ export function ReminderStack() {
     finish(cards.slice(1));
     const p = await markReminderRead(top.key);
     if (p) setProgress(p);
+    window.dispatchEvent(new Event(REMINDERS_CHANGED));
   };
-  const skip = () => finish(cards.slice(1));
+  const skip = async () => {
+    const top = cards[0];
+    if (!top) return;
+    finish(cards.slice(1));
+    await skipReminder(top.key);
+    window.dispatchEvent(new Event(REMINDERS_CHANGED));
+  };
 
   // ─── drag (pointer events on the grip; position kept inside the viewport) ───
   const onDown = (e: React.PointerEvent) => {
@@ -146,10 +162,21 @@ export function ReminderStack() {
                     <GripHorizontal className="size-4" aria-hidden />
                   </div>
                   <div className="max-h-[50vh] overflow-y-auto px-3 py-2 text-sm">
-                    <p className="mb-1 font-semibold leading-snug">{c.title}</p>
-                    <div className="text-[0.8125rem]">
-                      <Markdown>{c.bodyMd}</Markdown>
-                    </div>
+                    <p className="font-semibold leading-snug">{c.title}</p>
+                    {expanded ? (
+                      <div className="mt-1 text-[0.8125rem]">
+                        <Markdown>{c.bodyMd}</Markdown>
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-[0.8125rem] leading-snug text-muted-foreground">{c.quick}</p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setExpanded((v) => !v)}
+                      className="mt-1 text-xs text-primary underline-offset-2 hover:underline"
+                    >
+                      {expanded ? "Less" : "More"}
+                    </button>
                   </div>
                   <div className="flex items-center justify-between gap-2 border-t px-3 py-2">
                     <span className="text-xs text-muted-foreground">
