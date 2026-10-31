@@ -46,6 +46,17 @@ Also keep these up to date (`PATCH /api/v1/dsa/problems/<lc>`): the problem's ro
 ### 4. Be honest about the "why"
 The *Why I made it* part is your inference. Say so in the reply and ask me to correct it if it's wrong.
 
+### 5. Check for a misread (DSA, LLD and HLD)
+Many wrong answers come from **misreading the question**, not from a bad algorithm (e.g. LC 560: I took "subarray" to mean any items; it means contiguous). Whenever something is wrong, ask first: *did I solve the problem that was asked?* Look for an undefined or half-known term (subarray vs subsequence vs subset, distinct vs unique, in-place, stable), an unchecked constraint (negatives, duplicates, sorted, empty, size), or a wrong return type.
+- If it was a misread, say so plainly in *Why I made it* (the trial's `why`: mark it **misread**) and tell me which term or constraint I got wrong.
+- Track it: **DSA learning §18** (`PATCH /api/v1/dsa/learnings/18` with `repeated: true`, add the problem to `lcRefs`, say the pattern repeated); LLD and HLD have their own "misread the prompt" learning rows (`PATCH …/lld/learnings/4`, `…/hld/learnings/1` with `repeated: true` and `appendSeenIn`).
+- When teaching or hinting, start with the 60-second restate: define each noun, write one tiny example, list constraints and return type, say it back. Make me do this before coding.
+
+### 6. Reminder stack (learnings come back on every page)
+The dashboard shows a draggable stack of 3 learning cards at random times (DSA, LLD, HLD learnings and notes). **OK** = read, it won't return until every item has been read; **Skip** = it may return. So recording only helps if the entry is written to be re-read in 20 seconds: short, with the rule first.
+- Any **new term or fact I learn** (e.g. "subarray = contiguous") goes in as a note: `POST /api/v1/reminders/notes` `{ "title": "Term: subarray", "bodyMd": "…" }`. Do this when I say I learnt something new, or when a correction teaches me a term.
+- Learnings (§, LLD, HLD rows) join the stack automatically. Progress: `GET /api/v1/reminders/all`.
+
 ## LLD help: README first, code only if needed (every time)
 
 Applies whenever I ask about or share an LLD / machine coding module in `lld/`.

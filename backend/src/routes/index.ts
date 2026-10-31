@@ -9,6 +9,7 @@ import { schedulerRouter } from "@/features/scheduler/scheduler.route.js";
 import { teamRouter } from "@/features/team/team.route.js";
 import { programRouter } from "@/features/program/program.route.js";
 import { chatRouter } from "@/features/chat/chat.route.js";
+import { remindersRouter } from "@/features/reminders/reminders.route.js";
 
 /**
  * Central API Router
@@ -32,3 +33,4 @@ apiRouter.use("/scheduler", schedulerRouter);
 apiRouter.use("/team", teamRouter);
 apiRouter.use("/program", programRouter);
 apiRouter.use("/chat", chatRouter);
+apiRouter.use("/reminders", remindersRouter);

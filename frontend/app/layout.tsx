@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { AiChat } from "@/components/ai-chat";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ModeToggle } from "@/components/mode-toggle";
+import { ReminderStack } from "@/components/reminder-stack";
 import { SectionTabs } from "@/components/section-tabs";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 </div>
               </SidebarInset>
             </SidebarProvider>
+            <ReminderStack />
           </TooltipProvider>
         </ThemeProvider>
       </body>
