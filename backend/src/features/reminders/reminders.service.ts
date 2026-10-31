@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db.js";
 import { AppError } from "@/middlewares/errorHandler.js";
+import { todayIso } from "@/features/dsa/dsa.service.js";
 
 /**
  * Reminder stack: the popup that shows learnings (DSA, LLD, HLD) and free notes (terms, facts)
@@ -11,6 +12,7 @@ import { AppError } from "@/middlewares/errorHandler.js";
 const STATE_KEY = "reminders.state";
 const NOTES_KEY = "reminders.notes";
 const QUICK_KEY = "reminders.quick"; // key → hand-written one-liner
+const SKIPS_KEY = "reminders.skips"; // { date, keys }: skipped today
 const STACK_SIZE = 3;
 
 export type ReminderKind = "dsa" | "lld" | "hld" | "note";
@@ -152,6 +154,34 @@ export async function nextStack() {
   return { cards, progress: { read: read.length, total: items.length, cycle } };
 }
 
+/** Skipped today, as the header button's list. Starts empty on a new day. */
+async function loadSkips(): Promise<{ date: string; keys: string[] }> {
+  const today = todayIso();
+  const s = await load<{ date: string; keys: string[] }>(SKIPS_KEY, { date: today, keys: [] });
+  return s.date === today ? s : { date: today, keys: [] };
+}
+
+/** SKIP = not read yet: it can come back in a stack, and waits in today's skipped list. */
+export async function skip(key: string) {
+  const items = await allItems();
+  if (!items.some((i) => i.key === key)) throw new AppError(`Reminder ${key} not found`, 404);
+  const s = await loadSkips();
+  if (!s.keys.includes(key)) s.keys.push(key);
+  await save(SKIPS_KEY, s);
+  return { skipped: s.keys.length };
+}
+
+/** The cards skipped today and not read since (newest skip first). */
+export async function skippedToday() {
+  const [items, s] = await Promise.all([allItems(), loadSkips()]);
+  const byKey = new Map(items.map((i) => [i.key, i]));
+  return s.keys
+    .slice()
+    .reverse()
+    .map((k) => byKey.get(k))
+    .filter((i): i is Reminder => !!i);
+}
+
 /** OK = read it: it won't appear again until every item has been read. */
 export async function markRead(key: string) {
   const items = await allItems();
@@ -159,6 +189,8 @@ export async function markRead(key: string) {
   const state = await load<State>(STATE_KEY, EMPTY);
   if (!state.read.includes(key)) state.read.push(key);
   await save(STATE_KEY, state);
+  const skips = await loadSkips();
+  if (skips.keys.includes(key)) await save(SKIPS_KEY, { ...skips, keys: skips.keys.filter((k) => k !== key) });
   const read = items.filter((i) => state.read.includes(i.key)).length;
   return { read, total: items.length, cycle: state.cycle };
 }

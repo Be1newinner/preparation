@@ -18,6 +18,26 @@ export async function fetchReminderStack(): Promise<{ cards: ReminderCard[]; pro
   }
 }
 
+/** SKIP pressed: the card waits in today's skipped list (the header button). */
+export async function skipReminder(key: string): Promise<void> {
+  try {
+    await post("/reminders/skip", { key });
+  } catch {
+    // the stack keeps working; the header list just won't show this one
+  }
+}
+
+/** The cards skipped today and not read since. */
+export async function fetchSkippedToday(): Promise<ReminderCard[]> {
+  try {
+    const res = await fetch(`${API_URL}/reminders/skipped`, { cache: "no-store" });
+    const body = await res.json();
+    return body?.success ? body.data : [];
+  } catch {
+    return [];
+  }
+}
+
 /** OK pressed: this learning is read until every other one has been read too. */
 export async function markReminderRead(key: string): Promise<ReminderProgress | null> {
   try {

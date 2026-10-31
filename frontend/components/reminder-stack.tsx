@@ -2,8 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GripHorizontal } from "lucide-react";
-import { fetchReminderStack, markReminderRead, type ReminderCard, type ReminderProgress } from "@/app/reminders-actions";
+import {
+  fetchReminderStack,
+  markReminderRead,
+  skipReminder,
+  type ReminderCard,
+  type ReminderProgress,
+} from "@/app/reminders-actions";
 import { Markdown } from "@/components/markdown";
+import { REMINDERS_CHANGED } from "@/components/skipped-reminders";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -76,8 +83,15 @@ export function ReminderStack() {
     finish(cards.slice(1));
     const p = await markReminderRead(top.key);
     if (p) setProgress(p);
+    window.dispatchEvent(new Event(REMINDERS_CHANGED));
   };
-  const skip = () => finish(cards.slice(1));
+  const skip = async () => {
+    const top = cards[0];
+    if (!top) return;
+    finish(cards.slice(1));
+    await skipReminder(top.key);
+    window.dispatchEvent(new Event(REMINDERS_CHANGED));
+  };
 
   // ─── drag (pointer events on the grip; position kept inside the viewport) ───
   const onDown = (e: React.PointerEvent) => {
