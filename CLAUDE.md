@@ -56,6 +56,7 @@ Many wrong answers come from **misreading the question**, not from a bad algorit
 The dashboard shows a draggable stack of 3 learning cards at random times (DSA, LLD, HLD learnings and notes). **OK** = read, it won't return until every item has been read; **Skip** = it may return. So recording only helps if the entry is written to be re-read in 20 seconds: short, with the rule first.
 - Any **new term or fact I learn** (e.g. "subarray = contiguous") goes in as a note: `POST /api/v1/reminders/notes` `{ "title": "Term: subarray", "bodyMd": "…" }`. Do this when I say I learnt something new, or when a correction teaches me a term.
 - Learnings (§, LLD, HLD rows) join the stack automatically. Progress: `GET /api/v1/reminders/all`.
+- **Cards are a quick read:** the card shows the title and one line (max ~140 chars, plain text, rule first, no tables or code); the full text is behind "More". Whenever you add a learning or note, also write its one-liner: `PUT /api/v1/reminders/quick` `{ "key": "dsa:19", "text": "…" }` (keys: `dsa:<n>`, `lld:<n>`, `hld:<n>`, `note:<id>`). Without it the card falls back to an auto-cut of "The Rule", which can read badly.
 
 ## LLD help: README first, code only if needed (every time)
 

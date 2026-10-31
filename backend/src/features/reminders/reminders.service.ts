@@ -10,6 +10,7 @@ import { AppError } from "@/middlewares/errorHandler.js";
 
 const STATE_KEY = "reminders.state";
 const NOTES_KEY = "reminders.notes";
+const QUICK_KEY = "reminders.quick"; // key → hand-written one-liner
 const STACK_SIZE = 3;
 
 export type ReminderKind = "dsa" | "lld" | "hld" | "note";
@@ -17,7 +18,8 @@ export interface Reminder {
   key: string; // dsa:17 | lld:4 | hld:1 | note:2
   kind: ReminderKind;
   title: string;
-  bodyMd: string;
+  quick: string; // the one-or-two-line version shown first
+  bodyMd: string; // the full text, behind "More"
 }
 interface State {
   read: string[];
@@ -45,24 +47,79 @@ async function load<T>(key: string, fallback: T): Promise<T> {
 const save = (key: string, value: unknown) =>
   prisma.appState.upsert({ where: { key }, create: { key, value: JSON.stringify(value) }, update: { value: JSON.stringify(value) } });
 
+const QUICK_MAX = 180;
+
+/** Plain text for a one-liner: no tables, code blocks, math, list numbers or markdown marks. */
+function plain(md: string): string {
+  return md
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/\$\$[\s\S]*?\$\$/g, " ")
+    .split("\n")
+    .filter((l) => !l.trim().startsWith("|") && !l.trim().startsWith("###"))
+    .join(" ")
+    .replace(/(^|\s)(\d+\.|[*-])\s+/g, "$1")
+    .replace(/[*_`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Cut at a sentence end (or a word) so the quick read stays one or two lines. */
+function clip(text: string): string {
+  const t = plain(text);
+  if (t.length <= QUICK_MAX) return t;
+  const head = t.slice(0, QUICK_MAX);
+  const end = Math.max(head.lastIndexOf(". "), head.lastIndexOf("; "));
+  return end > 60 ? head.slice(0, end + 1) : `${head.slice(0, head.lastIndexOf(" "))}…`;
+}
+
+/** Fallback quick read: "The Rule" of a learning, else the first paragraph. Overrides win (see setQuick). */
+function quickOf(bodyMd: string): string {
+  const rule = /###\s*The Rule\s*\n([\s\S]*?)(?=\n###|$)/i.exec(bodyMd)?.[1];
+  const q = clip(rule ?? bodyMd.split(/\n\s*\n/)[0] ?? bodyMd);
+  return q.length >= 25 ? q : "Tap More for the details.";
+}
+
 async function allItems(): Promise<Reminder[]> {
-  const [dsa, design, notes] = await Promise.all([
+  const [dsa, design, notes, quick] = await Promise.all([
     prisma.dsaLearning.findMany({ orderBy: { number: "asc" } }),
     prisma.designLearning.findMany({ orderBy: [{ kind: "asc" }, { number: "asc" }] }),
     load<Note[]>(NOTES_KEY, []),
+    load<Record<string, string>>(QUICK_KEY, {}),
   ]);
-  return [
-    ...dsa.map((l): Reminder => ({ key: `dsa:${l.number}`, kind: "dsa", title: `DSA §${l.number}: ${l.title}`, bodyMd: l.bodyMd })),
+  return withQuick(quick, [
+    ...dsa.map(
+      (l): Reminder => ({
+        key: `dsa:${l.number}`,
+        kind: "dsa",
+        title: l.title.replace(/\s*\((LC|re-solve)[^)]*\)\s*$/i, ""),
+        quick: quickOf(l.bodyMd),
+        bodyMd: l.bodyMd,
+      })
+    ),
     ...design.map(
       (l): Reminder => ({
         key: `${l.kind}:${l.number}`,
         kind: l.kind as ReminderKind,
-        title: `${l.kind.toUpperCase()} §${l.number}`,
+        title: l.mistake.replace(/\*\*/g, "").split(/[.:]/)[0]!.slice(0, 80),
+        quick: clip(l.rule),
         bodyMd: `**Mistake.** ${l.mistake}\n\n**Seen in.** ${l.seenIn}\n\n**Rule.** ${l.rule}`,
       })
     ),
-    ...notes.map((n): Reminder => ({ key: `note:${n.id}`, kind: "note", title: n.title, bodyMd: n.bodyMd })),
-  ];
+    ...notes.map((n): Reminder => ({ key: `note:${n.id}`, kind: "note", title: n.title, quick: quickOf(n.bodyMd), bodyMd: n.bodyMd })),
+  ]);
+}
+
+const withQuick = (overrides: Record<string, string>, items: Reminder[]) =>
+  items.map((i) => (overrides[i.key] ? { ...i, quick: overrides[i.key]! } : i));
+
+/** A hand-written one-liner for an item (what the card shows first). */
+export async function setQuick(key: string, text: string) {
+  const items = await allItems();
+  if (!items.some((i) => i.key === key)) throw new AppError(`Reminder ${key} not found`, 404);
+  const quick = await load<Record<string, string>>(QUICK_KEY, {});
+  quick[key] = text.trim();
+  await save(QUICK_KEY, quick);
+  return { key, quick: quick[key] };
 }
 
 function shuffle<T>(xs: T[]): T[] {

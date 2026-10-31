@@ -36,6 +36,7 @@ function store<T>(key: string, value?: T): T | null {
 export function ReminderStack() {
   const [cards, setCards] = useState<ReminderCard[]>([]);
   const [progress, setProgress] = useState<ReminderProgress | null>(null);
+  const [expanded, setExpanded] = useState(false); // "More": the full text instead of the quick read
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null); // top-left, px
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const open = useRef(false);
@@ -62,6 +63,7 @@ export function ReminderStack() {
   }, [schedule]);
 
   const finish = (rest: ReminderCard[]) => {
+    setExpanded(false);
     setCards(rest);
     if (rest.length === 0) {
       open.current = false;
@@ -146,10 +148,21 @@ export function ReminderStack() {
                     <GripHorizontal className="size-4" aria-hidden />
                   </div>
                   <div className="max-h-[50vh] overflow-y-auto px-3 py-2 text-sm">
-                    <p className="mb-1 font-semibold leading-snug">{c.title}</p>
-                    <div className="text-[0.8125rem]">
-                      <Markdown>{c.bodyMd}</Markdown>
-                    </div>
+                    <p className="font-semibold leading-snug">{c.title}</p>
+                    {expanded ? (
+                      <div className="mt-1 text-[0.8125rem]">
+                        <Markdown>{c.bodyMd}</Markdown>
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-[0.8125rem] leading-snug text-muted-foreground">{c.quick}</p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setExpanded((v) => !v)}
+                      className="mt-1 text-xs text-primary underline-offset-2 hover:underline"
+                    >
+                      {expanded ? "Less" : "More"}
+                    </button>
                   </div>
                   <div className="flex items-center justify-between gap-2 border-t px-3 py-2">
                     <span className="text-xs text-muted-foreground">
