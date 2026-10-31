@@ -52,6 +52,11 @@ Many wrong answers come from **misreading the question**, not from a bad algorit
 - Track it: **DSA learning §18** (`PATCH /api/v1/dsa/learnings/18` with `repeated: true`, add the problem to `lcRefs`, say the pattern repeated); LLD and HLD have their own "misread the prompt" learning rows (`PATCH …/lld/learnings/4`, `…/hld/learnings/1` with `repeated: true` and `appendSeenIn`).
 - When teaching or hinting, start with the 60-second restate: define each noun, write one tiny example, list constraints and return type, say it back. Make me do this before coding.
 
+### 6. Reminder stack (learnings come back on every page)
+The dashboard shows a draggable stack of 3 learning cards at random times (DSA, LLD, HLD learnings and notes). **OK** = read, it won't return until every item has been read; **Skip** = it may return. So recording only helps if the entry is written to be re-read in 20 seconds: short, with the rule first.
+- Any **new term or fact I learn** (e.g. "subarray = contiguous") goes in as a note: `POST /api/v1/reminders/notes` `{ "title": "Term: subarray", "bodyMd": "…" }`. Do this when I say I learnt something new, or when a correction teaches me a term.
+- Learnings (§, LLD, HLD rows) join the stack automatically. Progress: `GET /api/v1/reminders/all`.
+
 ## LLD help: README first, code only if needed (every time)
 
 Applies whenever I ask about or share an LLD / machine coding module in `lld/`.
