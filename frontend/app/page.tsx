@@ -95,6 +95,11 @@ async function Today() {
         label: story.story?.status === "written" ? "Continue check" : "Start check",
         href: `/hld/check/${story.story?.number}`,
       },
+      extra: (
+        <Link href="/hld/check" className="text-sm underline">
+          or bring an HLD you practised elsewhere
+        </Link>
+      ),
     },
     {
       title: "Check in tonight",

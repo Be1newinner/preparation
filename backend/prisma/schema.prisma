@@ -78,6 +78,7 @@ model Story {
   lastShown  String? // YYYY-MM-DD it was last presented
   writtenAt  String? // YYYY-MM-DD the student's write-up was added
   passedAt   String? // YYYY-MM-DD Claude was satisfied with every answer of the HLD check
+  source     String   @default("daily") // daily (the app's story) | own (an HLD the student practised elsewhere and brought in)
   checks     StoryCheck[]
 }
 

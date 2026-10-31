@@ -25,7 +25,7 @@ async function Check({ params }: { params: Promise<{ number: string }> }) {
         title={`HLD check · Story #${story.number}`}
         description={
           <>
-            {story.title} ·{" "}
+            {story.title} · {story.source === "own" && <><StatusBadge>your own HLD</StatusBadge>{" "}·{" "}</>}
             <Link href={`/doc/${story.id}`} className="underline">
               read the story
             </Link>{" "}

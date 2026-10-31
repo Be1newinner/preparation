@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db.js";
 import { AppError } from "@/middlewares/errorHandler.js";
 import { createDocument, getDocument, updateDocument } from "@/features/documents/documents.service.js";
-import type { CheckAnswerDto, CreateStoryDto, PassDto, StoryStatus, UpdateStoryDto, WriteUpDto } from "./stories.schema.js";
+import type { CheckAnswerDto, CreateStoryDto, PassDto, StorySource, StoryStatus, UpdateStoryDto, WriteUpDto } from "./stories.schema.js";
 
 /**
  * Daily system design stories. Each story is a Document (kind "story", body in db/jsons)
@@ -25,9 +25,9 @@ const flat = ({ document, ...story }: Awaited<ReturnType<typeof findStory>>) => 
   ...story,
 });
 
-export async function listStories(status?: StoryStatus) {
+export async function listStories(status?: StoryStatus, source: StorySource = "daily") {
   const stories = await prisma.story.findMany({
-    where: { status, number: { not: null } },
+    where: { status, source, number: { not: null } },
     include: { document: true },
     orderBy: { number: "asc" },
   });
@@ -42,7 +42,7 @@ export async function getStory(number: number) {
 /** The story to repeat: the oldest one not passed yet, not already in today's lesson; null = pick a new topic. */
 export async function nextRepeat(exclude: number[] = []) {
   const story = await prisma.story.findFirst({
-    where: { status: { not: "passed" }, number: { notIn: exclude, not: null } },
+    where: { status: { not: "passed" }, source: "daily", number: { notIn: exclude, not: null } },
     include: { document: true },
     orderBy: { number: "asc" },
   });
@@ -71,6 +71,25 @@ export async function createStory(dto: CreateStoryDto) {
     await prisma.storyIdea.update({ where: { id: dto.ideaId }, data: { usedOn: dto.date, storyId: doc.id } });
   }
   return getStory((last?.number ?? 0) + 1);
+}
+
+/**
+ * An HLD the student practised elsewhere: stored as a story (own source) that is already "written"
+ * (the HLD is the write-up). Never repeated by the lessons; it counts for the HLD class only when its check passes.
+ */
+export async function createOwnStory(dto: { date: string; title: string; takeaway: string; category: string; content: string }) {
+  const last = await prisma.story.findFirst({ where: { number: { not: null } }, orderBy: { number: "desc" } });
+  const number = (last?.number ?? 0) + 1;
+  const doc = await createDocument({
+    kind: "story",
+    format: "md",
+    title: dto.title,
+    date: dto.date,
+    content: dto.content,
+    story: { number, category: dto.category, takeaway: dto.takeaway, status: "written", shownCount: 0 },
+  });
+  await prisma.story.update({ where: { documentId: doc.id }, data: { source: "own", writtenAt: dto.date } });
+  return number;
 }
 
 /** Presented again (repeat of a skipped story): +1 shown. */

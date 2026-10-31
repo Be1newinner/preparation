@@ -78,8 +78,15 @@ function promptFor(ctx: Ctx, extra: string) {
   const turns = ctx.todays.filter((c) => c.grade !== "pending");
   return [
     `# Story #${ctx.story.number}: ${ctx.story.document.title}`,
+    ...(ctx.story.source === "own"
+      ? [
+          "",
+          "This is the student's OWN design, practised elsewhere and brought in. The document holds their submitted HLD, the review of its mistakes and the corrected HLD.",
+          "Ask about the decisions in THEIR design and the mistakes found in it, and grade against the corrected HLD.",
+        ]
+      : []),
     "",
-    ctx.content.slice(0, 16_000),
+    ctx.content.slice(0, ctx.story.source === "own" ? 45_000 : 16_000),
     "",
     "# Earlier check sessions",
     ctx.earlier.length ? ctx.earlier.map((c) => `- (${c.date}) [${c.grade}] ${c.question}`).join("\n") : "none",
@@ -109,6 +116,7 @@ export async function checkState(number: number, date = today()) {
       id: ctx.story.documentId,
       title: ctx.story.document.title,
       status: ctx.story.status,
+      source: ctx.story.source,
       writtenAt: ctx.story.writtenAt,
       passedAt: ctx.story.passedAt,
     },

@@ -146,6 +146,7 @@ The app does the bookkeeping: numbering, +1 shown, the `## ✍️ My write-up` h
 | Where today's check stands (latest grade per question, blockers) | `GET /stories/<n>/checks/summary?date=YYYY-MM-DD` |
 | Dashboard check (what the page calls; Claude CLI grades) | `GET /stories/<n>/check` · `POST /stories/<n>/check/start` · `POST …/check/write-up` `{ "text" }` · `POST …/check/answer` `{ "text" }` |
 | Claude is satisfied → learnt | `POST /stories/<n>/pass` `{ "date", "note" }` → status passed. Refused unless there's a write-up and ≥ 3 questions that day, each with its latest answer `correct` |
+| Own HLD (practised elsewhere; dashboard: HLD → HLD check → "Bring your own HLD"): similar-title check (titles only), review, corrected markdown, first question | `POST /stories/own` `{ "title", "text", "force"? }` → `{ status: "similar", similar }` or `{ status: "created", number }`. Stored as a story with `source: "own"` (list: `GET /stories?source=own`; the plain log and `next-repeat` are daily stories only). Checked and passed through the same `/check/*` and `/pass` calls; a pass counts as the HLD class for the lesson gate. Saved whether or not it passes |
 | Follow-up answers asked for later | `POST /stories/<n>/append` `{ "markdown" }` |
 | New story | `POST /stories` `{ "date", "title", "category", "takeaway", "content", "ideaId"? }` |
 | Backlog of future topics | `GET /stories/ideas` · `POST /stories/ideas` `{ "topic" }` · `DELETE /stories/ideas/<id>` |

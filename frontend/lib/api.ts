@@ -298,6 +298,7 @@ export const api = {
   designLearnings: (kind: DesignKind) => get<DesignLearning[]>(`/design/${kind}/learnings`),
   schedulers: () => get<Scheduler[]>("/scheduler"),
   lessonGate: (date: string) => get<LessonGate>(`/scheduler/gate?date=${date}`),
+  ownHlds: () => get<{ number: number; id: string; title: string; date: string | null; status: "skipped" | "written" | "passed"; passedAt: string | null }[]>("/stories?source=own"),
   hldCheck: (n: number) => get<HldCheck>(`/stories/${n}/check`),
 };
 
@@ -393,11 +394,15 @@ export interface LessonGate {
   tracks: { track: "DSA" | "LLD" | "HLD"; over: boolean | null; open: string[]; done: string[] }[];
 }
 
+export type OwnHldResult =
+  | { status: "similar"; similar: { number: number | null; title: string; why: string; where: "story" | "plan" }[] }
+  | { status: "created"; number: number };
+
 // ─── HLD check (Claude asks and grades; the story is learnt only when it passes) ─
 
 export interface HldCheck {
   date: string;
-  story: { number: number; id: string; title: string; status: "skipped" | "written" | "passed"; writtenAt: string | null; passedAt: string | null };
+  story: { number: number; id: string; title: string; status: "skipped" | "written" | "passed"; source: "daily" | "own"; writtenAt: string | null; passedAt: string | null };
   needsWriteUp: boolean;
   turns: { id: number; question: string; answer: string; grade: "correct" | "partial" | "missed"; feedback: string | null }[];
   pendingQuestion: string | null;

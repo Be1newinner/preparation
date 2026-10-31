@@ -6,6 +6,7 @@ import { sendSuccess } from "@/utils/response.js";
 import { errorResponse, jsonBody, registry, successResponse } from "@/docs/openapi.js";
 import * as service from "./stories.service.js";
 import * as hldCheck from "./hld-check.service.js";
+import * as ownHld from "./own-hld.service.js";
 import {
   appendBody,
   checkAnswerBody,
@@ -16,6 +17,7 @@ import {
   createStoryBody,
   ideaIdParams,
   listStoriesQuery,
+  ownHldBody,
   nextRepeatQuery,
   shownBody,
   storyNumberParams,
@@ -23,7 +25,9 @@ import {
   writeUpBody,
   type CheckAnswerDto,
   type CreateStoryDto,
+  type OwnHldDto,
   type PassDto,
+  type StorySource,
   type StoryStatus,
   type UpdateStoryDto,
   type WriteUpDto,
@@ -34,7 +38,8 @@ export const storiesRouter = Router();
 /**
  * Story Routes — mounted at /api/v1/stories (daily system design stories)
  *
- * GET    /?status=skipped|written|passed → the log, by number
+ * GET    /?status=skipped|written|passed&source=daily|own → the log, by number (default: daily stories)
+ * POST   /own                         → bring your own HLD: similar-title check, review + corrections, first question
  * GET    /next-repeat?exclude=3,4     → the oldest story not passed yet, to repeat (null = pick a new topic)
  * POST   /                            → a new story (number = next, shown 1, ⏳ skipped)
  * GET    /:number                     → one story with its body
@@ -60,8 +65,8 @@ storiesRouter.get(
   "/",
   validate({ query: listStoriesQuery }),
   asyncHandler(async (req: Request, res: Response): Promise<void> => {
-    const { status } = req.query as { status?: StoryStatus };
-    sendSuccess(res, await service.listStories(status), "Stories");
+    const { status, source } = req.query as { status?: StoryStatus; source?: StorySource };
+    sendSuccess(res, await service.listStories(status, source), "Stories");
   })
 );
 storiesRouter.get(
@@ -100,6 +105,13 @@ storiesRouter.get(
   "/export.md",
   asyncHandler(async (_req: Request, res: Response): Promise<void> => {
     res.type("text/markdown").send(await service.logMarkdown());
+  })
+);
+storiesRouter.post(
+  "/own",
+  validate({ body: ownHldBody }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    sendSuccess(res, await ownHld.submitOwnHld(req.body as OwnHldDto), "Own HLD reviewed");
   })
 );
 storiesRouter.post(
@@ -208,6 +220,7 @@ const p = "/api/v1/stories";
 
 registry.registerPath({ method: "get", path: p, tags, summary: "The story log", request: { query: listStoriesQuery }, responses: { 200: successResponse(any, "Stories") } });
 registry.registerPath({ method: "get", path: `${p}/next-repeat`, tags, summary: "Oldest skipped story to repeat", request: { query: nextRepeatQuery }, responses: { 200: successResponse(any, "Story or null") } });
+registry.registerPath({ method: "post", path: `${p}/own`, tags, summary: "Own HLD: similar titles, review, corrected markdown, first question", request: { body: jsonBody(ownHldBody) }, responses: { 200: successResponse(any, "Similar titles, or the new story number"), 502: errorResponse("Claude unreachable") } });
 registry.registerPath({ method: "post", path: p, tags, summary: "New story", request: { body: jsonBody(createStoryBody) }, responses: { 201: successResponse(any, "Created") } });
 registry.registerPath({ method: "get", path: `${p}/{number}`, tags, summary: "One story with body", request: { params: storyNumberParams }, responses: { 200: successResponse(any, "Story"), 404: errorResponse("Not found") } });
 registry.registerPath({ method: "patch", path: `${p}/{number}`, tags, summary: "Update a story", request: { params: storyNumberParams, body: jsonBody(updateStoryBody) }, responses: { 200: successResponse(any, "Updated") } });

@@ -47,7 +47,7 @@ export async function listDocuments({ kind, q, status, limit }: ListDocumentsQue
       kind,
       title: q ? { contains: q } : undefined,
       // "open" = not learnt yet (skipped or written, HLD check not passed)
-      story: status === "open" ? { status: { not: "passed" } } : status ? { status } : undefined,
+      story: status === "open" ? { status: { not: "passed" }, source: "daily" } : status ? { status } : undefined,
     },
     include: withDetails,
     // Dated content newest first; undated alphabetically after it

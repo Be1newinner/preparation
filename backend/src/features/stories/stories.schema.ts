@@ -9,7 +9,11 @@ export const ideaIdParams = z.object({ id: z.coerce.number().int().positive() })
 export const storyStatus = z.enum(["skipped", "written", "passed"]);
 export type StoryStatus = z.infer<typeof storyStatus>;
 
-export const listStoriesQuery = z.object({ status: storyStatus.optional() });
+/** daily = the app's stories (default, the log); own = HLDs the student brought in from elsewhere */
+export const storySource = z.enum(["daily", "own"]);
+export type StorySource = z.infer<typeof storySource>;
+
+export const listStoriesQuery = z.object({ status: storyStatus.optional(), source: storySource.optional() });
 
 /** The oldest ⏳ skipped story, leaving out the ones today's lesson already uses. */
 export const nextRepeatQuery = z.object({
@@ -75,8 +79,18 @@ export const updateStoryBody = z
   .refine((b) => Object.keys(b).length > 0, "Send at least one field")
   .openapi("UpdateStory");
 
+/** An HLD practised elsewhere, written in detail: Claude reviews it, then checks it with questions. */
+export const ownHldBody = z
+  .object({
+    title: z.string().trim().min(3).max(150),
+    text: z.string().trim().min(300, "Give the HLD in detail (requirements, estimates, APIs, data model, components, trade-offs)").max(20_000),
+    force: z.boolean().optional(), // true = carry on although a similar HLD already exists
+  })
+  .openapi("OwnHld");
+
 export const createIdeaBody = z.object({ topic: z.string().min(1) }).openapi("CreateStoryIdea");
 
+export type OwnHldDto = z.infer<typeof ownHldBody>;
 export type CreateStoryDto = z.infer<typeof createStoryBody>;
 export type WriteUpDto = z.infer<typeof writeUpBody>;
 export type UpdateStoryDto = z.infer<typeof updateStoryBody>;
