@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import type { DesignStats } from "@/lib/api";
 
 export default function TodayPage() {
   return (
@@ -30,7 +31,7 @@ type Step = {
 
 async function Today() {
   const today = todayIso();
-  const [stats, due, lessons, openStories, cards, gate, practice] = await Promise.all([
+  const [stats, due, lessons, openStories, cards, gate, practice, lld] = await Promise.all([
     api.stats(),
     api.due(),
     api.lessons(),
@@ -38,6 +39,7 @@ async function Today() {
     api.reviewCards(),
     api.lessonGate(addDays(today, 1)),
     api.practice(),
+    api.designStats("lld"),
   ]);
   // Today's lesson, or the newest one if today's isn't built yet
   const lesson = lessons.find((l) => l.date === today) ?? lessons[0];
@@ -100,6 +102,7 @@ async function Today() {
       done: required.length > 0 && required.every((p) => p.done),
       action: nextProblem && { label: `Go to LC ${nextProblem.lcNumber}`, href: `/dsa/${nextProblem.lcNumber}` },
     },
+    lldStep(lld),
     {
       title: "Practise recall cards",
       detail: cardsDue
@@ -201,6 +204,38 @@ async function Today() {
       </div>
     </div>
   );
+}
+
+/** The LLD class is open while its latest module session has no verdict yet (same rule as the lesson gate). */
+function lldStep(lld: DesignStats): Step {
+  const s = lld.latestSession;
+  const next = lld.inProgress[0] ?? lld.nextPlanned;
+  const nextLabel = next ? `next up: #${next.number} ${next.name}` : "nothing planned";
+  if (s && (s.verdict === "pending" || s.verdict === "skipped")) {
+    return {
+      title: "Build the LLD module",
+      detail: (
+        <div className="flex flex-col gap-0.5">
+          <span>{`${s.project ? `${s.project} · ` : ""}${s.task}`}</span>
+          <span className="text-xs">
+            {s.verdict === "skipped" ? "Skipped last time · " : ""}Share your code with Claude to get a verdict
+          </span>
+        </div>
+      ),
+      done: false,
+      action: { label: "Open LLD", href: "/lld/tracker" },
+    };
+  }
+  return {
+    title: "LLD module",
+    detail: s ? `Latest: ${s.project ?? s.task} · ${s.verdict} · ${nextLabel}` : `No module started · ${nextLabel}`,
+    done: true,
+    extra: (
+      <Link href="/lld/plan" className="text-sm underline">
+        LLD plan
+      </Link>
+    ),
+  };
 }
 
 function ProblemChips({ problems }: { problems: { lcNumber: number; role: string; title: string | null; done: boolean }[] }) {
