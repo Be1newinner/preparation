@@ -4,8 +4,10 @@ import { todayIso } from "@/features/dsa/dsa.service.js";
 
 /**
  * Reminder stack: the popup that shows learnings (DSA, LLD, HLD) and free notes (terms, facts)
- * at random on every page. An item is shown until the student presses OK ("I read it");
- * SKIP leaves it unread so it can come back. Once every item is read, a new cycle starts.
+ * at random on every page. The stack is pinned: the same 3 cards come back in every popup until
+ * the student presses OK ("I read it") on each one. SKIP only hides a card for this popup; it
+ * returns with the others next time, so skips never pile up. Only an OK frees a slot, and the
+ * next popup fills it with a new unread card. Once every item is read, a new cycle starts.
  * State lives in AppState (no table): `reminders.state` and `reminders.notes`.
  */
 
@@ -25,7 +27,8 @@ export interface Reminder {
 }
 interface State {
   read: string[];
-  recent: string[]; // last batch shown, avoided in the next one when other items exist
+  pinned?: string[]; // the current stack: shown in every popup until each one is OK'd
+  recent?: string[]; // legacy (before pinning): the last batch shown, used as the first pinned stack
   cycle: number;
 }
 interface Note {
@@ -35,7 +38,7 @@ interface Note {
   createdAt: string;
 }
 
-const EMPTY: State = { read: [], recent: [], cycle: 1 };
+const EMPTY: State = { read: [], pinned: [], cycle: 1 };
 
 async function load<T>(key: string, fallback: T): Promise<T> {
   const row = await prisma.appState.findUnique({ where: { key } });
@@ -133,12 +136,15 @@ function shuffle<T>(xs: T[]): T[] {
   return a;
 }
 
-/** Up to 3 distinct unread items, random. Starts a new cycle when everything has been read. */
+/**
+ * The pinned stack: the same (up to) 3 unread cards until each is OK'd. Slots freed by OK are
+ * filled with random unread cards. Starts a new cycle when everything has been read.
+ */
 export async function nextStack() {
   const items = await allItems();
-  const exists = new Set(items.map((i) => i.key));
+  const byKey = new Map(items.map((i) => [i.key, i]));
   const state = await load<State>(STATE_KEY, EMPTY);
-  let read = state.read.filter((k) => exists.has(k));
+  let read = state.read.filter((k) => byKey.has(k));
   let cycle = state.cycle;
   let unread = items.filter((i) => !read.includes(i.key));
   if (items.length > 0 && unread.length === 0) {
@@ -146,11 +152,12 @@ export async function nextStack() {
     cycle += 1;
     unread = items;
   }
-  // prefer items not in the last batch; top up from the rest if fewer than 3 are left
-  const fresh = unread.filter((i) => !state.recent.includes(i.key));
-  const stale = unread.filter((i) => state.recent.includes(i.key));
-  const cards = [...shuffle(fresh), ...shuffle(stale)].slice(0, STACK_SIZE);
-  await save(STATE_KEY, { read, recent: cards.map((c) => c.key), cycle });
+  // keep the pinned cards that still exist and are unread; top up only the freed slots
+  const pinned = (state.pinned ?? state.recent ?? []).filter((k) => byKey.has(k) && !read.includes(k)).slice(0, STACK_SIZE);
+  const refill = shuffle(unread.filter((i) => !pinned.includes(i.key))).slice(0, STACK_SIZE - pinned.length);
+  const keys = [...pinned, ...refill.map((i) => i.key)];
+  await save(STATE_KEY, { read, pinned: keys, cycle });
+  const cards = keys.map((k) => byKey.get(k)!);
   return { cards, progress: { read: read.length, total: items.length, cycle } };
 }
 
@@ -161,7 +168,7 @@ async function loadSkips(): Promise<{ date: string; keys: string[] }> {
   return s.date === today ? s : { date: today, keys: [] };
 }
 
-/** SKIP = not read yet: it can come back in a stack, and waits in today's skipped list. */
+/** SKIP = not read yet: it stays pinned (back in the next popup) and waits in today's skipped list. */
 export async function skip(key: string) {
   const items = await allItems();
   if (!items.some((i) => i.key === key)) throw new AppError(`Reminder ${key} not found`, 404);
@@ -171,23 +178,29 @@ export async function skip(key: string) {
   return { skipped: s.keys.length };
 }
 
-/** The cards skipped today and not read since (newest skip first). */
+/** The cards skipped today that are still in the pinned stack (newest skip first): never more than 3. */
 export async function skippedToday() {
-  const [items, s] = await Promise.all([allItems(), loadSkips()]);
+  const [items, s, state] = await Promise.all([allItems(), loadSkips(), load<State>(STATE_KEY, EMPTY)]);
   const byKey = new Map(items.map((i) => [i.key, i]));
+  const pinned = new Set(state.pinned ?? state.recent ?? []);
   return s.keys
     .slice()
     .reverse()
+    .filter((k) => pinned.has(k))
     .map((k) => byKey.get(k))
     .filter((i): i is Reminder => !!i);
 }
 
-/** OK = read it: it won't appear again until every item has been read. */
+/** OK = read it: it leaves the pinned stack (a new card takes its slot next popup) and won't appear again until every item has been read. */
 export async function markRead(key: string) {
   const items = await allItems();
   if (!items.some((i) => i.key === key)) throw new AppError(`Reminder ${key} not found`, 404);
-  const state = await load<State>(STATE_KEY, EMPTY);
-  if (!state.read.includes(key)) state.read.push(key);
+  const loaded = await load<State>(STATE_KEY, EMPTY);
+  const state: State = {
+    read: loaded.read.includes(key) ? loaded.read : [...loaded.read, key],
+    pinned: (loaded.pinned ?? loaded.recent ?? []).filter((k) => k !== key),
+    cycle: loaded.cycle,
+  };
   await save(STATE_KEY, state);
   const skips = await loadSkips();
   if (skips.keys.includes(key)) await save(SKIPS_KEY, { ...skips, keys: skips.keys.filter((k) => k !== key) });
