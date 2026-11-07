@@ -5,6 +5,7 @@ import { api, type DocumentRow } from "@/lib/api";
 import { addDays, daysBetween, INTERVIEW_TARGET, shortDate, todayIso } from "@/lib/dates";
 import { PageSkeleton, StatCard, StatusBadge } from "@/components/dashboard";
 import { MarkReadButton } from "@/components/mark-read-button";
+import { NextProblemsButton } from "@/components/next-problems-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -41,8 +42,13 @@ async function Today() {
   // Today's lesson, or the newest one if today's isn't built yet
   const lesson = lessons.find((l) => l.date === today) ?? lessons[0];
   const isToday = lesson?.date === today;
-  const required = lesson?.problems.filter((p) => !p.optional) ?? [];
-  const optional = lesson?.problems.filter((p) => p.optional) ?? [];
+  // The newest set of problems: the lesson's own (1), or the next day's pulled in once a set was solved
+  const batch = Math.max(1, ...(lesson?.problems.map((p) => p.batch) ?? []));
+  const currentSet = lesson?.problems.filter((p) => p.batch === batch) ?? [];
+  const earlier = lesson?.problems.filter((p) => p.batch < batch) ?? [];
+  const required = currentSet.filter((p) => !p.optional);
+  const optional = currentSet.filter((p) => p.optional);
+  const dsaDone = required.length > 0 && required.every((p) => p.done);
   const nextProblem = required.find((p) => !p.done) ?? optional.find((p) => !p.done);
   const cardsDue = cards.filter((c) => !c.holdNote && c.nextDue !== null && c.nextDue <= today).length;
   // The story the next lesson waits for, else the oldest one not passed
@@ -64,10 +70,16 @@ async function Today() {
       extra: lesson && <MarkReadButton id={lesson.id} read={!!lesson.readAt} />,
     },
     {
-      title: `Solve ${required.length} DSA problem${required.length === 1 ? "" : "s"}`,
+      title: `Solve ${required.length} DSA problem${required.length === 1 ? "" : "s"}${batch > 1 ? " (next day's set)" : ""}`,
       detail: (
         <div className="flex flex-col gap-1.5">
           <ProblemChips problems={required} />
+          {earlier.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-muted-foreground">Solved earlier today:</span>
+              <ProblemChips problems={earlier} />
+            </div>
+          )}
           {optional.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-muted-foreground">If you have time:</span>
@@ -76,8 +88,10 @@ async function Today() {
           )}
         </div>
       ),
-      done: required.length > 0 && required.every((p) => p.done),
+      done: dsaDone,
       action: nextProblem && { label: `Go to LC ${nextProblem.lcNumber}`, href: `/dsa/${nextProblem.lcNumber}` },
+      // Only once every required problem of the current set is solved
+      extra: lesson && dsaDone && <NextProblemsButton lessonId={lesson.id} />,
     },
     {
       title: "Practise recall cards",

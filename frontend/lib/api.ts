@@ -158,7 +158,8 @@ export interface LessonRow {
   checkInDone: boolean;
   readAt: string | null; // YYYY-MM-DD marked read on the dashboard
   checkIn: { energy: number | null; load: string | null; quizScore: string | null } | null;
-  problems: { lcNumber: number; role: "new" | "resolve"; optional: boolean; title: string | null; done: boolean }[];
+  /** batch: 1 = the lesson's own set; 2+ = the next plan day's, pulled in from the Today page */
+  problems: { lcNumber: number; role: "new" | "resolve"; optional: boolean; batch: number; title: string | null; done: boolean }[];
 }
 
 export interface ReviewCard {

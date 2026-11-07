@@ -29,3 +29,15 @@ export async function setLessonRead(id: string, read: boolean) {
   revalidatePath("/");
   revalidatePath(`/doc/${id}`);
 }
+
+/** Today page: once the current set of DSA problems is solved, add the next plan day's set. */
+export async function pullNextDayProblems(lessonId: string): Promise<{ error?: string }> {
+  try {
+    await post(`/documents/${encodeURIComponent(lessonId)}/next-problems`);
+  } catch (e) {
+    if (e instanceof ApiError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/");
+  return {};
+}

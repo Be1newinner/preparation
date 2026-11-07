@@ -33,6 +33,7 @@ export const documentsRouter = Router();
  * POST  /                      → create (body is stored as db/jsons/<id>.<format>)
  * PATCH /:id                   → update title/date/body/detail columns
  * POST  /:id/read              → lesson only: mark read ({ readAt: date }) or unread ({ readAt: null })
+ * POST  /:id/next-problems     → lesson only: once its current set is solved, add the next plan day's problems
  * POST  /sync                  → import new/changed markdown from the repo
  */
 
@@ -133,6 +134,14 @@ documentsRouter.post(
   })
 );
 
+documentsRouter.post(
+  "/:id/next-problems",
+  validate({ params: documentIdParams }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    sendSuccess(res, await service.pullNextDayProblems(String(req.params.id)), "Next day's problems added");
+  })
+);
+
 // ── OpenAPI Docs ──────────────────────────────────────────────────────────────
 const tags = ["Documents"];
 const any = z.any();
@@ -148,3 +157,4 @@ registry.registerPath({ method: "get", path: "/api/v1/documents/{id}", tags, sum
 registry.registerPath({ method: "post", path: "/api/v1/documents", tags, summary: "Create a document", request: { body: jsonBody(createDocumentBody) }, responses: { 201: successResponse(any, "Created"), 400: errorResponse("Validation failed") } });
 registry.registerPath({ method: "patch", path: "/api/v1/documents/{id}", tags, summary: "Update a document", request: { params: documentIdParams, body: jsonBody(updateDocumentBody) }, responses: { 200: successResponse(any, "Updated"), 404: errorResponse("Not found") } });
 registry.registerPath({ method: "post", path: "/api/v1/documents/{id}/read", tags, summary: "Mark a lesson read or unread", request: { params: documentIdParams, body: jsonBody(lessonReadBody) }, responses: { 200: successResponse(any, "Lesson"), 400: errorResponse("Not a lesson"), 404: errorResponse("Not found") } });
+registry.registerPath({ method: "post", path: "/api/v1/documents/{id}/next-problems", tags, summary: "Add the next plan day's DSA problems to a lesson once its current set is solved", request: { params: documentIdParams }, responses: { 200: successResponse(any, "Lesson row"), 400: errorResponse("Not a lesson"), 409: errorResponse("Current set not solved yet, or nothing left") } });

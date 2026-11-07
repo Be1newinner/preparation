@@ -212,6 +212,7 @@ Lessons, stories, team meetings and the rest are still written as markdown files
 | One lesson's markdown (lessons live only here; no `interviews/days/`) | `GET /api/v1/documents/lessons/<date>.md`, `…/latest.md` (newest), `…/export.md?last=7` (newest 7 in one file) |
 | Save a lesson (replaces that date's lesson; its problems and columns come from the markdown) | `scripts/prep-api/lesson-save.sh <date> temp/lessons/<date>-lesson.md` (refuses < 4000 bytes or no "Check-in done"), i.e. `PUT /api/v1/documents/lessons/<date>` with `Content-Type: text/markdown` |
 | Mark a lesson read / unread (dashboard button; `readAt` shows in the lessons table) | `POST /api/v1/documents/<id>/read` `{ "readAt": "YYYY-MM-DD" }` or `{ "readAt": null }` |
+| Next day's problems (Today page button, shown only once every required problem of the current set is solved): adds up to 2 due re-solves + the Pending problems of the plan day holding the first Pending one, as a new set | `POST /api/v1/documents/<id>/next-problems` → the lesson row (409 while a problem of the current set is open). Each lesson problem has `batch` (1 = the lesson's own set, 2+ = pulled in); the gate counts every set, and re-saving the lesson replaces only set 1 |
 | Documents of a kind (`lesson`, `story`, `team-meeting`, `plan`, …), stories by status | `GET /api/v1/documents?kind=story&status=skipped` |
 | One document with its body | `GET /api/v1/documents/<id>` or `GET /api/v1/documents/by-source?path=interviews/…md` |
 | Import new/changed markdown now | `POST /api/v1/documents/sync` |

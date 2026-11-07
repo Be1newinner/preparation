@@ -62,6 +62,7 @@ model LessonProblem {
   role     String // new | resolve
   optional Boolean @default(false)
   position Int // order in the lesson
+  batch    Int     @default(1) // 1 = the lesson's own set; 2+ = the next plan day's, pulled in early (Today page button)
 
   @@id([lessonId, lcNumber])
 }
