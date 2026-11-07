@@ -237,7 +237,7 @@ function lldStep(lld: DesignStats): Step {
         </div>
       ),
       done: false,
-      action: { label: "Open LLD", href: "/lld/tracker" },
+      action: { label: "See the task", href: "/lld/tracker#task" },
     };
   }
   return {

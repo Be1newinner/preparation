@@ -52,18 +52,115 @@ function EmptyState({ children }: { children: React.ReactNode }) {
   return <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{children}</p>;
 }
 
+// ─── Task brief (what the open session asks you to build) ─────────────────────
+
+/** Body of a `## Heading` (or `### Heading…`) section, up to the next heading of the same or higher level. */
+function section(md: string, level: 2 | 3, startsWith: string): string | null {
+  const lines = md.split("\n");
+  const hashes = "#".repeat(level);
+  const start = lines.findIndex((l) => l.startsWith(`${hashes} ${startsWith}`));
+  if (start < 0) return null;
+  const end = lines.findIndex((l, i) => i > start && /^#{1,3} /.test(l) && l.match(/^#+/)![0].length <= level);
+  return lines.slice(start + 1, end < 0 ? undefined : end).join("\n").trim();
+}
+
+/**
+ * The project README holds the question ("## The question") and, per module, what was asked and
+ * when it's done ("### Module N: …" → "- **What was asked:** …"). Links to removed files are dropped.
+ */
+function briefFromReadme(readme: string, task: string) {
+  const question = section(readme, 2, "The question")
+    ?.split("\n")
+    .filter((l) => !/^- Source:/.test(l))
+    .join("\n");
+  const moduleNo = task.match(/Module (\d+)/i)?.[1];
+  const records = section(readme, 2, "Module records") ?? "";
+  const moduleRecord = (moduleNo && section(records, 3, `Module ${moduleNo}:`)) || null;
+  const asked = moduleRecord?.match(/^- \*\*What was asked:\*\*\s*(.+)$/m)?.[1] ?? null;
+  const [want, doneWhen] = asked ? asked.split(/\s*Done when\s*/i) : [null, null];
+  return { question: question || null, want: want?.trim() || null, doneWhen: doneWhen?.trim() || null };
+}
+
+async function TaskBrief({ session, problem }: { session: DesignSession; problem: DesignProblem | undefined }) {
+  const readmePath = session.projectPath ? `${session.projectPath}/README.md` : null;
+  const readme = readmePath ? await api.bySource(readmePath).catch(() => null) : null;
+  const b = readme ? briefFromReadme(readme.content, session.task) : { question: null, want: null, doneWhen: null };
+  const title = session.project ?? problem?.name ?? session.problem?.name ?? "Current module";
+
+  return (
+    <Card id="task" className="scroll-mt-20 ring-2 ring-primary/30">
+      <CardHeader>
+        <CardDescription>
+          Your task · session #{session.number} · {session.date}
+          {session.mode ? ` · ${session.mode}` : ""}
+        </CardDescription>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 text-sm">
+        {b.question ? (
+          <div>
+            <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">The question</div>
+            <Markdown>{b.question}</Markdown>
+          </div>
+        ) : (
+          problem && (
+            <div>
+              <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">The build</div>
+              <p>
+                {problem.name}: {problem.testing}
+              </p>
+              {problem.notes && <p className="text-muted-foreground">{problem.notes}</p>}
+            </div>
+          )
+        )}
+        {b.want && (
+          <div>
+            <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">This module asks for</div>
+            <Markdown>{b.want}</Markdown>
+          </div>
+        )}
+        {b.doneWhen && (
+          <div className="rounded-lg bg-muted/50 p-3">
+            <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Done when</div>
+            <Markdown>{b.doneWhen.replace(/^:\s*/, "")}</Markdown>
+          </div>
+        )}
+        <div>
+          <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Today&apos;s step</div>
+          <Markdown>{session.task}</Markdown>
+        </div>
+        {readme && (
+          <Link href={`/doc/source/${readmePath}`} className="text-sm underline">
+            Full project README (design so far, review notes, issues to fix)
+          </Link>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 // ─── Tracker ──────────────────────────────────────────────────────────────────
 
 export async function DesignTracker({ kind }: { kind: DesignKind }) {
   const t = TRACK[kind];
-  const [stats, sessions] = await Promise.all([api.designStats(kind), api.designSessions(kind)]);
+  const [stats, sessions, problems] = await Promise.all([
+    api.designStats(kind),
+    api.designSessions(kind),
+    api.designProblems(kind),
+  ]);
   const attempted = sessions.filter((s) => s.verdict !== "pending" && s.verdict !== "skipped").length;
   const carried = sessions.filter((s) => s.verdict === "skipped").length;
+  // The class is open while the latest session has no verdict yet (same rule as the Today page and the lesson gate)
+  const open =
+    stats.latestSession && (stats.latestSession.verdict === "pending" || stats.latestSession.verdict === "skipped")
+      ? stats.latestSession
+      : null;
 
   return (
     <>
       <PageHeader title="Sessions" description={`Every practice session, newest first. ${t.rep}.`} />
       <div className="flex flex-col gap-6">
+        {open && <TaskBrief session={open} problem={problems.find((p) => p.number === open.problem?.number)} />}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard
             label={`${t.units} started`}
