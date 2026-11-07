@@ -10,10 +10,10 @@ export const remindersRouter = Router();
 /**
  * Reminder Routes — mounted at /api/v1/reminders (the draggable popup stack on every page)
  *
- * GET  /next   → up to 3 random unread items + progress { read, total, cycle }
- * POST /read   → { key } OK pressed: read until the next cycle (SKIP needs no call)
- * POST /skip   → { key } SKIP pressed: listed under "skipped today" until read (resets each day)
- * GET  /skipped → the cards skipped today and not read since (the header button)
+ * GET  /next   → the pinned stack: the same (up to) 3 unread items until each is OK'd + progress
+ * POST /read   → { key } OK pressed: read until the next cycle; frees its slot for a new card
+ * POST /skip   → { key } SKIP pressed: stays pinned, listed under "skipped today" until read
+ * GET  /skipped → the pinned cards skipped today (the header button; at most 3)
  * PUT  /quick  → { key, text } the one-line version the card shows first (max 200 chars)
  * GET  /all    → every item with its read flag
  * POST /notes  → { title, bodyMd } a term or fact to remind about (joins the stack)

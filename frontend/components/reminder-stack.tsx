@@ -16,8 +16,10 @@ import { cn } from "@/lib/utils";
 
 /**
  * Draggable reminder stack on every page: three learnings piled like cards, the top one active.
- * OK = I read it (it won't come back until every learning has been read); SKIP = not yet (it may
- * come back). Drag the grip to move the whole stack. It appears at random times, never two
+ * The stack is pinned on the backend: every popup brings back the same 3 cards until each is
+ * OK'd. OK = I read it (a new card takes its slot next time; it won't come back until every
+ * learning has been read); SKIP = not yet (hidden for this popup, back in the next one).
+ * Drag the grip to move the whole stack. It appears at random times, never two
  * stacks at once, and not more often than MIN_GAP_MS even across reloads.
  */
 
