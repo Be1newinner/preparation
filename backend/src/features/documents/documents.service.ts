@@ -7,6 +7,7 @@ import { AppError } from "@/middlewares/errorHandler.js";
 import type { Document } from "@/generated/prisma/client.js";
 import { classify, dateFromPath, KINDS, SOURCE_ROOTS, summaryFrom, titleFrom } from "./documents.kinds.js";
 import { deleteBody, fileNameFor, hashOf, readBody, writeBody } from "./documents.store.js";
+import { getDue, planOrder, todayIso } from "@/features/dsa/dsa.service.js";
 import type {
   CreateDocumentDto,
   LessonFields,
@@ -109,9 +110,47 @@ export async function listLessons() {
         p.role === "new"
           ? Boolean(d?.dateSolved)
           : Boolean(d?.attempts.some((a) => a.date && a.date >= lessonDate));
-      return { lcNumber: p.lcNumber, role: p.role, optional: p.optional, title: d?.title ?? null, done };
+      return { lcNumber: p.lcNumber, role: p.role, optional: p.optional, batch: p.batch, title: d?.title ?? null, done };
     }),
   }));
+}
+
+/**
+ * The Today page's "Next day's problems" button. Once every required problem of the lesson's
+ * newest set is done, adds the next plan day's problems as a new set: up to 2 due re-solves first,
+ * then the Pending problems of the plan day that holds the first Pending one (warm-ups optional).
+ * Refused while a problem of the current set is open (one class at a time: nothing stacks).
+ * The lesson gate counts the new set too, so tomorrow's lesson carries it if it isn't finished.
+ */
+export async function pullNextDayProblems(id: string) {
+  const lesson = (await listLessons()).find((l) => l.id === id);
+  if (!lesson) throw new AppError(`Document "${id}" is not a lesson`, 400);
+  const batch = Math.max(1, ...lesson.problems.map((p) => p.batch));
+  const current = lesson.problems.filter((p) => p.batch === batch && !p.optional);
+  const open = current.filter((p) => !p.done);
+  if (!current.length || open.length) {
+    const left = open.map((p) => `LC ${p.lcNumber}`).join(", ");
+    throw new AppError(left ? `Solve ${left} first` : "This lesson has no problems to finish first", 409);
+  }
+
+  const inLesson = new Set(lesson.problems.map((p) => p.lcNumber));
+  const pending = (await prisma.dsaProblem.findMany({ where: { status: "Pending", dateSolved: null } }))
+    .filter((p): p is typeof p & { lcNumber: number } => p.lcNumber !== null && !inLesson.has(p.lcNumber))
+    .sort(planOrder);
+  const first = pending.find((p) => p.slot !== "W") ?? pending[0];
+  const fresh = first ? pending.filter((p) => p.week === first.week && p.day === first.day) : [];
+  const resolves = (await getDue(lesson.date ?? todayIso()))
+    .filter((p): p is typeof p & { lcNumber: number } => p.lcNumber !== null && !inLesson.has(p.lcNumber))
+    .slice(0, 2);
+  if (!fresh.length && !resolves.length) throw new AppError("Nothing left: no Pending problems and no re-solves due", 409);
+
+  const start = Math.max(-1, ...(await prisma.lessonProblem.findMany({ where: { lessonId: id } })).map((p) => p.position)) + 1;
+  const rows = [
+    ...resolves.map((p) => ({ lcNumber: p.lcNumber, role: "resolve", optional: false })),
+    ...fresh.map((p) => ({ lcNumber: p.lcNumber, role: "new", optional: p.slot === "W" })),
+  ].map((p, i) => ({ ...p, lessonId: id, position: start + i, batch: batch + 1 }));
+  await prisma.lessonProblem.createMany({ data: rows });
+  return (await listLessons()).find((l) => l.id === id)!;
 }
 
 /** A lesson's markdown by date, or the newest one ("latest": what today.md used to show). */
@@ -259,9 +298,14 @@ export async function updateDocument(id: string, dto: UpdateDocumentDto) {
   });
   const problems = details.lesson && lessonData(details.lesson).problems;
   if (problems) {
+    // Re-saving the lesson replaces its own set only; sets pulled in from the next day stay
+    const pulled = await prisma.lessonProblem.findMany({ where: { lessonId: id, batch: { gt: 1 } } });
+    const kept = new Set(pulled.map((p) => p.lcNumber));
     await prisma.$transaction([
-      prisma.lessonProblem.deleteMany({ where: { lessonId: id } }),
-      prisma.lessonProblem.createMany({ data: problems.map((p) => ({ ...p, lessonId: id })) }),
+      prisma.lessonProblem.deleteMany({ where: { lessonId: id, batch: 1 } }),
+      prisma.lessonProblem.createMany({
+        data: problems.filter((p) => !kept.has(p.lcNumber)).map((p) => ({ ...p, lessonId: id })),
+      }),
     ]);
   }
   if (details.lesson && (!doc.lesson || dto.date)) await renumberLessons();
