@@ -9,7 +9,16 @@ import type {
   UpdateSessionDto,
 } from "./design.schema.js";
 
-/** LLD (machine coding) and HLD (system design) share one model: kind = lld | hld. */
+/**
+ * The three design rounds share one model: kind = lld (machine coding) | hld (backend
+ * high-level design) | fsd (frontend system design).
+ */
+
+export const KIND_TITLE: Record<Kind, string> = {
+  lld: "LLD / machine coding",
+  hld: "HLD / backend system design",
+  fsd: "Frontend system design",
+};
 
 async function problemId(kind: Kind, number: number | null | undefined) {
   if (number == null) return number;
@@ -148,7 +157,7 @@ export async function trackerMarkdown(kind: Kind): Promise<string> {
     listLearnings(kind),
   ]);
   const cell = (s: string | number | null | undefined) => String(s ?? "—").replace(/\|/g, "\\|");
-  const title = kind === "lld" ? "LLD / machine coding" : "HLD / system design";
+  const title = KIND_TITLE[kind];
   const out = [
     `# ${title}: plan, tracker and learnings`,
     "",

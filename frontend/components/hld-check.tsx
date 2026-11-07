@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import type { HldCheck } from "@/lib/api";
+import { ROUND } from "@/lib/rounds";
 import { startCheck, submitAnswer, submitWriteUp, type CheckResult } from "@/app/hld/check/actions";
 import { Markdown } from "@/components/markdown";
 import { StatusBadge, type Tone } from "@/components/dashboard";
@@ -68,6 +69,7 @@ export function HldCheckView({ initial }: { initial: HldCheck }) {
   const [busy, startTransition] = useTransition();
   const n = state.story.number;
   const passed = state.story.status === "passed";
+  const round = ROUND[state.story.track];
 
   const run = (action: () => Promise<CheckResult>) =>
     startTransition(async () => {
@@ -86,8 +88,8 @@ export function HldCheckView({ initial }: { initial: HldCheck }) {
             <strong>Passed on {state.story.passedAt}: this story is learnt.</strong>
             {state.lastNote && <p className="mt-1">{state.lastNote}</p>}
             <p className="mt-1">
-              That counts as your HLD class being over. <Link href="/scheduler" className="underline">See what the next lesson waits for</Link> ·{" "}
-              <Link href="/hld/check" className="underline">Next story</Link>
+              That counts as your {round.section} class being over. <Link href="/scheduler" className="underline">See what the next lesson waits for</Link> ·{" "}
+              <Link href={`${round.base}/check`} className="underline">Next story</Link>
             </p>
           </div>
         </div>

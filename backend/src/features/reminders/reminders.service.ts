@@ -15,9 +15,9 @@ const QUICK_KEY = "reminders.quick"; // key → hand-written one-liner
 const SKIPS_KEY = "reminders.skips"; // { date, keys }: skipped today
 const STACK_SIZE = 3;
 
-export type ReminderKind = "dsa" | "lld" | "hld" | "note";
+export type ReminderKind = "dsa" | "lld" | "hld" | "fsd" | "note";
 export interface Reminder {
-  key: string; // dsa:17 | lld:4 | hld:1 | note:2
+  key: string; // dsa:17 | lld:4 | hld:1 | fsd:1 | note:2
   kind: ReminderKind;
   title: string;
   quick: string; // the one-or-two-line version shown first

@@ -41,13 +41,18 @@ export async function listKinds() {
   }));
 }
 
-export async function listDocuments({ kind, q, status, limit }: ListDocumentsQuery) {
+export async function listDocuments({ kind, q, status, track, limit }: ListDocumentsQuery) {
   const docs = await prisma.document.findMany({
     where: {
       kind,
       title: q ? { contains: q } : undefined,
       // "open" = not learnt yet (skipped or written, HLD check not passed)
-      story: status === "open" ? { status: { not: "passed" }, source: "daily" } : status ? { status } : undefined,
+      story:
+        status === "open"
+          ? { status: { not: "passed" }, source: "daily", track }
+          : status || track
+            ? { status, track }
+            : undefined,
     },
     include: withDetails,
     // Dated content newest first; undated alphabetically after it

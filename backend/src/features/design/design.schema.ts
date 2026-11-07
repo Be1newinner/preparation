@@ -3,7 +3,8 @@ import { z } from "@/lib/zod.js";
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const score = z.number().int().min(1).max(5).nullable();
 
-export const kindParams = z.object({ kind: z.enum(["lld", "hld"]) });
+/** lld = machine coding · hld = backend high-level design · fsd = frontend system design */
+export const kindParams = z.object({ kind: z.enum(["lld", "hld", "fsd"]) });
 export const numberParams = kindParams.extend({ number: z.coerce.number().int().positive() });
 
 export const problemStatus = z.enum(["todo", "in-progress", "practised", "interview-ready"]);

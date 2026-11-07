@@ -193,7 +193,7 @@ export async function listSchedulers(): Promise<Scheduler[]> {
 // ─── Lesson gate: one class at a time ─────────────────────────────────────────
 
 export interface TrackGate {
-  track: "DSA" | "LLD" | "HLD";
+  track: "DSA" | "LLD" | "HLD" | "SD"; // SD = frontend system design
   /** null = that track has nothing assigned yet, so it doesn't hold anything back */
   over: boolean | null;
   open: string[];
@@ -218,8 +218,9 @@ const OPEN_VERDICTS = ["pending", "skipped"];
  * itself carries every still-open class unchanged (interviews/program/daily-lesson.md).
  *   DSA: every non-optional new problem of the last lesson that had one is solved
  *   LLD: the latest module session has a verdict (not pending / skipped)
- *   HLD: a story passed its HLD check (/hld-check) since the last lesson, or the latest HLD session
- *        is interview-ready. A write-up alone isn't enough: Claude has to be satisfied.
+ *   HLD: a backend story (track hld) passed its HLD check (/hld-check) since the last lesson, or the
+ *        latest HLD session is interview-ready. A write-up alone isn't enough: Claude has to be satisfied.
+ *   SD:  the same for frontend system design (stories with track fsd, sessions of kind fsd).
  */
 export async function lessonGate(date: string): Promise<LessonGate> {
   const lessons = (await listLessons()).filter((l) => l.date && l.date < date);
@@ -239,7 +240,7 @@ export async function lessonGate(date: string): Promise<LessonGate> {
     done: newProblems.filter((p) => p.done).map(lcLabel),
   };
 
-  const sessionGate = async (kind: "lld" | "hld", isOver = (verdict: string) => !OPEN_VERDICTS.includes(verdict)) => {
+  const sessionGate = async (kind: "lld" | "hld" | "fsd", isOver = (verdict: string) => !OPEN_VERDICTS.includes(verdict)) => {
     const latest = (await listSessions(kind))[0];
     if (!latest) return null;
     const label = `${latest.project ? `${latest.project} · ` : ""}${latest.task}`.slice(0, 120);
@@ -256,17 +257,23 @@ export async function lessonGate(date: string): Promise<LessonGate> {
 
   const stories = await prisma.story.findMany({ include: { document: { select: { title: true } } } });
   const storyLabel = (s: (typeof stories)[number]) => `Story #${s.number} ${s.document.title}`;
-  const passed = stories.filter((s) => s.passedAt && s.passedAt >= since);
-  const shown = stories.filter((s) => s.status !== "passed" && s.lastShown && s.lastShown >= since);
-  const hldSession = await sessionGate("hld", (verdict) => verdict === "interview-ready");
-  const hld: TrackGate = {
-    track: "HLD",
-    over: passed.length > 0 || hldSession?.over ? true : shown.length || hldSession ? false : null,
-    open: [...shown.map(storyLabel), ...(hldSession && !hldSession.over ? [hldSession.label] : [])],
-    done: [...passed.map(storyLabel), ...(hldSession?.over ? [hldSession.label] : [])],
+  // Backend HLD and frontend system design are separate rounds, so separate classes
+  const designGate = async (track: "hld" | "fsd", name: "HLD" | "SD"): Promise<TrackGate> => {
+    const own = stories.filter((s) => s.track === track);
+    const passed = own.filter((s) => s.passedAt && s.passedAt >= since);
+    const shown = own.filter((s) => s.status !== "passed" && s.lastShown && s.lastShown >= since);
+    const session = await sessionGate(track, (verdict) => verdict === "interview-ready");
+    return {
+      track: name,
+      over: passed.length > 0 || session?.over ? true : shown.length || session ? false : null,
+      open: [...shown.map(storyLabel), ...(session && !session.over ? [session.label] : [])],
+      done: [...passed.map(storyLabel), ...(session?.over ? [session.label] : [])],
+    };
   };
+  const hld = await designGate("hld", "HLD");
+  const sd = await designGate("fsd", "SD");
 
-  const tracks = [dsa, lld, hld];
+  const tracks = [dsa, lld, hld, sd];
   const over = tracks.filter((t) => t.over === true).map((t) => t.track);
   const assigned = tracks.some((t) => t.over !== null);
   const ready = over.length > 0 || !assigned;
@@ -277,7 +284,7 @@ export async function lessonGate(date: string): Promise<LessonGate> {
       ? assigned
         ? `Previous class over: ${over.join(", ")}`
         : "Nothing assigned yet"
-      : `Waiting: no DSA, LLD or HLD class from ${since} is over yet`,
+      : `Waiting: no DSA, LLD, HLD or frontend SD class from ${since} is over yet`,
     previousLesson: { date: since, title: previous.title },
     tracks,
   };

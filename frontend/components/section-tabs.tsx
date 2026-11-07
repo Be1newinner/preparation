@@ -18,12 +18,20 @@ const sections: Record<string, Tab[]> = {
     { href: "/lld/learnings", title: "My mistakes" },
     { href: "/lld/plan", title: "Plan" },
   ],
+  // Backend HLD and frontend system design are different rounds: separate sections, same pages
   HLD: [
     { href: "/hld/check", title: "HLD check" },
-    { href: "/library/story", title: "All stories" },
+    { href: "/hld/stories", title: "All stories" },
     { href: "/hld/tracker", title: "Sessions" },
     { href: "/hld/learnings", title: "My mistakes" },
     { href: "/hld/plan", title: "Plan" },
+  ],
+  "System design": [
+    { href: "/fsd/check", title: "SD check" },
+    { href: "/fsd/stories", title: "All stories" },
+    { href: "/fsd/tracker", title: "Sessions" },
+    { href: "/fsd/learnings", title: "My mistakes" },
+    { href: "/fsd/plan", title: "Plan" },
   ],
 };
 

@@ -16,6 +16,7 @@ import {
   createIdeaBody,
   createStoryBody,
   ideaIdParams,
+  listIdeasQuery,
   listStoriesQuery,
   ownHldBody,
   nextRepeatQuery,
@@ -29,6 +30,7 @@ import {
   type PassDto,
   type StorySource,
   type StoryStatus,
+  type StoryTrack,
   type UpdateStoryDto,
   type WriteUpDto,
 } from "./stories.schema.js";
@@ -38,9 +40,9 @@ export const storiesRouter = Router();
 /**
  * Story Routes — mounted at /api/v1/stories (daily system design stories)
  *
- * GET    /?status=skipped|written|passed&source=daily|own → the log, by number (default: daily stories)
+ * GET    /?status=skipped|written|passed&source=daily|own&track=hld|fsd → the log, by number (default: daily stories, both rounds)
  * POST   /own                         → bring your own HLD: similar-title check, review + corrections, first question
- * GET    /next-repeat?exclude=3,4     → the oldest story not passed yet, to repeat (null = pick a new topic)
+ * GET    /next-repeat?exclude=3,4&track=hld|fsd → the oldest story not passed yet, to repeat (null = pick a new topic)
  * POST   /                            → a new story (number = next, shown 1, ⏳ skipped)
  * GET    /:number                     → one story with its body
  * PATCH  /:number                     → title, category, takeaway, body
@@ -55,7 +57,8 @@ export const storiesRouter = Router();
  * POST   /:number/check/write-up      → the write-up (verbatim) + Claude's feedback + the first question
  * POST   /:number/check/answer        → Claude grades the waiting question, then asks / passes / stops
  * POST   /:number/append              → add a section (e.g. follow-up answers)
- * GET    /ideas, POST /ideas, DELETE /ideas/:id → the backlog of future topics
+ * GET    /ideas?track=, POST /ideas, DELETE /ideas/:id → the backlog of future topics
+ * Every story belongs to one round: track hld (backend high-level design) or fsd (frontend system design).
  * GET    /export.md                   → log + backlog as markdown, for read-only agents
  */
 
@@ -65,8 +68,8 @@ storiesRouter.get(
   "/",
   validate({ query: listStoriesQuery }),
   asyncHandler(async (req: Request, res: Response): Promise<void> => {
-    const { status, source } = req.query as { status?: StoryStatus; source?: StorySource };
-    sendSuccess(res, await service.listStories(status, source), "Stories");
+    const { status, source, track } = req.query as { status?: StoryStatus; source?: StorySource; track?: StoryTrack };
+    sendSuccess(res, await service.listStories(status, source, track), "Stories");
   })
 );
 storiesRouter.get(
@@ -77,20 +80,22 @@ storiesRouter.get(
       .split(",")
       .filter(Boolean)
       .map(Number);
-    sendSuccess(res, await service.nextRepeat(exclude), "Next story to repeat");
+    sendSuccess(res, await service.nextRepeat(exclude, req.query.track as StoryTrack | undefined), "Next story to repeat");
   })
 );
 storiesRouter.get(
   "/ideas",
-  asyncHandler(async (_req: Request, res: Response): Promise<void> => {
-    sendSuccess(res, await service.listIdeas(), "Backlog");
+  validate({ query: listIdeasQuery }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    sendSuccess(res, await service.listIdeas(req.query.track as StoryTrack | undefined), "Backlog");
   })
 );
 storiesRouter.post(
   "/ideas",
   validate({ body: createIdeaBody }),
   asyncHandler(async (req: Request, res: Response): Promise<void> => {
-    sendSuccess(res, await service.createIdea((req.body as { topic: string }).topic), "Idea added", 201);
+    const { topic, track } = req.body as { topic: string; track?: StoryTrack };
+    sendSuccess(res, await service.createIdea(topic, track), "Idea added", 201);
   })
 );
 storiesRouter.delete(
@@ -227,7 +232,7 @@ registry.registerPath({ method: "patch", path: `${p}/{number}`, tags, summary: "
 registry.registerPath({ method: "post", path: `${p}/{number}/shown`, tags, summary: "Presented again (+1 shown)", request: { params: storyNumberParams, body: jsonBody(shownBody) }, responses: { 200: successResponse(any, "Updated") } });
 registry.registerPath({ method: "post", path: `${p}/{number}/write-up`, tags, summary: "Save the student's write-up (→ written)", request: { params: storyNumberParams, body: jsonBody(writeUpBody) }, responses: { 200: successResponse(any, "Saved") } });
 registry.registerPath({ method: "post", path: `${p}/{number}/append`, tags, summary: "Append a section", request: { params: storyNumberParams, body: jsonBody(appendBody) }, responses: { 200: successResponse(any, "Appended") } });
-registry.registerPath({ method: "get", path: `${p}/ideas`, tags, summary: "Backlog", responses: { 200: successResponse(any, "Ideas") } });
+registry.registerPath({ method: "get", path: `${p}/ideas`, tags, summary: "Backlog", request: { query: listIdeasQuery }, responses: { 200: successResponse(any, "Ideas") } });
 registry.registerPath({ method: "post", path: `${p}/ideas`, tags, summary: "Add a backlog idea", request: { body: jsonBody(createIdeaBody) }, responses: { 201: successResponse(any, "Added") } });
 registry.registerPath({ method: "delete", path: `${p}/ideas/{id}`, tags, summary: "Remove a backlog idea", request: { params: ideaIdParams }, responses: { 200: successResponse(any, "Removed") } });
 registry.registerPath({ method: "get", path: `${p}/export.md`, tags, summary: "Log + backlog as markdown", responses: { 200: { description: "Markdown", content: { "text/markdown": { schema: z.string() } } } } });

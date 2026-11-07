@@ -19,7 +19,7 @@ export const remindersRouter = Router();
  * POST /notes  → { title, bodyMd } a term or fact to remind about (joins the stack)
  */
 
-const keyBody = z.object({ key: z.string().regex(/^(dsa|lld|hld|note):\d+$/) });
+const keyBody = z.object({ key: z.string().regex(/^(dsa|lld|hld|fsd|note):\d+$/) });
 const noteBody = z.object({ title: z.string().min(1), bodyMd: z.string().min(1) });
 
 remindersRouter.get(

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db.js";
 import { AppError } from "@/middlewares/errorHandler.js";
 import { todayIso } from "@/features/dsa/dsa.service.js";
 import { getDocument } from "@/features/documents/documents.service.js";
-import { recordResult } from "./review.service.js";
+import { DAILY_DECK, ensureRolledOver, recordResult } from "./review.service.js";
 
 /**
  * Recall practice from the dashboard (Recall cards → Practise): the student types an answer,
@@ -12,8 +12,8 @@ import { recordResult } from "./review.service.js";
  */
 
 export const PRACTICE_SOURCE = "dashboard practice";
-/** Cards a day's practice aims for; the rest stay due for tomorrow. */
-export const DAILY_GOAL = 10;
+/** Cards a day's practice aims for: the whole day's deck (unanswered ones roll to the next free day). */
+export const DAILY_GOAL = DAILY_DECK;
 
 const SYSTEM = `You grade spaced-recall answers for a full stack developer preparing for SDE-2 interviews (JS/TS, Indian product companies).
 Each card is a question the student must answer from memory, as they would say it out loud to an interviewer. You get the card, the student's own notes behind it, and their typed answer.
@@ -101,6 +101,7 @@ export async function gradeAnswer(code: string, answer: string) {
 
 /** How much of today's practice is done, for the Today page and the practice header. */
 export async function practiceToday(date = todayIso()) {
+  await ensureRolledOver();
   const graded = await prisma.reviewResult.count({ where: { date, source: PRACTICE_SOURCE } });
   return { date, graded, goal: DAILY_GOAL };
 }

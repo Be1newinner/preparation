@@ -140,6 +140,8 @@ export interface DocumentRow {
     takeaway: string | null;
     status: "skipped" | "written" | "passed";
     shownCount: number;
+    track: StoryTrack;
+    source: "daily" | "own";
   } | null;
   teamMeeting: { present: string } | null;
 }
@@ -298,7 +300,10 @@ export const api = {
   designLearnings: (kind: DesignKind) => get<DesignLearning[]>(`/design/${kind}/learnings`),
   schedulers: () => get<Scheduler[]>("/scheduler"),
   lessonGate: (date: string) => get<LessonGate>(`/scheduler/gate?date=${date}`),
-  ownHlds: () => get<{ number: number; id: string; title: string; date: string | null; status: "skipped" | "written" | "passed"; passedAt: string | null }[]>("/stories?source=own"),
+  ownHlds: (track: StoryTrack) =>
+    get<{ number: number; id: string; title: string; date: string | null; status: "skipped" | "written" | "passed"; passedAt: string | null }[]>(
+      `/stories?source=own&track=${track}`,
+    ),
   hldCheck: (n: number) => get<HldCheck>(`/stories/${n}/check`),
 };
 
@@ -334,7 +339,11 @@ export interface DsaPlanWeek {
   problems: DsaProblem[];
 }
 
-export type DesignKind = "lld" | "hld";
+/** lld = machine coding · hld = backend high-level design · fsd = frontend system design */
+export type DesignKind = "lld" | "hld" | "fsd";
+
+/** The round a story belongs to: backend HLD or frontend system design. */
+export type StoryTrack = "hld" | "fsd";
 
 export interface DesignProblem {
   number: number;
@@ -391,7 +400,7 @@ export interface LessonGate {
   ready: boolean;
   reason: string;
   previousLesson: { date: string; title: string } | null;
-  tracks: { track: "DSA" | "LLD" | "HLD"; over: boolean | null; open: string[]; done: string[] }[];
+  tracks: { track: "DSA" | "LLD" | "HLD" | "SD"; over: boolean | null; open: string[]; done: string[] }[];
 }
 
 export type OwnHldResult =
@@ -402,7 +411,7 @@ export type OwnHldResult =
 
 export interface HldCheck {
   date: string;
-  story: { number: number; id: string; title: string; status: "skipped" | "written" | "passed"; source: "daily" | "own"; writtenAt: string | null; passedAt: string | null };
+  story: { number: number; id: string; title: string; status: "skipped" | "written" | "passed"; source: "daily" | "own"; track: StoryTrack; writtenAt: string | null; passedAt: string | null };
   needsWriteUp: boolean;
   turns: { id: number; question: string; answer: string; grade: "correct" | "partial" | "missed"; feedback: string | null }[];
   pendingQuestion: string | null;

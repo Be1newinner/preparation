@@ -1,5 +1,5 @@
 // electron/main.cjs
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, shell } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const http = require('http');
@@ -219,6 +219,38 @@ async function startServices() {
   }
 }
 
+const APP_ORIGINS = new Set(['http://localhost:9121', 'http://127.0.0.1:9121']);
+
+function isAppUrl(url) {
+  if (url.startsWith('data:')) return true;
+  try {
+    return APP_ORIGINS.has(new URL(url).origin);
+  } catch {
+    return false;
+  }
+}
+
+const CHROME_BINARIES = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'];
+
+/**
+ * Open a URL in Chrome; fall back to the system default browser if Chrome isn't installed.
+ */
+function openInChrome(url) {
+  if (!/^(https?|mailto):/i.test(url)) return;
+  const chrome = process.platform === 'linux' ? CHROME_BINARIES.find(fs.existsSync) : null;
+  if (chrome && !url.startsWith('mailto:')) {
+    try {
+      const proc = spawn(chrome, [url], { detached: true, stdio: 'ignore' });
+      proc.on('error', () => shell.openExternal(url));
+      proc.unref();
+      return;
+    } catch {
+      // fall through
+    }
+  }
+  shell.openExternal(url);
+}
+
 function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 1400,
@@ -279,6 +311,19 @@ function createMainWindow() {
   `;
 
   mainWindow.loadURL('data:text/html;charset=UTF-8,' + encodeURIComponent(loadingHtml));
+
+  // External links (target=_blank, window.open, or plain navigation away from
+  // the app) open in Chrome instead of a new Electron window.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isAppUrl(url)) return { action: 'allow' };
+    openInChrome(url);
+    return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (isAppUrl(url)) return;
+    event.preventDefault();
+    openInChrome(url);
+  });
 
   mainWindow.on('closed', () => {
     mainWindow = null;

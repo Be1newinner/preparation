@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ArrowRight, Check, Circle } from "lucide-react";
-import { api, type DocumentRow } from "@/lib/api";
+import { api, type DocumentRow, type StoryTrack } from "@/lib/api";
+import { ROUND, roundOf } from "@/lib/rounds";
 import { addDays, daysBetween, INTERVIEW_TARGET, shortDate, todayIso } from "@/lib/dates";
 import { PageSkeleton, StatCard, StatusBadge } from "@/components/dashboard";
 import { MarkReadButton } from "@/components/mark-read-button";
@@ -45,14 +46,34 @@ async function Today() {
   const optional = lesson?.problems.filter((p) => p.optional) ?? [];
   const nextProblem = required.find((p) => !p.done) ?? optional.find((p) => !p.done);
   const cardsDue = cards.filter((c) => !c.holdNote && c.nextDue !== null && c.nextDue <= today).length;
-  // The story the next lesson waits for, else the oldest one not passed
-  const waitedOn = gate.tracks
-    .find((t) => t.track === "HLD")
-    ?.open.flatMap((x) => x.match(/^Story #(\d+)/)?.[1] ?? [])
-    .map(Number);
+  // Per round (backend HLD, frontend SD): the story the next lesson waits for, else the oldest one not passed
   const byNumber = (a: DocumentRow, b: DocumentRow) => (a.story?.number ?? 0) - (b.story?.number ?? 0);
-  const story =
-    openStories.find((d) => waitedOn?.includes(d.story?.number ?? 0)) ?? [...openStories].sort(byNumber)[0];
+  const storyFor = (track: StoryTrack) => {
+    const waitedOn = gate.tracks
+      .find((t) => t.track === ROUND[track].gate)
+      ?.open.flatMap((x) => x.match(/^Story #(\d+)/)?.[1] ?? [])
+      .map(Number);
+    const open = openStories.filter((d) => roundOf(d.story?.track) === track);
+    return open.find((d) => waitedOn?.includes(d.story?.number ?? 0)) ?? [...open].sort(byNumber)[0];
+  };
+  const checkStep = (track: StoryTrack): Step => {
+    const r = ROUND[track];
+    const story = storyFor(track);
+    return {
+      title: story ? `Pass one ${r.check}` : r.check,
+      detail: story ? `${r.title} · #${story.story?.number} ${story.title}` : `Every ${r.title.toLowerCase()} story is learnt`,
+      done: !story,
+      action: story && {
+        label: story.story?.status === "written" ? "Continue check" : "Start check",
+        href: `${r.base}/check/${story.story?.number}`,
+      },
+      extra: (
+        <Link href={`${r.base}/check`} className="text-sm underline">
+          or bring {track === "fsd" ? "a frontend design" : "an HLD"} you practised elsewhere
+        </Link>
+      ),
+    };
+  };
   const coldPct = stats.gotItColdRate === null ? "—" : `${Math.round(stats.gotItColdRate * 100)}%`;
 
   const steps: Step[] = [
@@ -87,20 +108,8 @@ async function Today() {
       done: cardsDue === 0 || practice.graded >= practice.goal,
       action: cardsDue ? { label: practice.graded ? "Keep going" : "Start", href: "/review/practice" } : undefined,
     },
-    {
-      title: story ? "Pass one HLD check" : "HLD check",
-      detail: story ? `#${story.story?.number} ${story.title}` : "Every story is learnt",
-      done: !story,
-      action: story && {
-        label: story.story?.status === "written" ? "Continue check" : "Start check",
-        href: `/hld/check/${story.story?.number}`,
-      },
-      extra: (
-        <Link href="/hld/check" className="text-sm underline">
-          or bring an HLD you practised elsewhere
-        </Link>
-      ),
-    },
+    checkStep("hld"),
+    checkStep("fsd"),
     {
       title: "Check in tonight",
       detail: (
@@ -183,7 +192,11 @@ async function Today() {
           <StatCard label="Re-solves waiting" value={due.length} hint="the lesson picks at most 2 a day" />
         </Link>
         <Link href="/hld/check" className="rounded-xl transition-shadow hover:ring-2 hover:ring-primary/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-          <StatCard label="Stories to learn" value={openStories.length} hint="learnt once you pass its HLD check" />
+          <StatCard
+            label="Stories to learn"
+            value={openStories.length}
+            hint={`${openStories.filter((d) => roundOf(d.story?.track) === "hld").length} HLD · ${openStories.filter((d) => roundOf(d.story?.track) === "fsd").length} frontend SD`}
+          />
         </Link>
       </div>
     </div>

@@ -16,7 +16,7 @@ export default function ReviewPage() {
         title="Recall cards"
         description={
           <>
-            Every card and where it is. ✅ moves a card up a box, 🟡 or ❌ sends it back to box 1.{" "}
+            Every card and where it is. ✅ moves a card up a box, 🟡 or ❌ sends it back to box 1. Each day holds at most 10 cards; ones you skip roll to the next day with room, so they never pile up.{" "}
             <Link href="/review/practice" className="font-medium text-foreground underline underline-offset-4">
               Practise the due ones
             </Link>

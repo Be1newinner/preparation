@@ -21,6 +21,46 @@ export function nextState(box: number, result: "correct" | "partial" | "missed",
 
 const qNumber = (code: string) => Number(code.slice(1));
 
+/** Most cards one day's deck holds; the daily rollover never fills a day past it. */
+export const DAILY_DECK = 10;
+const ROLLOVER_KEY = "review.last-rollover";
+
+/**
+ * Due cards don't pile up: once a day, every card whose due day passed without an answer
+ * (box unchanged: not reviewed → no change) moves to the first day from today that still has
+ * room in its deck, oldest due and lowest box first. So each day starts fresh with at most
+ * DAILY_DECK cards instead of an ever-growing overdue list.
+ */
+export async function rollOver(today = todayIso()) {
+  const marker = await prisma.appState.findUnique({ where: { key: ROLLOVER_KEY } });
+  if (marker?.value === today) return 0;
+  const [missed, upcoming] = await Promise.all([
+    prisma.reviewCard.findMany({ where: { retired: false, holdNote: null, nextDue: { lt: today } } }),
+    prisma.reviewCard.groupBy({ by: ["nextDue"], where: { retired: false, holdNote: null, nextDue: { gte: today } }, _count: true }),
+  ]);
+  const load = new Map(upcoming.map((g) => [g.nextDue as string, g._count]));
+  missed.sort((a, b) => a.nextDue!.localeCompare(b.nextDue!) || a.box - b.box || qNumber(a.code) - qNumber(b.code));
+  const moves = [];
+  let day = today;
+  for (const card of missed) {
+    while ((load.get(day) ?? 0) >= DAILY_DECK) day = addDays(day, 1);
+    load.set(day, (load.get(day) ?? 0) + 1);
+    moves.push(prisma.reviewCard.update({ where: { code: card.code }, data: { nextDue: day } }));
+  }
+  await prisma.$transaction([
+    ...moves,
+    prisma.appState.upsert({ where: { key: ROLLOVER_KEY }, create: { key: ROLLOVER_KEY, value: today }, update: { value: today } }),
+  ]);
+  return moves.length;
+}
+
+let rolling: Promise<number> | null = null;
+/** Runs today's rollover once; parallel requests at the day change share one run. */
+export function ensureRolledOver() {
+  rolling ??= rollOver().finally(() => (rolling = null));
+  return rolling;
+}
+
 async function findCard(code: string) {
   const card = await prisma.reviewCard.findUnique({ where: { code } });
   if (!card) throw new AppError(`Review card ${code} not found`, 404);
@@ -28,6 +68,7 @@ async function findCard(code: string) {
 }
 
 export async function listCards(filter: { due?: string; type?: string; includeRetired?: string }) {
+  await ensureRolledOver();
   const cards = await prisma.reviewCard.findMany({
     where: {
       type: filter.type,
@@ -43,6 +84,7 @@ export async function listCards(filter: { due?: string; type?: string; includeRe
 }
 
 export async function getCard(code: string) {
+  await ensureRolledOver();
   const card = await prisma.reviewCard.findUnique({
     where: { code },
     include: { results: { orderBy: { id: "desc" } } },
@@ -69,6 +111,7 @@ export async function updateCard(code: string, dto: UpdateCardDto) {
 
 /** Applies one answer to a card and keeps it in the history. */
 export async function recordResult(code: string, dto: RecordResultDto) {
+  await ensureRolledOver();
   const card = await findCard(code);
   const date = dto.date ?? todayIso();
   const next = nextState(card.box, dto.result, date);
@@ -115,7 +158,7 @@ export async function queueMarkdown(): Promise<string> {
     "|---|---|",
     ...Object.entries(BOX_INTERVAL_DAYS).map(([b, d]) => `| ${b} | ${d} day${d > 1 ? "s" : ""}${b === "5" ? " → Retired if correct" : ""} |`),
     "",
-    "✅ → up one box · 🟡 / ❌ → box 1 · not reviewed → no change",
+    "✅ → up one box · 🟡 / ❌ → box 1 · not reviewed → same box, rolls to the next day with room (max 10 a day)",
     "",
     "| ID | Recall cue (the question) | Type | Source | Box | Next due | Last result |",
     "|---|---|---|---|---|---|---|",

@@ -3,9 +3,11 @@ import { prisma } from "@/lib/db.js";
 import { AppError } from "@/middlewares/errorHandler.js";
 import { getDocument } from "@/features/documents/documents.service.js";
 import { addWriteUp, checkSummary, MIN_CHECK_QUESTIONS, passCheck } from "./stories.service.js";
+import type { StoryTrack } from "./stories.schema.js";
 
 /**
- * The HLD check, run from the dashboard (HLD → HLD check). Claude (the local Claude Code CLI)
+ * The design check, run from the dashboard (HLD → HLD check for backend stories, System design →
+ * SD check for frontend ones; same flow, a different rubric per track). Claude (the local Claude Code CLI)
  * asks one question at a time, grades each answer and decides when it's satisfied; the story is
  * passed only through passCheck, which still enforces the bar (write-up + ≥ 3 questions, each
  * ending on "correct"). The question waiting for an answer is a StoryCheck row with grade
@@ -18,19 +20,15 @@ const MAX_TRIES = 3; // asked once + re-asked twice, then the check stops for th
 
 const busy = new Set<number>(); // one Claude call per story at a time (double clicks)
 
-const SYSTEM = `You run an oral system design check for a full stack developer preparing for SDE-2 interviews (JS/TS, Indian product companies).
-You ask ONE question at a time about one system design story, grade the student's answer at the SDE-2 bar, and decide when you are satisfied.
-
-Grading (what an interviewer would accept out loud):
+const COMMON = `Grading (what an interviewer would accept out loud):
 - correct: the right mechanism in their own words, with the reason. A small imprecision that doesn't change the design is fine.
 - partial: the right direction, but a piece the interviewer would probe is missing (no number, no reason, a missing failure case).
 - missed: wrong, a guess, "I don't know", or text pasted from the story instead of their own words.
 Where the story's solution is one industry approach, don't mark an equally valid design as wrong.
 
-Questions: never put the answer in the question and never offer choices. Make the student produce the answer.
-Cover, in order, adapting to the story: (1) what breaks and why, with the number that makes it break; (2) the fix and why it works;
-(3) a trade-off: what the fix costs and when you'd choose differently; (4) an interviewer follow-up ("load is 10x", "this component dies").
-Ask about weak spots first if earlier sessions or the write-up show them. Ask 3 to 5 questions in total.
+Questions: never put the answer in the question and never offer choices. Make the student produce the answer.`;
+
+const TAIL = `Ask about weak spots first if earlier sessions or the write-up show them. Ask 3 to 5 questions in total.
 Re-ask every partial or missed question later, after at least one other question, using the EXACT same question text.
 
 Feedback: plain short sentences. "feedback" = 1-3 lines: what was right, what was missing.
@@ -38,6 +36,32 @@ Feedback: plain short sentences. "feedback" = 1-3 lines: what was right, what wa
 
 Deciding: action "pass" only when at least 3 different questions were asked today and every question's latest answer is correct, and you would accept these answers in a real interview (right words with no reasoning is not enough: ask one more probing question instead).
 Action "stop" when a question has been asked 3 times and is still not correct, or after 8 questions. Otherwise action "ask" with the next question.`;
+
+/** The two design rounds are graded on different things: backend HLD on scale and failure, frontend SD on the client. */
+const SYSTEM: Record<StoryTrack, string> = {
+  hld: `You run an oral BACKEND high-level design (HLD) check for a full stack developer preparing for SDE-2 interviews (JS/TS, Indian product companies).
+You ask ONE question at a time about one system design story, grade the student's answer at the SDE-2 bar, and decide when you are satisfied.
+The SDE-2 backend bar: clear requirements with rough numbers (QPS, storage, read/write ratio), a correct high-level design (APIs, data model, services, DB/cache/queue choices with a reason), one deep dive on the bottleneck, failure handling (retries, idempotency, a node dying) and a stated trade-off. Not expected: multi-region consistency, consensus internals, Kubernetes.
+
+${COMMON}
+Cover, in order, adapting to the story: (1) what breaks and why, with the number that makes it break; (2) the fix and why it works;
+(3) a trade-off: what the fix costs and when you'd choose differently; (4) an interviewer follow-up ("load is 10x", "this component dies").
+${TAIL}`,
+  fsd: `You run an oral FRONTEND system design check for a full stack developer preparing for SDE-2 interviews (JS/TS, React, Indian product companies).
+You ask ONE question at a time about one frontend system design story, grade the student's answer at the SDE-2 bar, and decide when you are satisfied.
+The SDE-2 frontend bar (RADIO: Requirements, Architecture, Data model, Interface, Optimizations): what the user sees and does plus the constraint that makes the naive UI fail (item count, update rate, slow network or device); the component tree and where each piece of state lives (server cache vs UI state vs URL) with a reason; the client-server contract (pagination cursor, REST vs WebSocket/SSE/polling, payload shape, error and loading states); and optimizations with a number (Core Web Vitals, bundle size, virtualization, caching, request cancellation), plus accessibility and failure (offline, retries, races). Do NOT grade on backend scale (sharding, replication, QPS math): that is the HLD round.
+
+${COMMON}
+Cover, in order, adapting to the story: (1) what breaks for the user and why, with the number that makes it break; (2) the fix and why it works in the browser;
+(3) a trade-off: what the fix costs (complexity, memory, bundle, UX) and when you'd choose differently; (4) an interviewer follow-up ("10,000 items on a slow phone", "the network drops mid-action", "a screen-reader user").
+${TAIL}`,
+};
+
+/** Asked when Claude gave no next question but the app's minimum isn't met yet. */
+const FALLBACK_QUESTION: Record<StoryTrack, string> = {
+  hld: "Now the load is 10×. What breaks first, and what do you change?",
+  fsd: "Now there are 10× the items and the user is on a slow phone on 3G. What breaks first for them, and what do you change?",
+};
 
 const firstSchema = {
   type: "object",
@@ -61,7 +85,8 @@ const gradeSchema = {
   required: ["grade", "feedback", "reexplain", "action", "question", "note"],
 };
 
-const askClaude = <T>(prompt: string, schema: object) => askClaudeCli<T>(prompt, schema, SYSTEM);
+const trackOf = (ctx: Ctx): StoryTrack => (ctx.story.track === "fsd" ? "fsd" : "hld");
+const askClaude = <T>(ctx: Ctx, prompt: string, schema: object) => askClaudeCli<T>(prompt, schema, SYSTEM[trackOf(ctx)]);
 
 async function context(number: number, date: string) {
   const story = await prisma.story.findUnique({ where: { number }, include: { document: true, checks: { orderBy: { id: "asc" } } } });
@@ -81,8 +106,8 @@ function promptFor(ctx: Ctx, extra: string) {
     ...(ctx.story.source === "own"
       ? [
           "",
-          "This is the student's OWN design, practised elsewhere and brought in. The document holds their submitted HLD, the review of its mistakes and the corrected HLD.",
-          "Ask about the decisions in THEIR design and the mistakes found in it, and grade against the corrected HLD.",
+          "This is the student's OWN design, practised elsewhere and brought in. The document holds their submitted design, the review of its mistakes and the corrected design.",
+          "Ask about the decisions in THEIR design and the mistakes found in it, and grade against the corrected design.",
         ]
       : []),
     "",
@@ -117,6 +142,7 @@ export async function checkState(number: number, date = today()) {
       title: ctx.story.document.title,
       status: ctx.story.status,
       source: ctx.story.source,
+      track: trackOf(ctx),
       writtenAt: ctx.story.writtenAt,
       passedAt: ctx.story.passedAt,
     },
@@ -151,7 +177,7 @@ export async function startCheck(number: number) {
     notPassed(ctx);
     if (!ctx.story.writtenAt) throw new AppError("Write it up first: explain the story in your own words", 400);
     if (!ctx.pending) {
-      const r = await askClaude<{ question: string }>(promptFor(ctx, "Ask the next question."), firstSchema);
+      const r = await askClaude<{ question: string }>(ctx, promptFor(ctx, "Ask the next question."), firstSchema);
       await prisma.storyCheck.create({ data: { storyId: ctx.story.documentId, date, question: r.question, answer: "", grade: "pending" } });
     }
     return checkState(number, date);
@@ -165,6 +191,7 @@ export async function submitWriteUp(number: number, text: string) {
     const ctx = await context(number, date);
     notPassed(ctx);
     const r = await askClaude<{ writeUpFeedback: string; question: string }>(
+      ctx,
       promptFor(ctx, `# The student's write-up (closed book, their own words)\n\n${text}\n\nGive feedback on the write-up, then ask the first question, aimed at its gaps.`),
       firstSchema
     );
@@ -186,6 +213,7 @@ export async function submitAnswer(number: number, answer: string) {
     const pending = ctx.pending;
 
     const r = await askClaude<{ grade: "correct" | "partial" | "missed"; feedback: string; reexplain: string; action: "ask" | "pass" | "stop"; question: string; note: string }>(
+      ctx,
       promptFor(ctx, `# The question just asked\n${pending.question}\n\n# The student's answer\n${answer}\n\nGrade it, then decide the next step.`),
       gradeSchema
     );
@@ -202,7 +230,7 @@ export async function submitAnswer(number: number, answer: string) {
     } else {
       // Claude asked, or wanted to pass before the app's bar is met: keep going
       const open = summary.questions.find((q) => q.grade !== "correct" && q.question.trim() !== pending.question.trim());
-      next = r.question || open?.question || (asked < MIN_CHECK_QUESTIONS ? "Now the load is 10×. What breaks first, and what do you change?" : null);
+      next = r.question || open?.question || (asked < MIN_CHECK_QUESTIONS ? FALLBACK_QUESTION[trackOf(ctx)] : null);
       const tooMany = (await prisma.storyCheck.count({ where: { storyId: ctx.story.documentId, date, grade: { not: "pending" } } })) >= MAX_QUESTIONS_PER_DAY;
       if (tooMany) next = null;
     }

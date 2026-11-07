@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db.js";
 import { AppError } from "@/middlewares/errorHandler.js";
 import { createDocument, getDocument, updateDocument } from "@/features/documents/documents.service.js";
-import type { CheckAnswerDto, CreateStoryDto, PassDto, StorySource, StoryStatus, UpdateStoryDto, WriteUpDto } from "./stories.schema.js";
+import { trackOf, type CheckAnswerDto, type CreateStoryDto, type PassDto, type StorySource, type StoryStatus, type StoryTrack, type UpdateStoryDto, type WriteUpDto } from "./stories.schema.js";
 
 /**
  * Daily system design stories. Each story is a Document (kind "story", body in db/jsons)
@@ -25,9 +25,9 @@ const flat = ({ document, ...story }: Awaited<ReturnType<typeof findStory>>) => 
   ...story,
 });
 
-export async function listStories(status?: StoryStatus, source: StorySource = "daily") {
+export async function listStories(status?: StoryStatus, source: StorySource = "daily", track?: StoryTrack) {
   const stories = await prisma.story.findMany({
-    where: { status, source, number: { not: null } },
+    where: { status, source, track, number: { not: null } },
     include: { document: true },
     orderBy: { number: "asc" },
   });
@@ -40,9 +40,9 @@ export async function getStory(number: number) {
 }
 
 /** The story to repeat: the oldest one not passed yet, not already in today's lesson; null = pick a new topic. */
-export async function nextRepeat(exclude: number[] = []) {
+export async function nextRepeat(exclude: number[] = [], track?: StoryTrack) {
   const story = await prisma.story.findFirst({
-    where: { status: { not: "passed" }, source: "daily", number: { notIn: exclude, not: null } },
+    where: { status: { not: "passed" }, source: "daily", track, number: { notIn: exclude, not: null } },
     include: { document: true },
     orderBy: { number: "asc" },
   });
@@ -64,6 +64,7 @@ export async function createStory(dto: CreateStoryDto) {
       takeaway: dto.takeaway,
       status: "skipped",
       shownCount: 1,
+      track: dto.track ?? trackOf(dto.category),
     },
   });
   await prisma.story.update({ where: { documentId: doc.id }, data: { lastShown: dto.date } });
@@ -77,7 +78,7 @@ export async function createStory(dto: CreateStoryDto) {
  * An HLD the student practised elsewhere: stored as a story (own source) that is already "written"
  * (the HLD is the write-up). Never repeated by the lessons; it counts for the HLD class only when its check passes.
  */
-export async function createOwnStory(dto: { date: string; title: string; takeaway: string; category: string; content: string }) {
+export async function createOwnStory(dto: { date: string; title: string; takeaway: string; category: string; content: string; track: StoryTrack }) {
   const last = await prisma.story.findFirst({ where: { number: { not: null } }, orderBy: { number: "desc" } });
   const number = (last?.number ?? 0) + 1;
   const doc = await createDocument({
@@ -86,7 +87,7 @@ export async function createOwnStory(dto: { date: string; title: string; takeawa
     title: dto.title,
     date: dto.date,
     content: dto.content,
-    story: { number, category: dto.category, takeaway: dto.takeaway, status: "written", shownCount: 0 },
+    story: { number, category: dto.category, takeaway: dto.takeaway, status: "written", shownCount: 0, track: dto.track },
   });
   await prisma.story.update({ where: { documentId: doc.id }, data: { source: "own", writtenAt: dto.date } });
   return number;
@@ -124,10 +125,10 @@ export async function appendToStory(number: number, markdown: string) {
 
 export async function updateStory(number: number, dto: UpdateStoryDto) {
   const story = await findStory(number);
-  const { category, takeaway, ...doc } = dto;
+  const { category, takeaway, track, ...doc } = dto;
   if (doc.title || doc.content) await updateDocument(story.documentId, doc);
-  if (category !== undefined || takeaway !== undefined) {
-    await prisma.story.update({ where: { documentId: story.documentId }, data: { category, takeaway } });
+  if (category !== undefined || takeaway !== undefined || track !== undefined) {
+    await prisma.story.update({ where: { documentId: story.documentId }, data: { category, takeaway, track } });
   }
   return getStory(number);
 }
@@ -188,9 +189,10 @@ export async function passCheck(number: number, dto: PassDto) {
 
 // ─── Backlog ──────────────────────────────────────────────────────────────────
 
-export const listIdeas = () => prisma.storyIdea.findMany({ where: { usedOn: null }, orderBy: { id: "asc" } });
+export const listIdeas = (track?: StoryTrack) => prisma.storyIdea.findMany({ where: { usedOn: null, track }, orderBy: { id: "asc" } });
 
-export const createIdea = (topic: string) => prisma.storyIdea.create({ data: { topic } });
+export const createIdea = (topic: string, track?: StoryTrack) =>
+  prisma.storyIdea.create({ data: { topic, track: track ?? trackOf(topic) } });
 
 export async function deleteIdea(id: number) {
   const idea = await prisma.storyIdea.findUnique({ where: { id } });
@@ -208,16 +210,16 @@ export async function logMarkdown(): Promise<string> {
     "",
     "> Generated from the prep app's database (GET /api/v1/stories/export.md). Do not edit: write through the API.",
     "",
-    "| # | Date | Topic | One-line takeaway | Status | Shown |",
-    "|---|---|---|---|---|---|",
+    "| # | Round | Date | Topic | One-line takeaway | Status | Shown |",
+    "|---|---|---|---|---|---|---|",
     ...stories.map(
       (s) =>
-        `| ${s.number} | ${s.date ?? "—"} | ${cell(s.title)} | ${cell(s.takeaway)} | ${s.status === "passed" ? "✅ passed" : s.status === "written" ? "✍️ written, check pending" : "⏳ skipped"} | ${s.shownCount} |`
+        `| ${s.number} | ${s.track === "fsd" ? "Frontend SD" : "HLD"} | ${s.date ?? "—"} | ${cell(s.title)} | ${cell(s.takeaway)} | ${s.status === "passed" ? "✅ passed" : s.status === "written" ? "✍️ written, check pending" : "⏳ skipped"} | ${s.shownCount} |`
     ),
     "",
     "## Backlog",
     "",
-    ...ideas.map((i) => `- (${i.id}) ${i.topic}`),
+    ...ideas.map((i) => `- (${i.id}) [${i.track === "fsd" ? "Frontend SD" : "HLD"}] ${i.topic}`),
     "",
   ].join("\n");
 }

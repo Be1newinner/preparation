@@ -13,7 +13,14 @@ export type StoryStatus = z.infer<typeof storyStatus>;
 export const storySource = z.enum(["daily", "own"]);
 export type StorySource = z.infer<typeof storySource>;
 
-export const listStoriesQuery = z.object({ status: storyStatus.optional(), source: storySource.optional() });
+/** hld = backend high-level design round · fsd = frontend system design round */
+export const storyTrack = z.enum(["hld", "fsd"]);
+export type StoryTrack = z.infer<typeof storyTrack>;
+
+/** No track given on a new story: a "Frontend …" category is the frontend round, everything else backend. */
+export const trackOf = (category?: string | null): StoryTrack => (/^\s*frontend/i.test(category ?? "") ? "fsd" : "hld");
+
+export const listStoriesQuery = z.object({ status: storyStatus.optional(), source: storySource.optional(), track: storyTrack.optional() });
 
 /** The oldest ⏳ skipped story, leaving out the ones today's lesson already uses. */
 export const nextRepeatQuery = z.object({
@@ -21,6 +28,7 @@ export const nextRepeatQuery = z.object({
     .string()
     .regex(/^\d+(,\d+)*$/, "Comma-separated story numbers")
     .optional(),
+  track: storyTrack.optional(), // only that round's stories; omit for either
 });
 
 export const createStoryBody = z
@@ -28,6 +36,7 @@ export const createStoryBody = z
     date: date, // the day it's first presented
     title: z.string().min(1), // "Twitter Home Timeline: Fan-out on Write vs Read"
     category: z.string().nullable().optional(), // "Backend HLD (feed systems)"
+    track: storyTrack.optional(), // default: from the category ("Frontend …" → fsd, else hld)
     takeaway: z.string().min(1), // one line, for the log
     content: z.string().min(1), // the full write-up in markdown: story, follow-ups, recall card
     ideaId: z.number().int().positive().optional(), // the backlog idea it comes from
@@ -72,6 +81,7 @@ export const updateStoryBody = z
   .object({
     title: z.string().min(1),
     category: z.string().nullable(),
+    track: storyTrack, // move it to the other round
     takeaway: z.string().min(1),
     content: z.string().min(1), // replaces the whole body
   })
@@ -85,10 +95,15 @@ export const ownHldBody = z
     title: z.string().trim().min(3).max(150),
     text: z.string().trim().min(300, "Give the HLD in detail (requirements, estimates, APIs, data model, components, trade-offs)").max(20_000),
     force: z.boolean().optional(), // true = carry on although a similar HLD already exists
+    track: storyTrack.optional(), // hld (default) = a backend HLD; fsd = a frontend system design
   })
   .openapi("OwnHld");
 
-export const createIdeaBody = z.object({ topic: z.string().min(1) }).openapi("CreateStoryIdea");
+export const listIdeasQuery = z.object({ track: storyTrack.optional() });
+
+export const createIdeaBody = z
+  .object({ topic: z.string().min(1), track: storyTrack.optional() }) // default: "Frontend: …" → fsd, else hld
+  .openapi("CreateStoryIdea");
 
 export type OwnHldDto = z.infer<typeof ownHldBody>;
 export type CreateStoryDto = z.infer<typeof createStoryBody>;

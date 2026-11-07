@@ -135,7 +135,8 @@ function SchedulerCard({ s }: { s: Scheduler }) {
 const trackTone = (over: boolean | null): Tone => (over === true ? "success" : over === false ? "warning" : "neutral");
 const trackLabel = (over: boolean | null) => (over === true ? "over: moves on" : over === false ? "open: carried" : "not started");
 
-/** What the next lesson waits for: DSA, LLD and HLD each move on only when the previous class is over. */
+/** What the next lesson waits for: DSA, LLD, HLD and frontend SD each move on only when the previous class is over. */
+const GATE_LABEL: Record<string, string> = { HLD: "HLD (backend)", SD: "Frontend SD" };
 function GateCard({ gate }: { gate: LessonGate }) {
   return (
     <Card>
@@ -154,7 +155,7 @@ function GateCard({ gate }: { gate: LessonGate }) {
         <Table>
           <TableBody>
             {gate.tracks.map((t) => (
-              <Row key={t.track} label={t.track}>
+              <Row key={t.track} label={GATE_LABEL[t.track] ?? t.track}>
                 <div className="flex flex-col gap-1">
                   <StatusBadge tone={trackTone(t.over)} className="w-fit">
                     {trackLabel(t.over)}

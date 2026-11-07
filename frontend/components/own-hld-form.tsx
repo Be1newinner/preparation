@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Loader2 } from "lucide-react";
-import type { OwnHldResult } from "@/lib/api";
+import type { OwnHldResult, StoryTrack } from "@/lib/api";
+import { ROUND } from "@/lib/rounds";
 import { submitOwnHld } from "@/app/hld/check/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,8 +15,9 @@ type Similar = Extract<OwnHldResult, { status: "similar" }>["similar"];
 const field =
   "w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60";
 
-/** HLD → HLD check → "Bring your own HLD": paste a design practised elsewhere, in detail. */
-export function OwnHldForm() {
+/** HLD → HLD check / System design → SD check: paste a design practised elsewhere, in detail. */
+export function OwnHldForm({ track }: { track: StoryTrack }) {
+  const r = ROUND[track];
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -26,20 +28,20 @@ export function OwnHldForm() {
   const send = (force: boolean) =>
     startTransition(async () => {
       setError(null);
-      const r = await submitOwnHld(title.trim(), text.trim(), force);
-      if (!r.ok) return setError(r.error);
-      if (r.result.status === "similar") return setSimilar(r.result.similar);
-      router.push(`/hld/check/${r.result.number}`);
+      const res = await submitOwnHld(title.trim(), text.trim(), force, track);
+      if (!res.ok) return setError(res.error);
+      if (res.result.status === "similar") return setSimilar(res.result.similar);
+      router.push(`${r.base}/check/${res.result.number}`);
     });
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Practised an HLD somewhere else?</CardTitle>
+        <CardTitle>Practised {track === "fsd" ? "a frontend design" : "an HLD"} somewhere else?</CardTitle>
         <CardDescription>
-          Write it here in detail: requirements, scale numbers, APIs, data model, components, the bottleneck, trade-offs. Claude checks the
-          titles for a similar one, finds the mistakes, writes the corrected HLD, then questions you on it. It counts as cleared for today only
-          if you pass; either way it is saved (database + markdown).
+          Write it here in detail: {r.bar}. Claude checks the titles for a similar one, finds the mistakes at the SDE-2 bar, writes the
+          corrected {r.design}, then questions you on it. It counts as cleared for today only if you pass; either way it is saved (database +
+          markdown).
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -57,8 +59,8 @@ export function OwnHldForm() {
               setTitle(e.target.value);
               setSimilar(null);
             }}
-            placeholder="Title, e.g. Design a rate limiter"
-            aria-label="HLD title"
+            placeholder={`Title, e.g. ${r.titleExample}`}
+            aria-label={`${r.design} title`}
             disabled={busy}
             maxLength={150}
             className={field}
@@ -66,8 +68,8 @@ export function OwnHldForm() {
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Your full HLD (markdown is fine)…"
-            aria-label="Your HLD"
+            placeholder={`Your full ${r.design} (markdown is fine)…`}
+            aria-label={`Your ${r.design}`}
             rows={12}
             disabled={busy}
             className={field}
@@ -79,7 +81,7 @@ export function OwnHldForm() {
                 {similar.map((s) => (
                   <li key={`${s.where}-${s.number}`}>
                     {s.where === "story" && s.number ? (
-                      <Link href={`/hld/check/${s.number}`} className="underline">
+                      <Link href={`${r.base}/check/${s.number}`} className="underline">
                         Story #{s.number} · {s.title}
                       </Link>
                     ) : (
@@ -97,7 +99,7 @@ export function OwnHldForm() {
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={busy || title.trim().length < 3 || text.trim().length < 300}>
               {busy && <Loader2 className="animate-spin" />}
-              {busy ? "Claude is reviewing it…" : "Review my HLD and start the check"}
+              {busy ? "Claude is reviewing it…" : `Review my ${r.design} and start the check`}
             </Button>
             <span className="text-xs text-muted-foreground">
               {busy ? "about 30–60 seconds" : text.trim().length < 300 ? `${text.trim().length}/300 characters minimum: give it in detail` : "Closed book from here on"}

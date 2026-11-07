@@ -5,7 +5,7 @@ import { PageHeader, StatCard, StatusBadge, type Tone } from "@/components/dashb
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-/** LLD and HLD have the same three pages (Tracker, Learnings, Plan), rendered from one set of components. */
+/** LLD, HLD and frontend SD have the same three pages (Tracker, Learnings, Plan), rendered from one set of components. */
 
 export const TRACK = {
   lld: {
@@ -16,13 +16,22 @@ export const TRACK = {
     guideKind: "lld",
   },
   hld: {
-    name: "HLD / system design",
+    name: "HLD / backend system design",
     unit: "system",
     units: "systems",
-    rep: "45-minute designs on paper: requirements → numbers → components → deep dive → trade-offs",
+    rep: "45-minute backend designs: requirements → numbers → APIs + data model → components → deep dive → trade-offs",
+    guideKind: "system-design",
+  },
+  fsd: {
+    name: "Frontend system design",
+    unit: "system",
+    units: "systems",
+    rep: "45-minute frontend designs (RADIO): requirements → component architecture + state → data model → API → optimizations",
     guideKind: "system-design",
   },
 } as const;
+
+const SHORT: Record<DesignKind, string> = { lld: "LLD", hld: "HLD", fsd: "frontend SD" };
 
 const STATUS: Record<DesignProblem["status"], { tone: Tone; label: string }> = {
   todo: { tone: "neutral", label: "to do" },
@@ -107,7 +116,7 @@ export async function DesignTracker({ kind }: { kind: DesignKind }) {
           <CardContent>
             {sessions.length === 0 ? (
               <EmptyState>
-                No {kind.toUpperCase()} sessions yet. They start in the week the plan schedules the first {t.unit}.
+                No {SHORT[kind]} sessions yet. They start in the week the plan schedules the first {t.unit}.
               </EmptyState>
             ) : (
               <Table>
@@ -189,7 +198,7 @@ export async function DesignLearnings({ kind }: { kind: DesignKind }) {
       />
       {learnings.length === 0 ? (
         <EmptyState>
-          No {kind.toUpperCase()} learnings yet. The first one gets written after your first reviewed {t.unit}.
+          No {SHORT[kind]} learnings yet. The first one gets written after your first reviewed {t.unit}.
         </EmptyState>
       ) : (
         <div className="flex flex-col gap-4">
@@ -262,7 +271,7 @@ export async function DesignPlan({ kind }: { kind: DesignKind }) {
                       <TableHead className="w-10">#</TableHead>
                       <TableHead>{t.unit === "build" ? "Build" : "System"}</TableHead>
                       <TableHead>What it tests</TableHead>
-                      <TableHead>Track</TableHead>
+                      <TableHead>{kind === "lld" ? "Track" : "Tier"}</TableHead>
                       <TableHead>Status</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -277,8 +286,10 @@ export async function DesignPlan({ kind }: { kind: DesignKind }) {
                         </TableCell>
                         <TableCell className="max-w-96 whitespace-normal text-sm">{p.testing}</TableCell>
                         <TableCell className="whitespace-nowrap">
-                          <StatusBadge>{p.track}</StatusBadge>
-                          {p.tier && <span className="ml-1 text-xs text-muted-foreground">{p.tier}</span>}
+                          {kind === "lld" && <StatusBadge>{p.track}</StatusBadge>}
+                          {p.tier && (
+                            <span className={kind === "lld" ? "ml-1 text-xs text-muted-foreground" : "text-sm"}>{p.tier}</span>
+                          )}
                         </TableCell>
                         <TableCell className="whitespace-nowrap">
                           <StatusBadge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</StatusBadge>

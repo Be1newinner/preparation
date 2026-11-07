@@ -27,7 +27,7 @@ const MIN_GAP_MS = 2 * 60_000;
 const FIRST_DELAY: [number, number] = [20_000, 60_000];
 const NEXT_DELAY: [number, number] = [3 * 60_000, 8 * 60_000];
 
-const KIND_LABEL = { dsa: "DSA", lld: "LLD", hld: "HLD", note: "Note" } as const;
+const KIND_LABEL = { dsa: "DSA", lld: "LLD", hld: "HLD", fsd: "Frontend SD", note: "Note" } as const;
 const between = ([a, b]: [number, number]) => a + Math.random() * (b - a);
 
 function store<T>(key: string, value?: T): T | null {

@@ -17,6 +17,7 @@ import {
   ListChecks,
   MoreHorizontal,
   Network,
+  PanelsTopLeft,
   ScrollText,
   Sun,
   Users,
@@ -46,6 +47,7 @@ const main: NavItem[] = [
   { href: "/dsa", title: "DSA", icon: ListChecks },
   { href: "/lld/tracker", title: "LLD", icon: Code },
   { href: "/hld/check", title: "HLD", icon: Network },
+  { href: "/fsd/check", title: "System design", icon: PanelsTopLeft },
 ];
 
 /** Rarely needed: reference lists, history, career docs and how the program runs itself. */

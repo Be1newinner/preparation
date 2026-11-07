@@ -2,7 +2,7 @@ import { askClaude } from "@/lib/claude.js";
 import { prisma } from "@/lib/db.js";
 import { listProblems } from "@/features/design/design.service.js";
 import { createOwnStory } from "./stories.service.js";
-import type { OwnHldDto } from "./stories.schema.js";
+import type { OwnHldDto, StoryTrack } from "./stories.schema.js";
 
 /**
  * "Bring your own HLD" (HLD → HLD check): the student practised a design somewhere else and writes it
@@ -37,16 +37,27 @@ const similarSchema = {
   required: ["similar"],
 };
 
-const REVIEW_SYSTEM = `You review a system design (HLD) that a full stack developer preparing for SDE-2 interviews (JS/TS, Indian product companies) practised elsewhere.
-Judge it at the SDE-2 bar: requirements and scale numbers, APIs, data model, the main components, the bottleneck and how it is fixed, failure cases, trade-offs.
+const BAR: Record<StoryTrack, string> = {
+  hld: `You review a BACKEND system design (HLD) that a full stack developer preparing for SDE-2 interviews (JS/TS, Indian product companies) practised elsewhere.
+Judge it at the SDE-2 backend bar: requirements and scale numbers, APIs, data model, the main components (DB, cache, queue choices with a reason), the bottleneck and how it is fixed, failure cases (retries, idempotency, a node dying), trade-offs. Not expected at SDE-2: multi-region consistency, consensus internals, Kubernetes.`,
+  fsd: `You review a FRONTEND system design that a full stack developer preparing for SDE-2 interviews (JS/TS, React, Indian product companies) practised elsewhere.
+Judge it at the SDE-2 frontend bar (RADIO): Requirements (what the user sees and does, devices, network, scale of the data on screen), Architecture (component tree, where each piece of state lives: server cache vs UI state vs URL, rendering strategy CSR/SSR), Data model (client entities, normalisation, cache keys), Interface (client-server API: pagination cursor, REST vs WebSocket/SSE/polling, payloads, loading and error states), Optimizations (Core Web Vitals, bundle size, virtualization, caching, request cancellation, accessibility, offline and retries). Do not mark it down for missing backend scale (sharding, replication): that is the HLD round.`,
+};
+
+const REVIEW_SYSTEM = (track: StoryTrack) => `${BAR[track]}
 Be specific and honest. A mistake is something wrong or missing that an interviewer would probe; say what is wrong, why, and the fix. Do not pad with praise or invent mistakes.
 Then write the corrected HLD in markdown, in the student's own structure where possible, keeping what is right and fixing what is wrong. Where a company's real internals are not public, say it is a common approach.
 Finally ask the FIRST question of an oral check about THIS design (not a generic one): aim it at its weakest decision. Never put the answer in the question and never offer choices.`;
 
+const CATEGORY_HINT: Record<StoryTrack, string> = {
+  hld: 'e.g. "Backend HLD (feed systems)"',
+  fsd: 'Must start with "Frontend system design", e.g. "Frontend system design (infinite feed, virtualization)"',
+};
+
 const reviewSchema = {
   type: "object",
   properties: {
-    category: { type: "string", description: 'e.g. "Backend HLD (feed systems)"' },
+    category: { type: "string" },
     takeaway: { type: "string", description: "One line: the core idea of this design" },
     verdict: { type: "string", description: "2-3 lines: overall quality at the SDE-2 bar" },
     mistakes: {
@@ -76,11 +87,11 @@ export type OwnHldResult =
   | { status: "similar"; similar: { number: number | null; title: string; why: string; where: "story" | "plan" }[] }
   | { status: "created"; number: number };
 
-/** Titles only: past stories and the HLD plan. Nothing else is read. */
-async function knownTitles() {
+/** Titles only: that round's past stories and its plan. Nothing else is read. */
+async function knownTitles(track: StoryTrack) {
   const [stories, plan] = await Promise.all([
-    prisma.story.findMany({ where: { number: { not: null } }, select: { number: true, document: { select: { title: true } } }, orderBy: { number: "asc" } }),
-    listProblems("hld"),
+    prisma.story.findMany({ where: { number: { not: null }, track }, select: { number: true, document: { select: { title: true } } }, orderBy: { number: "asc" } }),
+    listProblems(track),
   ]);
   return [
     ...stories.map((s) => ({ number: s.number, title: s.document.title, where: "story" as const })),
@@ -89,8 +100,9 @@ async function knownTitles() {
 }
 
 export async function submitOwnHld(dto: OwnHldDto): Promise<OwnHldResult> {
+  const track = dto.track ?? "hld";
   if (!dto.force) {
-    const known = await knownTitles();
+    const known = await knownTitles(track);
     const r = await askClaude<{ similar: { index: number; why: string }[] }>(
       `# New HLD title\n${dto.title}\n\n# Titles already in the app\n${known.map((k, i) => `${i}. ${k.title}`).join("\n")}`,
       similarSchema,
@@ -100,17 +112,18 @@ export async function submitOwnHld(dto: OwnHldDto): Promise<OwnHldResult> {
     if (similar.length) return { status: "similar", similar };
   }
 
-  const review = await askClaude<Review>(`# Title\n${dto.title}\n\n# The student's HLD (their words)\n\n${dto.text}`, reviewSchema, REVIEW_SYSTEM);
+  const schema = { ...reviewSchema, properties: { ...reviewSchema.properties, category: { type: "string", description: CATEGORY_HINT[track] } } };
+  const review = await askClaude<Review>(`# Title\n${dto.title}\n\n# The student's design (their words)\n\n${dto.text}`, schema, REVIEW_SYSTEM(track));
 
   const date = today();
   const content = [
     `# ${dto.title}`,
     "",
-    `**Category:** ${review.category} · **Source:** my own HLD, practised elsewhere (${date})`,
+    `**Category:** ${review.category} · **Source:** my own ${track === "fsd" ? "frontend design" : "HLD"}, practised elsewhere (${date})`,
     "",
     `**Takeaway:** ${review.takeaway}`,
     "",
-    `## 📝 My HLD (as submitted)`,
+    `## 📝 My ${track === "fsd" ? "design" : "HLD"} (as submitted)`,
     "",
     dto.text,
     "",
@@ -122,12 +135,12 @@ export async function submitOwnHld(dto: OwnHldDto): Promise<OwnHldResult> {
       ? review.mistakes.flatMap((m, i) => [`${i + 1}. **${m.mistake}**`, `   - *Why it matters:* ${m.why}`, `   - *Fix:* ${m.fix}`])
       : ["No real mistakes found."]),
     "",
-    `## ✅ Corrected HLD`,
+    `## ✅ Corrected ${track === "fsd" ? "design" : "HLD"}`,
     "",
     review.correctedMd,
   ].join("\n");
 
-  const number = await createOwnStory({ date, title: dto.title, takeaway: review.takeaway, category: review.category, content });
+  const number = await createOwnStory({ date, title: dto.title, takeaway: review.takeaway, category: review.category, content, track });
   const story = await prisma.story.findUniqueOrThrow({ where: { number } });
   await prisma.storyCheck.create({ data: { storyId: story.documentId, date, question: review.question, answer: "", grade: "pending" } });
   return { status: "created", number };

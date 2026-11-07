@@ -32,6 +32,7 @@ export const storyFields = z
     takeaway: z.string().nullable().optional(),
     status: z.enum(["skipped", "written", "passed", "open"]).optional(),
     shownCount: z.number().int().nonnegative().optional(),
+    track: z.enum(["hld", "fsd"]).optional(), // hld = backend HLD, fsd = frontend system design
   })
   .openapi("StoryFields");
 
@@ -45,6 +46,7 @@ export const listDocumentsQuery = z.object({
   kind: z.enum(kinds).optional(),
   q: z.string().optional(), // title contains
   status: z.enum(["skipped", "written", "passed", "open"]).optional(), // stories only
+  track: z.enum(["hld", "fsd"]).optional(), // stories only: backend HLD or frontend system design
   limit: z.coerce.number().int().positive().max(500).optional(),
 });
 

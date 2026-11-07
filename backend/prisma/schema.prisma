@@ -79,6 +79,7 @@ model Story {
   writtenAt  String? // YYYY-MM-DD the student's write-up was added
   passedAt   String? // YYYY-MM-DD Claude was satisfied with every answer of the HLD check
   source     String   @default("daily") // daily (the app's story) | own (an HLD the student practised elsewhere and brought in)
+  track      String   @default("hld") // hld (backend high-level design) | fsd (frontend system design)
   checks     StoryCheck[]
 }
 
@@ -104,6 +105,7 @@ model StoryIdea {
   topic     String // e.g. "WhatsApp message delivery and ordering (ack states, offline queue)"
   usedOn    String? // YYYY-MM-DD it became a story; null = still in the backlog
   storyId   String? // the Document it became
+  track     String   @default("hld") // hld | fsd, as on Story
   createdAt DateTime @default(now())
 }
 
@@ -403,14 +405,14 @@ model TeamChange {
 }
 
 // ─── LLD & HLD (design rounds) ────────────────────────────────────────────────
-// One model for both tracks (kind = lld | hld). Replaces the tables in
+// One model for the three tracks (kind = lld | hld | fsd; fsd = frontend system design). Replaces the tables in
 // interviews/system-design/{lld,hld}/*.md, schedule.md and lld/progress-tracker.md.
 
 /// Plan: one build (LLD, 90-min machine coding) or system (HLD, 45-min design).
 model DesignProblem {
   id          Int             @id @default(autoincrement())
-  kind        String // lld | hld
-  number      Int // # in the plan; LLD 1–22, HLD 1–15
+  kind        String // lld | hld | fsd
+  number      Int // # in the plan: LLD builds, HLD (backend) systems, FSD (frontend) systems
   name        String
   track       String // backend | frontend
   tier        String? // HLD: core | extend; LLD: warm-up | common | …
@@ -427,7 +429,7 @@ model DesignProblem {
 /// Tracker: one practice session (an LLD module on a day, an HLD design attempt).
 model DesignSession {
   id          Int            @id @default(autoincrement())
-  kind        String // lld | hld
+  kind        String // lld | hld | fsd
   number      Int // running # per kind
   date        String // YYYY-MM-DD the session was assigned for
   dateNote    String? // e.g. "built 10-18"
@@ -450,7 +452,7 @@ model DesignSession {
 
 /// Learnings: a recurring mistake in design rounds, as a table row.
 model DesignLearning {
-  kind        String // lld | hld
+  kind        String // lld | hld | fsd
   number      Int // §
   mistake     String // markdown
   seenIn      String // where it happened (markdown)

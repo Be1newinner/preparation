@@ -11,7 +11,8 @@ don't recreate them.
 | DSA learnings | `/api/v1/dsa/learnings` | `interviews/dsa/learnings.md` |
 | DSA plan: weeks, day themes + focus notes, problems | `/api/v1/dsa/plan` | `interviews/dsa/week-*.md` (still the source for new weeks: `pnpm --dir backend db:import-dsa-plan`) |
 | LLD: plan (22 builds), tracker (sessions), learnings | `/api/v1/design/lld/*` | `lld/progress-tracker.md`, `interviews/system-design/lld/*-builds.md` |
-| HLD: plan (15 systems), tracker (sessions), learnings | `/api/v1/design/hld/*` | `interviews/system-design/hld/*.md`, `schedule.md` |
+| HLD (backend): plan (14 systems), tracker (sessions), learnings | `/api/v1/design/hld/*` | `interviews/system-design/hld/*.md`, `schedule.md` |
+| Frontend system design: plan (12 systems), tracker (sessions), learnings (a separate round from HLD, since 2026-11-01) | `/api/v1/design/fsd/*` | the frontend rows of the old HLD plan |
 | Spaced review queue (Leitner cards) | `/api/v1/review/*` | `interviews/plan/review-queue.md` |
 | Evening check-ins | `/api/v1/check-ins/*` | the "🌙 Tonight's check-in" section of a lesson |
 | Daily lessons | `/api/v1/documents/lessons/*` (see Documents) | `interviews/days/*.md`, `today.md` |
@@ -109,9 +110,9 @@ yet: `POST /api/v1/dsa/weeks` `{ "week": 3, "title": "…" }`, then `POST /api/v
 - **New kind of mistake:** `POST /api/v1/dsa/learnings` `{ "title": "…", "bodyMd": "### The Mistake\n…\n### Why It Happened (inferred)\n…\n### The Rule\n…\n### How I Overcame It\n…", "lcRefs": [16] }`.
 - **Repeat of an existing lesson:** `PATCH /api/v1/dsa/learnings/<n>` `{ "repeated": true, "appendMd": "### ⚠️ Pattern repeated (2nd time, LC 53 re-solve 1, 2026-10-25): …", "lcRefs": [53] }` (`repeated` bumps `repeatCount`; `lcRefs` are merged).
 
-## LLD and HLD (`/api/v1/design/<kind>/…`, kind = `lld` | `hld`)
+## LLD, HLD and frontend SD (`/api/v1/design/<kind>/…`, kind = `lld` | `hld` | `fsd`)
 
-Both tracks have the same three parts: **plan** (problems: LLD builds #1–22, HLD systems #1–15),
+The three tracks have the same three parts: **plan** (problems: LLD builds #1–22, HLD backend systems #1–14, frontend SD systems #1–12),
 **tracker** (sessions, one per practice: an LLD module on a day, an HLD design attempt) and
 **learnings** (recurring mistakes as rows: mistake → seen in → the rule).
 
@@ -134,6 +135,8 @@ Verdicts: `interview-ready` (✅ works, edge cases, extensible, clean names) · 
 ## Daily system design stories (`/api/v1/stories`)
 
 The app does the bookkeeping: numbering, +1 shown, the `## ✍️ My write-up` heading, status.
+
+Every story (and backlog idea) belongs to one round: **`track: "hld"`** (backend high-level design, dashboard HLD → HLD check, `/hld/check/<n>`) or **`track: "fsd"`** (frontend system design, dashboard System design → SD check, `/fsd/check/<n>`). The check grades each round on its own rubric (backend: scale, data, failure; frontend: RADIO). Numbers are shared across both. Filter any list with `track=`: `GET /stories?track=fsd`, `GET /stories/next-repeat?track=hld`, `GET /stories/ideas?track=fsd`, `GET /documents?kind=story&track=fsd`. Set it on `POST /stories` and `POST /stories/ideas` (if left out: a category / topic starting with "Frontend" → `fsd`, else `hld`), on `POST /stories/own` (default `hld`), or move a story with `PATCH /stories/<n>` `{ "track" }`. The lesson gate has separate tracks `HLD` and `SD`.
 
 | Need | Call |
 |---|---|
@@ -172,6 +175,8 @@ problems in plan order. A new week's file (`interviews/dsa/week-NN-*.md`) is imp
 | Put a card on hold / edit it | `PATCH /api/v1/review/cards/Q12` `{ "holdNote": "until LC 205 is solved", "nextDue": null }` |
 | Dashboard practice (Practise recall page): Claude grades a typed answer against the card's notes, then records it like `/results` with `source: "dashboard practice"`; the typed `answer` and `feedback` are kept on the result row | `POST /api/v1/review/cards/Q12/grade` `{ "answer": "…" }` |
 | Today's dashboard practice: cards graded today and the daily goal (10) | `GET /api/v1/review/practice` |
+
+**Due never piles up:** once a day (first review call of the day) the API moves every card whose due day passed unanswered, same box, to the first day from today with room; a day holds at most 10 cards (marker `review.last-rollover`). So `?due=<today>` is today's whole deck, never a backlog.
 
 Cards graded on the dashboard already moved box that day: a quiz or warm-up should pick cards still due (`?due=`), not re-grade those. Their answers and feedback (`GET /api/v1/review/cards/Q12` → `results`) show what the student got wrong.
 | "Last processed check-in" marker | `GET` / `PUT /api/v1/review/state/review.last-processed-check-in` `{ "value": "2026-10-28 (…)" }` |

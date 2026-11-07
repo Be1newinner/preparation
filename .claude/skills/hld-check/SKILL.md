@@ -5,7 +5,9 @@ description: Oral HLD check for a system design story. Claude asks questions one
 
 # HLD Check
 
-> **The student does this in the dashboard** (HLD → HLD check, `http://localhost:9121/hld/check/<n>`; the backend runs the same rules through `backend/src/features/stories/hld-check.service.ts`). Point them there. Use this skill only if they explicitly ask for it here or the app is down.
+> **The student does this in the dashboard** (HLD → HLD check, `http://localhost:9121/hld/check/<n>` for a backend story; System design → SD check, `http://localhost:9121/fsd/check/<n>` for a frontend one; the backend runs the same rules through `backend/src/features/stories/hld-check.service.ts`). Point them there. Use this skill only if they explicitly ask for it here or the app is down.
+
+**Two rounds (2026-11-01):** every story has a `track`. `hld` = backend high-level design: grade on requirements with numbers, APIs, data model, components, the bottleneck, failure, trade-offs. `fsd` = frontend system design: grade on RADIO (what the user does and the constraint that breaks the naive UI, component tree and where state lives, client-server API and transport, optimizations with a number, a11y, offline, races), **not** on backend scale. Use the matching gate track (`HLD` or `SD`) below.
 
 **Student rule (2026-10-28):** an HLD story is completed only after the student has answered Claude's questions and **Claude is satisfied**. A write-up alone isn't enough. This skill is the only way a story gets that status. The nightly team cannot edit it (it lives in `.claude/`).
 
@@ -16,7 +18,7 @@ API: `http://127.0.0.1:9120/api/v1` (see `.claude/prep-api.md`; if `/health` fai
 ## 1. Pick the story
 
 - An argument (`/hld-check 3`) → that story.
-- Otherwise, the HLD class the next lesson waits for: `GET /scheduler/gate?date=<tomorrow>`, the HLD track's `open` stories, oldest number first. If none are open: `GET /stories/next-repeat`.
+- Otherwise, the class the next lesson waits for: `GET /scheduler/gate?date=<tomorrow>`, the `HLD` track's `open` stories (or `SD` if they asked for frontend), oldest number first. If none are open: `GET /stories/next-repeat?track=hld` (or `fsd`).
 - Already `passed` → say so and offer the next open one.
 - Read the story (`GET /stories/<n>`): its situation, fix, trade-offs, follow-up questions and answers, recall card. Also check `GET /stories/<n>/checks` for earlier sessions: re-ask what was weak, don't repeat what was solid.
 
@@ -34,7 +36,7 @@ Cover these, in this order, adapting to the story:
 1. **The mechanism:** what breaks and why, with the number that makes it break.
 2. **The fix and why it works:** the key idea, said as an invariant or a flow.
 3. **A trade-off:** what the fix costs and when you'd choose differently.
-4. **An interviewer follow-up:** from the story's follow-ups, or a "now the load is 10×" / "this component dies" variation.
+4. **An interviewer follow-up:** from the story's follow-ups, or a "now the load is 10×" / "this component dies" variation (frontend: "10,000 items on a slow phone" / "the network drops mid-action" / "a screen-reader user").
 5. (If 1–4 were shaky) **say it like in the interview:** a 2–3 sentence answer to the opening prompt.
 
 ## 4. Grade every answer, then record it

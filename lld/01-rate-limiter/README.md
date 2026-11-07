@@ -18,6 +18,7 @@
 | 1 (carried) | 2026-10-26 | Same module: run the demo as-is and log the first error line, then the 4 done-when labels, then the seam | Carry-over | ⬜ not attempted → 10-27 | 30 min planned |
 | 1 (core step) | 2026-10-27 | Same module, smallest runnable step (D20): `node demo.ts` prints one result line, no error | Carry-over | ⬜ not attempted → 10-28 | 20 min planned |
 | 1 (core step) | 2026-10-28 | Same step as 10-27 (optional block on a re-entry day) | Carry-over | ⬜ pending | 20 min planned |
+| 1 (core step) | 2026-11-02, 2026-11-03, 2026-11-04, 2026-11-07 | Same step, same session row (one class at a time): 5-min run step first (D24 → from 11-07 D28: run it and paste the output into the `/dsa-teacher` chat, question-only), then fix until one result line prints. Lesson builder checked 11-01 23:00, 11-03 19:00, 11-04 15:00 and 11-07 12:00: still stops at the first import in `src/db.ts` (source files unchanged since 10-28) | Carry-over | ⬜ pending | 30 min planned (25 on 11-07) |
 
 ## Design (as built, module 1, attempt 2)
 - Entities: none. Per-client state is a plain object `memory: { [clientId]: number[] }` (a log of up to 5 request timestamps, oldest first) in `src/db.ts`.
