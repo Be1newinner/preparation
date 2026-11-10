@@ -15,7 +15,8 @@ export const chatRouter = Router();
  *
  * POST /stream          → { message, sessionId?, page? }: runs the Claude CLI in the project and
  *                         streams server-sent events: session · text · tool · done | error
- * GET  /sessions        → recent chats
+ * GET  /sessions        → recent chats; ?page=/dsa/543 = only the chats started on that page.
+ *                         Also deletes chats unused for 3 months or past a page's 10 newest
  * GET  /sessions/:id    → one chat's messages
  * GET  /account         → the two Claude logins (id, email) and the one the dashboard uses
  * POST /account         → { account: "main" | "gsb" }: use that login from the next call on
@@ -53,7 +54,13 @@ chatRouter.post(
   }
 );
 
-chatRouter.get("/sessions", asyncHandler(async (_req, res) => void sendSuccess(res, await service.listSessions(), "Chats")));
+chatRouter.get(
+  "/sessions",
+  asyncHandler(async (req: Request, res: Response) => {
+    const page = typeof req.query.page === "string" ? req.query.page : undefined;
+    sendSuccess(res, await service.listSessions(page), "Chats");
+  })
+);
 chatRouter.get(
   "/sessions/:id",
   validate({ params: sessionParams }),
@@ -76,7 +83,7 @@ chatRouter.post(
 const tags = ["Chat"];
 const any = z.any();
 registry.registerPath({ method: "post", path: "/api/v1/chat/stream", tags, summary: "Send a message (server-sent events)", request: { body: jsonBody(sendBody) }, responses: { 200: { description: "text/event-stream" } } });
-registry.registerPath({ method: "get", path: "/api/v1/chat/sessions", tags, summary: "Recent chats", responses: { 200: successResponse(any, "Chats") } });
+registry.registerPath({ method: "get", path: "/api/v1/chat/sessions", tags, summary: "Recent chats (optionally of one page); prunes old ones", request: { query: z.object({ page: z.string().optional() }) }, responses: { 200: successResponse(any, "Chats") } });
 registry.registerPath({ method: "get", path: "/api/v1/chat/sessions/{id}", tags, summary: "One chat", request: { params: sessionParams }, responses: { 200: successResponse(any, "Chat"), 404: errorResponse("Not found") } });
 registry.registerPath({ method: "get", path: "/api/v1/chat/account", tags, summary: "The Claude logins and the one in use", responses: { 200: successResponse(any, "Claude accounts") } });
 registry.registerPath({ method: "post", path: "/api/v1/chat/account", tags, summary: "Choose the Claude login", request: { body: jsonBody(accountBody) }, responses: { 200: successResponse(any, "Claude account set") } });

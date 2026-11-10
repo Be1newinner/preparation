@@ -282,7 +282,8 @@ export const api = {
   kinds: () => get<Kind[]>("/documents/kinds"),
   reviewCards: () => get<ReviewCard[]>("/review/cards"),
   practice: () => get<PracticeProgress>("/review/practice"),
-  chats: () => get<ChatSummary[]>("/chat/sessions"),
+  /** With `page` (a dashboard path), only the chats started on that page */
+  chats: (page?: string) => get<ChatSummary[]>(`/chat/sessions${page ? `?page=${encodeURIComponent(page)}` : ""}`),
   claudeAccounts: () => get<ClaudeAccounts>("/chat/account"),
   chat: (id: string) => get<ChatSummary & { messages: ChatMessage[]; running: boolean }>(`/chat/sessions/${encodeURIComponent(id)}`),
   teamInbox: () => get<TeamInboxItem[]>("/team/inbox"),

@@ -170,8 +170,40 @@ export async function runChat(
   emit({ type: "done", text: reply, costUsd: f.costUsd });
 }
 
-export const listSessions = () =>
-  prisma.chatSession.findMany({ orderBy: { updatedAt: "desc" }, take: 30, select: { id: true, title: true, updatedAt: true } });
+const KEEP_PER_PAGE = 10;
+const KEEP_MONTHS = 3;
+
+/**
+ * Deletes old chats and returns the ones kept, newest first. A chat belongs to the page its
+ * first message was sent from. Kept: each page's 10 newest chats, if used in the last 3 months.
+ */
+async function pruneSessions() {
+  const all = await prisma.chatSession.findMany({
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, title: true, updatedAt: true, messages: { orderBy: { id: "asc" }, take: 1, select: { page: true } } },
+  });
+  const cutoff = new Date();
+  cutoff.setMonth(cutoff.getMonth() - KEEP_MONTHS);
+  const perPage = new Map<string | null, number>();
+  const kept: { id: string; title: string; updatedAt: Date; page: string | null }[] = [];
+  const drop: string[] = [];
+  for (const { messages, ...s } of all) {
+    const page = messages[0]?.page ?? null;
+    const n = (perPage.get(page) ?? 0) + 1;
+    perPage.set(page, n);
+    // A chat that is being answered right now stays
+    if ((n > KEEP_PER_PAGE || s.updatedAt < cutoff) && !running.has(s.id)) drop.push(s.id);
+    else kept.push({ ...s, page });
+  }
+  if (drop.length) await prisma.chatSession.deleteMany({ where: { id: { in: drop } } });
+  return kept;
+}
+
+/** Recent chats, newest first; with `page`, only the chats started on that dashboard page. */
+export async function listSessions(page?: string) {
+  const kept = await pruneSessions();
+  return page === undefined ? kept : kept.filter((s) => s.page === page);
+}
 
 export async function getSession(id: string) {
   const s = await prisma.chatSession.findUnique({ where: { id }, include: { messages: { orderBy: { id: "asc" } } } });

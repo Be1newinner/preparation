@@ -11,6 +11,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -181,20 +182,22 @@ export function AiChat() {
             <div className="flex gap-1">
               <DropdownMenu
                 onOpenChange={(o) => {
-                  if (o) void listChats().then(setHistory);
+                  if (o) void listChats(pathname).then(setHistory);
                 }}
               >
-                <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Recent chats" disabled={busy} />}>
+                <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Recent chats on this page" disabled={busy} />}>
                   <History />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-72">
-                  <DropdownMenuLabel>Recent chats</DropdownMenuLabel>
-                  {history.length === 0 && <DropdownMenuItem disabled>No chats yet</DropdownMenuItem>}
-                  {history.map((c) => (
-                    <DropdownMenuItem key={c.id} onClick={() => void openChat(c.id)}>
-                      <span className="truncate">{c.title}</span>
-                    </DropdownMenuItem>
-                  ))}
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Recent chats on this page</DropdownMenuLabel>
+                    {history.length === 0 && <DropdownMenuItem disabled>No chats on this page yet</DropdownMenuItem>}
+                    {history.map((c) => (
+                      <DropdownMenuItem key={c.id} onClick={() => void openChat(c.id)}>
+                        <span className="truncate">{c.title}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
               <Button variant="ghost" size="icon-sm" aria-label="New chat" disabled={busy}

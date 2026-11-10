@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { api, ApiError, post, type ChatMessage, type ChatSummary, type ClaudeAccounts } from "@/lib/api";
 import { todayIso } from "@/lib/dates";
 
-/** The "Ask Claude" panel's history: recent chats, and one chat's messages (null = gone). */
-export async function listChats(): Promise<ChatSummary[]> {
-  return api.chats().catch(() => []);
+/** The "Ask Claude" panel's history: the chats started on one page, and one chat's messages (null = gone). */
+export async function listChats(page: string): Promise<ChatSummary[]> {
+  return api.chats(page).catch(() => []);
 }
 
 export async function loadChat(id: string): Promise<ChatMessage[] | null> {

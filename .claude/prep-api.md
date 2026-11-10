@@ -265,4 +265,4 @@ The header's **Ask Claude** button opens a right-side panel that runs the Claude
 | Need | Call |
 |---|---|
 | Send a message (server-sent events: `session`, `text`, `tool`, `done` \| `error`) | `POST /chat/stream` `{ "message", "sessionId"?, "page"? }` |
-| Recent chats / one chat | `GET /chat/sessions` / `GET /chat/sessions/<id>` |
+| Recent chats (`?page=/dsa/543` = started on that page; the call also deletes chats unused for 3 months or past a page's 10 newest) / one chat | `GET /chat/sessions` / `GET /chat/sessions/<id>` |
