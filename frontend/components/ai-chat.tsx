@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, History, Loader2, Plus, Sparkles, Square, Wrench } from "lucide-react";
+import { ArrowUp, History, Loader2, Plus, Sparkles, Square, Wrench, X } from "lucide-react";
 import type { ChatSummary } from "@/lib/api";
 import { listChats, loadChat, refreshPages } from "@/app/actions";
 import { Markdown } from "@/components/markdown";
@@ -44,6 +44,18 @@ const storage = {
   },
 };
 
+/**
+ * What the page behind the panel is about, e.g. "LC 567 · Permutation in String", read from the
+ * page's own heading (the panel is portalled outside <main>). Null on the home page.
+ */
+function pageLabel(pathname: string): string | null {
+  if (pathname === "/") return null;
+  const h1 = document.querySelector("main h1");
+  // Join the heading's parts (the "LC 567" badge, the title…) so they don't run together
+  const parts = h1 ? Array.from(h1.childNodes, (n) => n.textContent?.trim() ?? "").filter(Boolean) : [];
+  return parts.join(" · ") || pathname;
+}
+
 const STARTERS = [
   "Here's my solution for today's DSA problem: ",
   "Check my answer to the HLD question: ",
@@ -64,6 +76,8 @@ export function AiChat() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<ChatSummary[]>([]);
+  // The page the chat was opened on; it heads the first message of a new chat
+  const [context, setContext] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -86,6 +100,7 @@ export function AiChat() {
   const onOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) return;
+    setContext(pageLabel(pathname));
     // First open: the last conversation comes back
     if (!loadedRef.current) {
       loadedRef.current = true;
@@ -99,8 +114,9 @@ export function AiChat() {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [turns]);
 
-  const send = async (text: string) => {
-    if (!text.trim() || busy) return;
+  const send = async (typed: string) => {
+    if (!typed.trim() || busy) return;
+    const text = turns.length === 0 && context ? `Page: ${context}\n\n${typed}` : typed;
     setError(null);
     setInput("");
     setBusy(true);
@@ -181,7 +197,12 @@ export function AiChat() {
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Button variant="ghost" size="icon-sm" aria-label="New chat" disabled={busy} onClick={() => void openChat(null)}>
+              <Button variant="ghost" size="icon-sm" aria-label="New chat" disabled={busy}
+                onClick={() => {
+                  setContext(pageLabel(pathname));
+                  void openChat(null);
+                }}
+              >
                 <Plus />
               </Button>
             </div>
@@ -252,24 +273,49 @@ export function AiChat() {
           <label htmlFor="ai-chat-input" className="sr-only">
             Message Claude
           </label>
-          <textarea
-            ref={inputRef}
-            id="ai-chat-input"
-            name="message"
-            autoComplete="off"
-            rows={3}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              // Enter sends, Shift + Enter is a new line
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void send(input);
-              }
-            }}
-            placeholder="Your answer or question… (Enter to send, Shift + Enter for a new line)"
-            className="max-h-48 min-h-16 flex-1 resize-y rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          />
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            {turns.length === 0 && context && (
+              <span className="flex min-w-0 items-center gap-1 self-start rounded-md bg-muted py-0.5 pr-1 pl-2 text-xs text-muted-foreground">
+                <span className="truncate">Page: {context}</span>
+                <button
+                  type="button"
+                  aria-label="Don't include the page"
+                  onClick={() => setContext(null)}
+                  className="rounded p-0.5 hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <X className="size-3" aria-hidden="true" />
+                </button>
+              </span>
+            )}
+            <textarea
+              ref={inputRef}
+              id="ai-chat-input"
+              name="message"
+              autoComplete="off"
+              rows={3}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                // Enter alone sends; Shift + Enter and Alt + Enter are a new line
+                if (e.altKey) {
+                  // Browsers don't type a newline for Alt + Enter: insert it (keeps undo working)
+                  e.preventDefault();
+                  const el = e.currentTarget;
+                  if (!document.execCommand("insertText", false, "\n")) {
+                    const { selectionStart: s, selectionEnd: end } = el;
+                    setInput(el.value.slice(0, s) + "\n" + el.value.slice(end));
+                    requestAnimationFrame(() => el.setSelectionRange(s + 1, s + 1));
+                  }
+                } else if (!e.shiftKey && !e.ctrlKey && !e.metaKey) {
+                  e.preventDefault();
+                  void send(input);
+                }
+              }}
+              placeholder="Your answer or question… (Enter to send, Shift/Alt + Enter for a new line)"
+              className="max-h-48 min-h-16 w-full resize-y rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            />
+          </div>
           {busy ? (
             <Button type="button" size="icon" variant="outline" aria-label="Stop" onClick={() => abortRef.current?.abort()}>
               <Square />

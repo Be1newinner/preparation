@@ -184,6 +184,12 @@ export interface ChatMessage {
   createdAt: string;
 }
 
+/** The Claude logins on this machine and the one the dashboard uses ("main" = ~/.claude, "gsb" = ~/.gsb). */
+export interface ClaudeAccounts {
+  current: "main" | "gsb";
+  accounts: { id: "main" | "gsb"; email: string | null }[];
+}
+
 export interface ChatSummary {
   id: string;
   title: string;
@@ -277,6 +283,7 @@ export const api = {
   reviewCards: () => get<ReviewCard[]>("/review/cards"),
   practice: () => get<PracticeProgress>("/review/practice"),
   chats: () => get<ChatSummary[]>("/chat/sessions"),
+  claudeAccounts: () => get<ClaudeAccounts>("/chat/account"),
   chat: (id: string) => get<ChatSummary & { messages: ChatMessage[]; running: boolean }>(`/chat/sessions/${encodeURIComponent(id)}`),
   teamInbox: () => get<TeamInboxItem[]>("/team/inbox"),
   teamDecisions: () => get<TeamDecision[]>("/team/decisions"),

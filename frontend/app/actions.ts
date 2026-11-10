@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { api, ApiError, post, type ChatMessage, type ChatSummary } from "@/lib/api";
+import { api, ApiError, post, type ChatMessage, type ChatSummary, type ClaudeAccounts } from "@/lib/api";
 import { todayIso } from "@/lib/dates";
 
 /** The "Ask Claude" panel's history: recent chats, and one chat's messages (null = gone). */
@@ -16,6 +16,15 @@ export async function loadChat(id: string): Promise<ChatMessage[] | null> {
     if (e instanceof ApiError && e.status === 404) return null;
     throw e;
   }
+}
+
+/** The header's account menu: the Claude logins (null = backend down), and choosing one. */
+export async function loadClaudeAccounts(): Promise<ClaudeAccounts | null> {
+  return api.claudeAccounts().catch(() => null);
+}
+
+export async function chooseClaudeAccount(account: ClaudeAccounts["current"]): Promise<ClaudeAccounts> {
+  return post<ClaudeAccounts>("/chat/account", { account });
 }
 
 /** After Claude recorded something, the pages behind the panel show it. */

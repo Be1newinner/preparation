@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { env } from "@/config/env.js";
+import { bringSession, claudeEnv, getClaudeAccount } from "@/lib/claude.js";
 import { prisma } from "@/lib/db.js";
 import { AppError } from "@/middlewares/errorHandler.js";
 
@@ -75,9 +76,14 @@ export async function runChat(
     ...DENIED,
     ...(isNew ? ["--session-id", sessionId] : ["--resume", sessionId]),
   ];
+  const cwd = path.resolve(env.CONTENT_ROOT); // the project: CLAUDE.md, skills, scripts
+  const account = await getClaudeAccount();
+  // The chat may have been started under the other account
+  if (!isNew) await bringSession(sessionId, cwd, account).catch(() => {});
+  if (running.has(sessionId)) throw new AppError("Claude is still answering your last message", 409);
   const child = spawn(env.CLAUDE_BIN, args, {
-    cwd: path.resolve(env.CONTENT_ROOT), // the project: CLAUDE.md, skills, scripts
-    env: { ...process.env, CLAUDE_CONFIG_DIR: env.CLAUDE_CONFIG_DIR },
+    cwd,
+    env: claudeEnv(account),
     stdio: ["ignore", "pipe", "pipe"],
   });
   running.set(sessionId, child);

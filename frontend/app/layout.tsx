@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AiChat } from "@/components/ai-chat";
+import { ClaudeAccountMenu } from "@/components/claude-account-menu";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ModeToggle } from "@/components/mode-toggle";
 import { ReminderStack } from "@/components/reminder-stack";
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                     <Suspense>
                       <AiChat />
                     </Suspense>
+                    <ClaudeAccountMenu />
                     <ModeToggle />
                   </div>
                 </header>
