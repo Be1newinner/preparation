@@ -14,7 +14,7 @@ Description=Generate the SDE-2 daily lesson (saved in the prep app)
 
 [Service]
 Type=oneshot
-Environment=CLAUDE_CONFIG_DIR=%h/.gsb
+Environment=CLAUDE_CONFIG_DIR=%h/.gsb/config
 ExecStart=$here/run.sh
 TimeoutStartSec=55min
 Nice=10

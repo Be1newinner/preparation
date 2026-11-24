@@ -11,7 +11,7 @@ const run = promisify(execFile);
 
 // ─── Which Claude login the dashboard uses ───────────────────────────────────
 // Two CLI logins live on this machine: "main" (the CLI's default folder, ~/.claude) and "gsb"
-// (CLAUDE_CONFIG_DIR, ~/.gsb). The header's account menu picks one; every call the dashboard
+// (CLAUDE_CONFIG_DIR, ~/.gsb/config, what `claude-gsb` uses). The header's account menu picks one; every call the dashboard
 // makes (Ask Claude, the graders) then runs under it. The nightly scripts are not affected.
 
 export const CLAUDE_ACCOUNTS = ["main", "gsb"] as const;

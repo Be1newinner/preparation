@@ -1,6 +1,5 @@
-// Relational data lives in db/app.db (path from DATABASE_URL).
-// Vector embeddings live in db/vectors.db via sqlite-vec — see src/lib/vectors.ts.
-// Prisma can't load SQLite extensions, so vec0 tables never go in this schema.
+// Everything lives in Postgres (DATABASE_URL; local: docker compose up -d postgres at the repo root).
+// Embeddings are a pgvector column on Chunk, read and written with raw SQL in src/lib/vectors.ts.
 
 generator client {
   provider = "prisma-client"
@@ -8,7 +7,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 /// One piece of content: one lesson, one story, one meeting… (never several in one file).
@@ -117,8 +116,7 @@ model TeamMeeting {
   present    String // members who attended, comma-separated
 }
 
-/// A searchable slice of a document. Chunk.id is the rowid of its embedding
-/// in vectors.db (chunk_embeddings.chunk_id).
+/// A searchable slice of a document; its embedding is the pgvector column below.
 model Chunk {
   id         Int       @id @default(autoincrement())
   documentId String
@@ -126,6 +124,8 @@ model Chunk {
   idx        Int // position within the document
   text       String
   embeddedAt DateTime? // null = still needs an embedding
+  // 768 = EMBEDDING_DIM (nomic-embed-text). Changing the model means a migration + re-embedding every chunk.
+  embedding  Unsupported("vector(768)")?
 
   @@unique([documentId, idx])
 }

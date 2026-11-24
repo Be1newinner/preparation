@@ -1,5 +1,5 @@
 /**
- * One-time import: interviews/dsa/progress-tracker.md + learnings.md → SQLite.
+ * One-time import: interviews/dsa/progress-tracker.md + learnings.md → the database.
  *
  *   pnpm db:import-dsa            # refuses if the DSA tables already have rows
  *   pnpm db:import-dsa --force    # wipes the DSA tables and re-imports
@@ -10,17 +10,13 @@
 import "dotenv/config";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-import { PrismaClient } from "../src/generated/prisma/client.js";
+import { prisma } from "@/lib/db.js";
 
 const REPO_ROOT = path.resolve(process.cwd(), "..");
 const TRACKER = path.join(REPO_ROOT, "interviews/dsa/progress-tracker.md");
 const LEARNINGS = path.join(REPO_ROOT, "interviews/dsa/learnings.md");
 
 const force = process.argv.includes("--force");
-const prisma = new PrismaClient({
-  adapter: new PrismaBetterSqlite3({ url: process.env.DATABASE_URL ?? "file:../db/app.db" }),
-});
 
 const DATE = /\d{4}-\d{2}-\d{2}/;
 const none = (s: string): string | null => {

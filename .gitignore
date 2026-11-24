@@ -15,7 +15,7 @@ coverage/
 .env*
 !.env.example
 
-# SQLite databases (back up with VACUUM INTO, not git: binary files bloat history)
+# Old SQLite files (pre-Postgres, 2026-11-24) and pg_dump backups: never in git
 db/*.db
 db/*.db-wal
 db/*.db-shm

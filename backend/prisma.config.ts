@@ -7,7 +7,6 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    // Relative paths resolve from backend/ (where every script runs)
-    url: process.env["DATABASE_URL"] ?? "file:../db/app.db",
+    url: process.env["DATABASE_URL"] ?? "postgresql://prep:prep@127.0.0.1:5434/prep",
   },
 });

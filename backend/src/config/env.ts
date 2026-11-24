@@ -28,10 +28,12 @@ const envSchema = z
     // API docs at /docs — defaults to on, except in production
     API_DOCS_ENABLED: z.enum(["true", "false"]).optional(),
 
-    // Database — SQLite files in the repo-root db/ folder (paths relative to backend/)
-    DATABASE_URL: z.string().default("file:../db/app.db"),
-    VECTOR_DB_PATH: z.string().default("../db/vectors.db"),
-    // Must match the embedding model's output size (768 = nomic-embed-text)
+    // Database — Postgres (local: docker compose up -d postgres at the repo root)
+    DATABASE_URL: z
+      .string()
+      .regex(/^postgres(ql)?:\/\//, "DATABASE_URL must be a postgresql:// URL")
+      .default("postgresql://prep:prep@127.0.0.1:5434/prep"),
+    // Embedding model output size (768 = nomic-embed-text); must match vector(N) on Chunk.embedding
     EMBEDDING_DIM: z.coerce.number().int().positive().default(768),
     // Repo root: markdown is synced from here into documents (relative to backend/)
     CONTENT_ROOT: z.string().default(".."),
@@ -40,7 +42,7 @@ const envSchema = z
 
     // HLD check in the dashboard: the local Claude Code CLI asks and grades (uses its own login)
     CLAUDE_BIN: z.string().default(`${process.env.HOME ?? ""}/.local/bin/claude`),
-    CLAUDE_CONFIG_DIR: z.string().default(`${process.env.HOME ?? ""}/.gsb`),
+    CLAUDE_CONFIG_DIR: z.string().default(`${process.env.HOME ?? ""}/.gsb/config`),
 
     // ── Add your own vars below ──────────────────────────────────────────────
     // REDIS_URL: z.string().url("REDIS_URL must be a valid URL").optional(),

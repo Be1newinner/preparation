@@ -46,7 +46,7 @@ export async function listDocuments({ kind, q, status, track, limit }: ListDocum
   const docs = await prisma.document.findMany({
     where: {
       kind,
-      title: q ? { contains: q } : undefined,
+      title: q ? { contains: q, mode: "insensitive" } : undefined, // SQLite matched case-insensitively; keep that
       // "open" = not learnt yet (skipped or written, HLD check not passed)
       story:
         status === "open"

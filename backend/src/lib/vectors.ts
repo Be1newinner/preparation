@@ -1,74 +1,52 @@
-import Database from "better-sqlite3";
-import * as sqliteVec from "sqlite-vec";
+import { prisma } from "@/lib/db.js";
 import { env } from "@/config/env.js";
 
 /**
- * Vector store on sqlite-vec, in its own file (db/vectors.db).
+ * Vector store on pgvector: Chunk.embedding is a vector(EMBEDDING_DIM) column.
  *
- * Kept apart from app.db because Prisma's adapter can't load extensions, and
- * `prisma migrate` would see vec0 tables as drift. Rows link to Prisma by id:
- * chunk_embeddings.chunk_id = Chunk.id.
+ * Prisma can't read or write `Unsupported("vector")` fields, so these helpers use
+ * raw SQL. Distances are cosine (`<=>`): 0 = same direction, 2 = opposite.
+ * No ANN index yet: exact search is fine for a few thousand chunks. Add an HNSW
+ * index in a migration when it gets slow.
  */
-let db: Database.Database | undefined;
 
-function getDb(): Database.Database {
-  if (!db) throw new Error("Vector store not opened. Call openVectorStore() first.");
-  return db;
+/** pgvector's text format: "[0.1,0.2,…]". */
+function toVectorLiteral(embedding: Float32Array): string {
+  if (embedding.length !== env.EMBEDDING_DIM) {
+    throw new Error(`Embedding has ${embedding.length} dims, expected ${env.EMBEDDING_DIM}`);
+  }
+  return `[${Array.from(embedding).join(",")}]`;
 }
 
-/** Opens vectors.db, loads sqlite-vec and creates the table if needed. */
-export function openVectorStore(): void {
-  if (db) return;
-  db = new Database(env.VECTOR_DB_PATH);
-  db.pragma("journal_mode = WAL");
-  sqliteVec.load(db);
-  // The dimension is fixed at creation: changing the embedding model means
-  // dropping this table and re-embedding every chunk.
-  db.exec(`
-    CREATE VIRTUAL TABLE IF NOT EXISTS chunk_embeddings USING vec0(
-      chunk_id INTEGER PRIMARY KEY,
-      embedding float[${env.EMBEDDING_DIM}] distance_metric=cosine
-    )
-  `);
+/** Sets (or replaces) a chunk's embedding and marks it embedded. */
+export async function upsertEmbedding(chunkId: number, embedding: Float32Array): Promise<void> {
+  const vec = toVectorLiteral(embedding);
+  await prisma.$executeRaw`
+    UPDATE "Chunk" SET embedding = ${vec}::vector, "embeddedAt" = now() WHERE id = ${chunkId}`;
 }
 
-export function closeVectorStore(): void {
-  db?.close();
-  db = undefined;
+export async function deleteEmbedding(chunkId: number): Promise<void> {
+  await prisma.$executeRaw`
+    UPDATE "Chunk" SET embedding = NULL, "embeddedAt" = NULL WHERE id = ${chunkId}`;
 }
 
-/** Inserts or replaces a chunk's embedding (vec0 has no UPSERT, so delete + insert). */
-export function upsertEmbedding(chunkId: number, embedding: Float32Array): void {
-  const store = getDb();
-  const replace = store.transaction(() => {
-    store.prepare("DELETE FROM chunk_embeddings WHERE chunk_id = ?").run(BigInt(chunkId));
-    store
-      .prepare("INSERT INTO chunk_embeddings (chunk_id, embedding) VALUES (?, ?)")
-      .run(BigInt(chunkId), embedding);
-  });
-  replace();
-}
-
-export function deleteEmbedding(chunkId: number): void {
-  getDb().prepare("DELETE FROM chunk_embeddings WHERE chunk_id = ?").run(BigInt(chunkId));
-}
-
-/** k nearest chunks by cosine distance (0 = same direction, 2 = opposite). */
-export function searchSimilar(
+/** k nearest chunks by cosine distance. */
+export async function searchSimilar(
   query: Float32Array,
   k = 5
-): { chunkId: number; distance: number }[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT chunk_id, distance FROM chunk_embeddings
-       WHERE embedding MATCH ? AND k = ?
-       ORDER BY distance`
-    )
-    .all(query, k) as { chunk_id: number | bigint; distance: number }[];
-  return rows.map((r) => ({ chunkId: Number(r.chunk_id), distance: r.distance }));
+): Promise<{ chunkId: number; distance: number }[]> {
+  const vec = toVectorLiteral(query);
+  const rows = await prisma.$queryRaw<{ id: number; distance: number }[]>`
+    SELECT id, embedding <=> ${vec}::vector AS distance
+    FROM "Chunk"
+    WHERE embedding IS NOT NULL
+    ORDER BY distance
+    LIMIT ${k}`;
+  return rows.map((r) => ({ chunkId: r.id, distance: Number(r.distance) }));
 }
 
-export function getVecVersion(): string {
-  const row = getDb().prepare("SELECT vec_version() AS v").get() as { v: string };
-  return row.v;
+export async function getVecVersion(): Promise<string> {
+  const rows = await prisma.$queryRaw<{ v: string }[]>`
+    SELECT extversion AS v FROM pg_extension WHERE extname = 'vector'`;
+  return rows[0]?.v ?? "not installed";
 }

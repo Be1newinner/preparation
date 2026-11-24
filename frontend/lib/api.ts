@@ -184,7 +184,7 @@ export interface ChatMessage {
   createdAt: string;
 }
 
-/** The Claude logins on this machine and the one the dashboard uses ("main" = ~/.claude, "gsb" = ~/.gsb). */
+/** The Claude logins on this machine and the one the dashboard uses ("main" = ~/.claude, "gsb" = ~/.gsb/config, used by claude-gsb). */
 export interface ClaudeAccounts {
   current: "main" | "gsb";
   accounts: { id: "main" | "gsb"; email: string | null }[];

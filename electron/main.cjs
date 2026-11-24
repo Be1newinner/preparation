@@ -52,52 +52,17 @@ function setupDatabaseEnv() {
     return {};
   }
 
-  // In packaged mode, store writable SQLite db in userData if DATABASE_URL not set
-  if (process.env.DATABASE_URL) {
-    return {};
-  }
-
-  // Prefer the live repo: the nightly lesson, team and scripts all write there,
-  // and Claude needs its CLAUDE.md, skills and scripts.
+  // The database is Postgres (DATABASE_URL in backend/.env; local: docker compose up -d postgres).
+  // Only the document bodies are files: prefer the live repo, where the nightly lesson,
+  // team and scripts write, and where Claude finds its CLAUDE.md, skills and scripts.
   const repoRoot = resolveRepoRoot();
-  if (repoRoot && fs.existsSync(path.join(repoRoot, 'db', 'app.db'))) {
+  if (repoRoot && fs.existsSync(path.join(repoRoot, 'db', 'jsons'))) {
     return {
-      DATABASE_URL: `file:${path.join(repoRoot, 'db', 'app.db')}`,
-      VECTOR_DB_PATH: path.join(repoRoot, 'db', 'vectors.db'),
       DOCUMENT_STORE_DIR: path.join(repoRoot, 'db', 'jsons'),
       CONTENT_ROOT: repoRoot,
     };
   }
-
-  const userDataDbDir = path.join(app.getPath('userData'), 'db');
-  if (!fs.existsSync(userDataDbDir)) {
-    fs.mkdirSync(userDataDbDir, { recursive: true });
-  }
-
-  const userAppDb = path.join(userDataDbDir, 'app.db');
-  const templateAppDb = path.join(rootDir, 'db', 'app.db');
-  if (!fs.existsSync(userAppDb) && fs.existsSync(templateAppDb)) {
-    try {
-      fs.copyFileSync(templateAppDb, userAppDb);
-    } catch (e) {
-      console.warn('⚠️ Could not copy initial app.db to userData:', e);
-    }
-  }
-
-  const userVectorsDb = path.join(userDataDbDir, 'vectors.db');
-  const templateVectorsDb = path.join(rootDir, 'db', 'vectors.db');
-  if (!fs.existsSync(userVectorsDb) && fs.existsSync(templateVectorsDb)) {
-    try {
-      fs.copyFileSync(templateVectorsDb, userVectorsDb);
-    } catch (e) {
-      console.warn('⚠️ Could not copy initial vectors.db to userData:', e);
-    }
-  }
-
-  return {
-    DATABASE_URL: `file:${userAppDb}`,
-    VECTOR_DB_PATH: userVectorsDb,
-  };
+  return {};
 }
 
 const extraPath = resolveNodePath();

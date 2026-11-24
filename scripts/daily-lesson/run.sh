@@ -7,7 +7,7 @@
 #      (the team improves the program; safety: tool-level deny rules + snapshot + post-run checks;
 #       this script uploads each night's program diff and guard notes to the app)
 #
-# The prep app (backend/, SQLite in db/) owns the lessons, DSA tracker, learnings, review queue and
+# The prep app (backend/, Postgres via docker-compose.yml) owns the lessons, DSA tracker, learnings, review queue and
 # check-ins, so the API must be up: this script starts it if needed and backs up the database.
 # Jobs read the API through scripts/prep-api/get.sh (the team's read-only members have no shell:
 # the team lead passes them the data in their prompt; there are no exported copies). Only the lesson job may
@@ -34,7 +34,7 @@ API_HEALTH="http://127.0.0.1:9120/health"
 API_URL="http://127.0.0.1:9120/api/v1"
 KEEP_DB_BACKUPS=14
 CLAUDE_BIN="${CLAUDE_BIN:-$HOME/.local/bin/claude}"
-export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.gsb}"
+export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.gsb/config}"
 # systemd doesn't load nvm; add the newest Node so the lesson can verify its JS drills.
 node_bin=$(ls -d "$HOME"/.nvm/versions/node/*/bin 2>/dev/null | sort -V | tail -1 || true)
 [[ -n "$node_bin" ]] && export PATH="$node_bin:$PATH"
@@ -353,6 +353,9 @@ api_pid=""
 ensure_api() {
   curl -sf --max-time 3 "$API_HEALTH" >/dev/null && return 0
   log "api: not running, starting it for this run"
+  # The API needs Postgres (docker-compose.yml at the repo root); restart: unless-stopped usually has it up already
+  docker compose -f "$PROJECT_DIR/docker-compose.yml" up -d --wait postgres >>"$STATE_DIR/logs/api.log" 2>&1 ||
+    log "db: could not start the postgres container (is Docker running?)"
   (cd "$PROJECT_DIR/backend" && exec node_modules/.bin/tsx src/index.ts) >>"$STATE_DIR/logs/api.log" 2>&1 &
   api_pid=$!
   for _ in $(seq 1 30); do
@@ -363,17 +366,21 @@ ensure_api() {
   return 1
 }
 
-# Consistent copy of the database while the API keeps running (SQLite online backup).
+# Consistent snapshot of the database while the API keeps running (pg_dump, custom format).
+# Restore: docker exec -i prep-postgres pg_restore -U prep -d prep --clean --if-exists < db/backups/app-<date>.dump
 backup_db() {
   local dir="$PROJECT_DIR/db/backups" out
   mkdir -p "$dir"
-  out="$dir/app-$(date +%F).db"
-  [[ -f "$out" ]] && return 0
-  (cd "$PROJECT_DIR/backend" && node -e 'require("better-sqlite3")("../db/app.db",{readonly:true}).backup(process.argv[1]).then(()=>{})' "$out") &&
+  out="$dir/app-$(date +%F).dump"
+  [[ -s "$out" ]] && return 0
+  if docker exec prep-postgres pg_dump -U prep -d prep -Fc >"$out.tmp" && mv "$out.tmp" "$out"; then
     log "db: backup $out"
-  ls -1 "$dir"/app-????-??-??.db 2>/dev/null | head -n -"$KEEP_DB_BACKUPS" | xargs -r rm -f
+  else
+    rm -f "$out.tmp"
+    log "db: backup failed (is the prep-postgres container running?)"
+  fi
+  ls -1 "$dir"/app-????-??-??.dump 2>/dev/null | head -n -"$KEEP_DB_BACKUPS" | xargs -r rm -f
 }
-
 
 sync_documents() {
   local r
