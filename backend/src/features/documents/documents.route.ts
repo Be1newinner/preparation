@@ -30,7 +30,7 @@ export const documentsRouter = Router();
  * GET   /?kind=&q=&status=     → documents with their detail columns (no body)
  * GET   /by-source?path=       → the document imported from a repo path, with body
  * GET   /:id                   → one document with its body
- * POST  /                      → create (body is stored as db/jsons/<id>.<format>)
+ * POST  /                      → create (body stored in Document.content)
  * PATCH /:id                   → update title/date/body/detail columns
  * POST  /:id/read              → lesson only: mark read ({ readAt: date }) or unread ({ readAt: null })
  * POST  /:id/next-problems     → lesson only: once its current set is solved, add the next plan day's problems

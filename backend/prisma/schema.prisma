@@ -10,9 +10,9 @@ datasource db {
   provider = "postgresql"
 }
 
-/// One piece of content: one lesson, one story, one meeting… (never several in one file).
-/// The body lives in db/jsons/<id>.<format>; this row and the kind's detail row
-/// (Lesson, Story, TeamMeeting) hold its metadata as columns.
+/// One piece of content: one lesson, one story, one meeting… (never several in one row).
+/// The body is the `content` column; the kind's detail row (Lesson, Story, TeamMeeting)
+/// holds its metadata as columns. List queries omit `content` (it can be large).
 model Document {
   id          String       @id @default(cuid())
   kind        String // lesson | story | team-meeting | plan | program | research | lld | … (documents.kinds.ts)
@@ -20,7 +20,7 @@ model Document {
   summary     String? // first paragraph, for lists
   date        String? // YYYY-MM-DD, for dated content
   format      String       @default("md") // md | json
-  contentPath String // file name inside db/jsons/, e.g. "clx….md"
+  content     String // the body (markdown or JSON text)
   contentHash String // sha256 of the body, to skip unchanged files on sync
   sourcePath  String?      @unique // repo path it was imported from (kept after the file is deleted, for old links)
   synced      Boolean      @default(true) // true = the repo file is the source (sync updates it); false = the database owns it

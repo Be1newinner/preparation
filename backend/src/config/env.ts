@@ -28,17 +28,14 @@ const envSchema = z
     // API docs at /docs — defaults to on, except in production
     API_DOCS_ENABLED: z.enum(["true", "false"]).optional(),
 
-    // Database — Postgres (local: docker compose up -d postgres at the repo root)
+    // Database — hosted Postgres (Prisma Postgres). Required: there is no local database.
     DATABASE_URL: z
       .string()
-      .regex(/^postgres(ql)?:\/\//, "DATABASE_URL must be a postgresql:// URL")
-      .default("postgresql://prep:prep@127.0.0.1:5434/prep"),
+      .regex(/^postgres(ql)?:\/\//, "DATABASE_URL must be a postgresql:// URL"),
     // Embedding model output size (768 = nomic-embed-text); must match vector(N) on Chunk.embedding
     EMBEDDING_DIM: z.coerce.number().int().positive().default(768),
     // Repo root: markdown is synced from here into documents (relative to backend/)
     CONTENT_ROOT: z.string().default(".."),
-    // Document bodies, one file per document: <id>.md / <id>.json
-    DOCUMENT_STORE_DIR: z.string().default("../db/jsons"),
 
     // HLD check in the dashboard: the local Claude Code CLI asks and grades (uses its own login)
     CLAUDE_BIN: z.string().default(`${process.env.HOME ?? ""}/.local/bin/claude`),

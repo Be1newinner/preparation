@@ -2,7 +2,6 @@ import { prisma } from "@/lib/db.js";
 import { AppError } from "@/middlewares/errorHandler.js";
 import { todayIso } from "@/features/dsa/dsa.service.js";
 import { createDocument, meetingPresent, updateDocument } from "@/features/documents/documents.service.js";
-import { readBody } from "@/features/documents/documents.store.js";
 import { summaryFrom, titleFrom } from "@/features/documents/documents.kinds.js";
 import type { CreateDecisionDto, CreateNeedDto, DecisionState, RejectedDto, UpdateDecisionDto, UpdateNeedDto } from "./team.schema.js";
 
@@ -91,7 +90,7 @@ export const listMeetings = () =>
 export async function meetingMarkdown(date: string) {
   const doc = await prisma.document.findFirst({ where: { kind: "team-meeting", date } });
   if (!doc) throw new AppError(`No team meeting for ${date}`, 404);
-  return readBody(doc.contentPath);
+  return doc.content;
 }
 
 /** Saves the meeting notes for `date` (replaces them); the database owns them. */
@@ -114,7 +113,7 @@ export async function appendMeeting(date: string, markdown: string) {
 export async function teamDocMarkdown(name: TeamDoc) {
   const doc = await prisma.document.findUnique({ where: { sourcePath: TEAM_DOCS[name] } });
   if (!doc) throw new AppError(`No team ${name} yet`, 404);
-  return readBody(doc.contentPath);
+  return doc.content;
 }
 
 /** Replaces a team document (the team's memory, or the decision notes). */

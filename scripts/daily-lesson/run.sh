@@ -7,8 +7,8 @@
 #      (the team improves the program; safety: tool-level deny rules + snapshot + post-run checks;
 #       this script uploads each night's program diff and guard notes to the app)
 #
-# The prep app (backend/, Postgres via docker-compose.yml) owns the lessons, DSA tracker, learnings, review queue and
-# check-ins, so the API must be up: this script starts it if needed and backs up the database.
+# The prep app (backend/, hosted Postgres from backend/.env) owns the lessons, DSA tracker, learnings, review queue and
+# check-ins, so the API must be up: this script starts it if needed (Prisma Postgres keeps the backups).
 # Jobs read the API through scripts/prep-api/get.sh (the team's read-only members have no shell:
 # the team lead passes them the data in their prompt; there are no exported copies). Only the lesson job may
 # write: its lesson (lesson-save.sh) and review-queue calls (lesson-write.sh). After the lesson job,
@@ -32,7 +32,6 @@ DRAFT_DIR="$PROJECT_DIR/temp/lessons"
 TEAM_DRAFT_DIR="$PROJECT_DIR/temp/team"
 API_HEALTH="http://127.0.0.1:9120/health"
 API_URL="http://127.0.0.1:9120/api/v1"
-KEEP_DB_BACKUPS=14
 CLAUDE_BIN="${CLAUDE_BIN:-$HOME/.local/bin/claude}"
 export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.gsb/config}"
 # systemd doesn't load nvm; add the newest Node so the lesson can verify its JS drills.
@@ -353,9 +352,7 @@ api_pid=""
 ensure_api() {
   curl -sf --max-time 3 "$API_HEALTH" >/dev/null && return 0
   log "api: not running, starting it for this run"
-  # The API needs Postgres (docker-compose.yml at the repo root); restart: unless-stopped usually has it up already
-  docker compose -f "$PROJECT_DIR/docker-compose.yml" up -d --wait postgres >>"$STATE_DIR/logs/api.log" 2>&1 ||
-    log "db: could not start the postgres container (is Docker running?)"
+  # The database is the hosted Postgres in backend/.env (DATABASE_URL): nothing local to start
   (cd "$PROJECT_DIR/backend" && exec node_modules/.bin/tsx src/index.ts) >>"$STATE_DIR/logs/api.log" 2>&1 &
   api_pid=$!
   for _ in $(seq 1 30); do
@@ -364,22 +361,6 @@ ensure_api() {
   done
   log "api: did not come up in 30 s (see $STATE_DIR/logs/api.log)"
   return 1
-}
-
-# Consistent snapshot of the database while the API keeps running (pg_dump, custom format).
-# Restore: docker exec -i prep-postgres pg_restore -U prep -d prep --clean --if-exists < db/backups/app-<date>.dump
-backup_db() {
-  local dir="$PROJECT_DIR/db/backups" out
-  mkdir -p "$dir"
-  out="$dir/app-$(date +%F).dump"
-  [[ -s "$out" ]] && return 0
-  if docker exec prep-postgres pg_dump -U prep -d prep -Fc >"$out.tmp" && mv "$out.tmp" "$out"; then
-    log "db: backup $out"
-  else
-    rm -f "$out.tmp"
-    log "db: backup failed (is the prep-postgres container running?)"
-  fi
-  ls -1 "$dir"/app-????-??-??.dump 2>/dev/null | head -n -"$KEEP_DB_BACKUPS" | xargs -r rm -f
 }
 
 sync_documents() {
@@ -406,7 +387,6 @@ if [[ $force -eq 1 || $lesson_done -eq 0 || $meeting_done -eq 0 ]]; then
     curl -sS -o /dev/null --max-time 8 https://api.anthropic.com && break
     sleep 10
   done
-  (( api_up )) && backup_db
 fi
 
 # One class at a time (student rule 2026-10-28): DSA, LLD and HLD each get a new class only when

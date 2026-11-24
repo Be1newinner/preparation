@@ -4,7 +4,7 @@ import { createDocument, getDocument, updateDocument } from "@/features/document
 import { trackOf, type CheckAnswerDto, type CreateStoryDto, type PassDto, type StorySource, type StoryStatus, type StoryTrack, type UpdateStoryDto, type WriteUpDto } from "./stories.schema.js";
 
 /**
- * Daily system design stories. Each story is a Document (kind "story", body in db/jsons)
+ * Daily system design stories. Each story is a Document (kind "story", body in Document.content)
  * with a Story row: number, category, takeaway, status, shown count. The rules from
  * CLAUDE.md live here: numbering, +1 shown on a repeat, and "learnt only when the HLD check is
  * passed": the write-up alone moves it to "written"; it's learnt ("passed") only after Claude has

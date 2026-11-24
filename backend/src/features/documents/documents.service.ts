@@ -6,7 +6,7 @@ import { env } from "@/config/env.js";
 import { AppError } from "@/middlewares/errorHandler.js";
 import type { Document } from "@/generated/prisma/client.js";
 import { classify, dateFromPath, KINDS, SOURCE_ROOTS, summaryFrom, titleFrom } from "./documents.kinds.js";
-import { deleteBody, fileNameFor, hashOf, readBody, writeBody } from "./documents.store.js";
+import { hashOf } from "./documents.store.js";
 import { getDue, planOrder, todayIso } from "@/features/dsa/dsa.service.js";
 import type {
   CreateDocumentDto,
@@ -19,9 +19,9 @@ import type {
 
 const withDetails = { lesson: true, story: true, teamMeeting: true } as const;
 
-/** API shape: storage details (file name, hash) stay internal. */
-function present<T extends Document>(doc: T) {
-  const { contentPath: _path, contentHash: _hash, ...rest } = doc;
+/** API shape for lists and writes: the body and its hash stay out (get one document for its content). */
+function present<T extends Partial<Document>>(doc: T) {
+  const { content: _content, contentHash: _hash, ...rest } = doc;
   return rest;
 }
 
@@ -56,6 +56,7 @@ export async function listDocuments({ kind, q, status, track, limit }: ListDocum
             : undefined,
     },
     include: withDetails,
+    omit: { content: true },
     // Dated content newest first; undated alphabetically after it
     orderBy: [{ date: { sort: "desc", nulls: "last" } }, { title: "asc" }],
     take: limit,
@@ -65,14 +66,14 @@ export async function listDocuments({ kind, q, status, track, limit }: ListDocum
 
 export async function getDocument(id: string) {
   const doc = await findOrThrow(id);
-  return { ...present(doc), content: await readBody(doc.contentPath) };
+  return { ...present(doc), content: doc.content };
 }
 
 /** Looks a document up by the repo path it was imported from (for old relative links). */
 export async function getBySource(sourcePath: string) {
   const doc = await prisma.document.findUnique({ where: { sourcePath }, include: withDetails });
   if (!doc) throw new AppError(`No document imported from "${sourcePath}"`, 404);
-  return { ...present(doc), content: await readBody(doc.contentPath) };
+  return { ...present(doc), content: doc.content };
 }
 
 /**
@@ -160,13 +161,13 @@ export async function lessonMarkdown(ref: string) {
     orderBy: { date: "desc" },
   });
   if (!doc) throw new AppError(ref === "latest" ? "No lessons yet" : `No lesson for ${ref}`, 404);
-  return readBody(doc.contentPath);
+  return doc.content;
 }
 
 /** The newest `last` lessons, oldest first, as one markdown file (for agents without a shell). */
 export async function lessonsExport(last: number) {
   const docs = await prisma.document.findMany({ where: { kind: "lesson" }, orderBy: { date: "desc" }, take: last });
-  const bodies = await Promise.all(docs.reverse().map((d) => readBody(d.contentPath)));
+  const bodies = docs.reverse().map((d) => d.content);
   return [`<!-- Generated from the prep app: the last ${docs.length} lessons, oldest first. Do not edit. -->`, ...bodies].join(
     "\n\n---\n\n"
   );
@@ -231,10 +232,7 @@ function detailWrites(kind: string, d: Details) {
 export async function createDocument(dto: CreateDocumentDto) {
   const id = randomUUID();
   const body = bodyOf(dto.content);
-  const contentPath = fileNameFor(id, dto.format);
   if (dto.kind === "lesson" && !dto.lesson) throw new AppError("A lesson needs its `lesson` fields", 400);
-  // Body first: a crash in between leaves an orphan file (harmless), never a row without a body
-  await writeBody(contentPath, body);
   const details = detailWrites(dto.kind, dto);
   const doc = await prisma.document.create({
     data: {
@@ -244,7 +242,7 @@ export async function createDocument(dto: CreateDocumentDto) {
       summary: dto.summary !== undefined ? dto.summary : dto.format === "md" ? summaryFrom(body) : null,
       date: dto.date ?? null,
       format: dto.format,
-      contentPath,
+      content: body,
       contentHash: hashOf(body),
       sourcePath: dto.sourcePath ?? null,
       synced: Boolean(dto.sourcePath), // created through the API = owned by the database
@@ -268,11 +266,11 @@ export async function createDocument(dto: CreateDocumentDto) {
 
 export async function updateDocument(id: string, dto: UpdateDocumentDto) {
   const doc = await findOrThrow(id);
+  let content: string | undefined;
   let contentHash: string | undefined;
   if (dto.content !== undefined) {
-    const body = bodyOf(dto.content);
-    await writeBody(doc.contentPath, body);
-    contentHash = hashOf(body);
+    content = bodyOf(dto.content);
+    contentHash = hashOf(content);
   }
   const details = detailWrites(doc.kind, dto);
   await prisma.document.update({
@@ -281,6 +279,7 @@ export async function updateDocument(id: string, dto: UpdateDocumentDto) {
       title: dto.title,
       summary: dto.summary,
       date: dto.date,
+      content,
       contentHash,
       lesson: details.lesson
         ? {
@@ -437,12 +436,11 @@ export async function syncFromRepo() {
   // (e.g. the daily-stories log → Story columns): drop the copies, the files stay in the repo.
   const imported = await prisma.document.findMany({
     where: { sourcePath: { not: null }, synced: true },
-    select: { id: true, sourcePath: true, contentPath: true },
+    select: { id: true, sourcePath: true },
   });
   const retired = imported.filter((d) => classify(d.sourcePath!) === null);
   for (const d of retired) {
     await prisma.document.delete({ where: { id: d.id } });
-    await deleteBody(d.contentPath);
   }
   return { ...result, removed: retired.length };
 }

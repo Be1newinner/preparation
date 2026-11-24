@@ -9,9 +9,8 @@
   },
   "main": "electron/main.cjs",
   "scripts": {
-    "setup": "pnpm install && pnpm --dir backend install && pnpm --dir frontend install && pnpm db:up && pnpm --dir backend db:deploy",
-    "db:up": "docker compose up -d --wait postgres",
-    "predev": "pnpm db:up && pnpm --dir backend db:deploy",
+    "setup": "pnpm install && pnpm --dir backend install && pnpm --dir frontend install && pnpm --dir backend db:deploy",
+    "predev": "pnpm --dir backend db:deploy",
     "dev": "concurrently --names api,web --prefix-colors blue,magenta --kill-others-on-fail \"pnpm --dir backend dev\" \"pnpm --dir frontend dev\"",
     "dev:all": "pnpm predev && concurrently --names api,web,studio --prefix-colors blue,magenta,green --kill-others-on-fail \"pnpm --dir backend dev\" \"pnpm --dir frontend dev\" \"pnpm --dir backend db:studio --browser none\"",
     "desktop": "electron . --no-sandbox",

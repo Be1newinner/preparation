@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db.js";
 import { AppError } from "@/middlewares/errorHandler.js";
 import { createDocument, updateDocument } from "@/features/documents/documents.service.js";
-import { deleteBody, hashOf, readBody } from "@/features/documents/documents.store.js";
+import { hashOf } from "@/features/documents/documents.store.js";
 import { summaryFrom, titleFrom, type Kind } from "@/features/documents/documents.kinds.js";
 
 /**
@@ -77,7 +77,7 @@ export async function listFiles(roots: readonly Root[] = TEAM_ROOTS) {
 export async function readFileText(rel: string) {
   const doc = await findDoc(rel);
   if (!doc) throw new AppError(`No program file ${rel}`, 404);
-  return readBody(doc.contentPath);
+  return doc.content;
 }
 
 /** Saves a whole file as a new version (no-op when unchanged). Creates the file if it's new. */
@@ -157,7 +157,6 @@ export async function restore(versions: Record<string, number>, author: string, 
       const doc = await findDoc(f.path);
       if (doc) {
         await prisma.document.delete({ where: { id: doc.id } });
-        await deleteBody(doc.contentPath);
         removed.push(f.path);
       }
       continue;

@@ -33,7 +33,7 @@
     "db:cutover-team": "tsx scripts/cutover-team.ts",
     "db:cutover-program": "tsx scripts/cutover-program.ts",
     "db:deploy": "prisma migrate deploy",
-    "db:from-sqlite": "tsx scripts/sqlite-to-postgres.ts"
+    "db:bodies-to-db": "tsx scripts/bodies-to-db.ts"
   },
   "keywords": [
     "express-type",
@@ -62,7 +62,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/compression": "^1.7.5",
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.3",
@@ -73,7 +72,6 @@
     "@typescript-eslint/eslint-plugin": "^8.19.0",
     "@typescript-eslint/parser": "^8.19.0",
     "@vitest/coverage-v8": "^3.2.4",
-    "better-sqlite3": "^12.11.1",
     "esbuild": "^0.25.11",
     "eslint": "^9.38.0",
     "eslint-config-prettier": "^10.1.8",

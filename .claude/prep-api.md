@@ -208,8 +208,8 @@ lessons table; the lesson file itself is not edited any more.
 ## Documents (long text)
 
 Lessons, stories, team meetings and the rest are still written as markdown files; `run.sh` and
-`POST /api/v1/documents/sync` import them (one document per file, body stored as
-`db/jsons/<id>.md`, metadata in columns: `Lesson`, `Story`, `TeamMeeting`).
+`POST /api/v1/documents/sync` import them (one document per file, body stored in the
+`Document.content` column of the hosted Postgres, metadata in columns: `Lesson`, `Story`, `TeamMeeting`).
 
 | Need | Call |
 |---|---|

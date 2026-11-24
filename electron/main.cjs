@@ -52,13 +52,11 @@ function setupDatabaseEnv() {
     return {};
   }
 
-  // The database is Postgres (DATABASE_URL in backend/.env; local: docker compose up -d postgres).
-  // Only the document bodies are files: prefer the live repo, where the nightly lesson,
-  // team and scripts write, and where Claude finds its CLAUDE.md, skills and scripts.
+  // All data is in the hosted Postgres (DATABASE_URL in backend/.env). Prefer the live repo
+  // for content to sync and for Claude's CLAUDE.md, skills and scripts.
   const repoRoot = resolveRepoRoot();
-  if (repoRoot && fs.existsSync(path.join(repoRoot, 'db', 'jsons'))) {
+  if (repoRoot && fs.existsSync(path.join(repoRoot, 'CLAUDE.md'))) {
     return {
-      DOCUMENT_STORE_DIR: path.join(repoRoot, 'db', 'jsons'),
       CONTENT_ROOT: repoRoot,
     };
   }

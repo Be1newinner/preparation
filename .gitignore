@@ -15,13 +15,10 @@ coverage/
 .env*
 !.env.example
 
-# Old SQLite files (pre-Postgres, 2026-11-24) and pg_dump backups: never in git
-db/*.db
-db/*.db-wal
-db/*.db-shm
-db/*.sqlite
-db/*.sqlite3
-db/backups/
+# No local data: everything is in the hosted Postgres (2026-11-24). Never keep db files or dumps here.
+db/
+*.db
+*.dump
 
 # logs and OS junk
 *.log
