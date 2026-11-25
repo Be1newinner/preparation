@@ -1,6 +1,0 @@
-allowBuilds:
-  'esbuild': true
-  '@scarf/scarf': false
-  'better-sqlite3': true
-  'prisma': true
-  '@prisma/engines': true
