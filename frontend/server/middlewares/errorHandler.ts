@@ -82,12 +82,14 @@ export const errorHandler = (
   }
 
   // Programmer errors / unhandled exceptions
-  // Do NOT expose internals in production
-  logger.error({ err }, "💥 Unhandled error");
+  logger.error({ err, path: _req.originalUrl }, "💥 Unhandled error");
 
+  // Internals stay hidden on an open production server. When PREP_TOKEN locks the app (Vercel),
+  // only its owner gets this far, so say what broke: the dashboard shows it on the error page.
+  const explain = isDev || Boolean(process.env.PREP_TOKEN);
   res.status(500).json({
     success: false,
-    message: isDev ? err.message : "Internal Server Error",
+    message: explain ? `${_req.method} ${_req.originalUrl.split("?")[0]}: ${err.name}: ${err.message}` : "Internal Server Error",
     ...(isDev && { stack: err.stack }),
   });
 };
