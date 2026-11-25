@@ -1,11 +1,11 @@
 import { Router, type Request, type Response } from "express";
-import { z } from "@/lib/zod.js";
-import { prisma } from "@/lib/db.js";
-import { asyncHandler } from "@/middlewares/asyncHandler.js";
-import { validate } from "@/middlewares/validate.js";
-import { AppError } from "@/middlewares/errorHandler.js";
-import { sendSuccess } from "@/utils/response.js";
-import { errorResponse, jsonBody, registry, successResponse } from "@/docs/openapi.js";
+import { z } from "@server/lib/zod";
+import { prisma } from "@server/lib/db";
+import { asyncHandler } from "@server/middlewares/asyncHandler";
+import { validate } from "@server/middlewares/validate";
+import { AppError } from "@server/middlewares/errorHandler";
+import { sendSuccess } from "@server/utils/response";
+import { errorResponse, jsonBody, registry, successResponse } from "@server/docs/openapi";
 
 export const checkInsRouter = Router();
 

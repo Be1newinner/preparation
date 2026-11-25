@@ -1,4 +1,4 @@
-import { z } from "@/lib/zod.js";
+import { z } from "@server/lib/zod";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 export const resultEnum = z.enum(["correct", "partial", "missed"]);

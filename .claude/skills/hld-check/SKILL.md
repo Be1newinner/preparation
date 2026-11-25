@@ -13,7 +13,7 @@ description: Oral HLD check for a system design story. Claude asks questions one
 
 The app enforces the bar: `POST /stories/<n>/pass` is refused unless the story has a write-up and, in that day's check, at least **3 questions** were asked and each question's **latest** answer is graded `correct`. Never work around a refusal. It means the check isn't done.
 
-API: `http://127.0.0.1:9120/api/v1` (see `.claude/prep-api.md`; if `/health` fails, start it with `pnpm --dir backend dev` in the background). For long text, write the JSON to a scratchpad file and send it with `-d @file.json`.
+API: `http://127.0.0.1:9121/api/v1` (see `.claude/prep-api.md`; if `/api/health` fails, start it with `pnpm dev` at the repo root in the background). For long text, write the JSON to a scratchpad file and send it with `-d @file.json`.
 
 ## 1. Pick the story
 

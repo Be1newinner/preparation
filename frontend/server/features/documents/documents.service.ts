@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { prisma } from "@/lib/db.js";
-import { env } from "@/config/env.js";
-import { AppError } from "@/middlewares/errorHandler.js";
-import type { Document } from "@/generated/prisma/client.js";
-import { classify, dateFromPath, KINDS, SOURCE_ROOTS, summaryFrom, titleFrom } from "./documents.kinds.js";
-import { hashOf } from "./documents.store.js";
-import { getDue, planOrder, todayIso } from "@/features/dsa/dsa.service.js";
+import { prisma } from "@server/lib/db";
+import { env } from "@server/config/env";
+import { AppError } from "@server/middlewares/errorHandler";
+import type { Document } from "@server/generated/prisma/client";
+import { classify, dateFromPath, KINDS, SOURCE_ROOTS, summaryFrom, titleFrom } from "./documents.kinds";
+import { hashOf } from "./documents.store";
+import { getDue, planOrder, todayIso } from "@server/features/dsa/dsa.service";
 import type {
   CreateDocumentDto,
   LessonFields,
@@ -15,7 +15,7 @@ import type {
   StoryFields,
   TeamMeetingFields,
   UpdateDocumentDto,
-} from "./documents.schema.js";
+} from "./documents.schema";
 
 const withDetails = { lesson: true, story: true, teamMeeting: true } as const;
 

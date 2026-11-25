@@ -1,10 +1,10 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { env } from "@/config/env.js";
-import { bringSession, claudeEnv, getClaudeAccount } from "@/lib/claude.js";
-import { prisma } from "@/lib/db.js";
-import { AppError } from "@/middlewares/errorHandler.js";
+import { env } from "@server/config/env";
+import { bringSession, claudeEnv, cliAvailable, getClaudeAccount } from "@server/lib/claude";
+import { prisma } from "@server/lib/db";
+import { AppError } from "@server/middlewares/errorHandler";
 
 /**
  * The dashboard's "Ask Claude" panel: one message runs the local Claude Code CLI in the project
@@ -55,6 +55,9 @@ export async function runChat(
   emit: (e: ChatEvent) => void,
   signal: AbortSignal
 ) {
+  // The chat is an agent working in the repo: it needs the local CLI, whatever the graders' mode
+  if (!(await cliAvailable()))
+    throw new AppError(env.HOSTED ? "Ask Claude needs the local Claude CLI: open the dashboard on your machine (pnpm dev)" : `No Claude CLI at ${env.CLAUDE_BIN}`, 503);
   const isNew = !opts.sessionId;
   const sessionId = opts.sessionId ?? randomUUID();
   if (!isNew && !(await prisma.chatSession.findUnique({ where: { id: sessionId } }))) throw new AppError("This chat no longer exists: start a new one", 404);
@@ -103,6 +106,7 @@ export async function runChat(
   let buffer = "";
 
   const handle = (line: string) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the CLI's stream-json events are untyped
     let ev: Record<string, any>;
     try {
       ev = JSON.parse(line);

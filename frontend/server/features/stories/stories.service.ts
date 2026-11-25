@@ -1,7 +1,7 @@
-import { prisma } from "@/lib/db.js";
-import { AppError } from "@/middlewares/errorHandler.js";
-import { createDocument, getDocument, updateDocument } from "@/features/documents/documents.service.js";
-import { trackOf, type CheckAnswerDto, type CreateStoryDto, type PassDto, type StorySource, type StoryStatus, type StoryTrack, type UpdateStoryDto, type WriteUpDto } from "./stories.schema.js";
+import { prisma } from "@server/lib/db";
+import { AppError } from "@server/middlewares/errorHandler";
+import { createDocument, getDocument, updateDocument } from "@server/features/documents/documents.service";
+import { trackOf, type CheckAnswerDto, type CreateStoryDto, type PassDto, type StorySource, type StoryStatus, type StoryTrack, type UpdateStoryDto, type WriteUpDto } from "./stories.schema";
 
 /**
  * Daily system design stories. Each story is a Document (kind "story", body in Document.content)

@@ -100,7 +100,7 @@ export function AppSidebar() {
 }
 
 function ActiveNavBody() {
-  return <NavBody active={activeHref(usePathname())} />;
+  return <NavBody active={activeHref(usePathname() ?? "/")} />;
 }
 
 function NavItems({ items, active }: { items: NavItem[]; active?: string }) {

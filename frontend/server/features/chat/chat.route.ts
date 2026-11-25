@@ -1,12 +1,12 @@
 import { Router, type Request, type Response } from "express";
-import { z } from "@/lib/zod.js";
-import { asyncHandler } from "@/middlewares/asyncHandler.js";
-import { AppError } from "@/middlewares/errorHandler.js";
-import { validate } from "@/middlewares/validate.js";
-import { sendSuccess } from "@/utils/response.js";
-import { errorResponse, jsonBody, registry, successResponse } from "@/docs/openapi.js";
-import { CLAUDE_ACCOUNTS, claudeAccounts, setClaudeAccount } from "@/lib/claude.js";
-import * as service from "./chat.service.js";
+import { z } from "@server/lib/zod";
+import { asyncHandler } from "@server/middlewares/asyncHandler";
+import { AppError } from "@server/middlewares/errorHandler";
+import { validate } from "@server/middlewares/validate";
+import { sendSuccess } from "@server/utils/response";
+import { errorResponse, jsonBody, registry, successResponse } from "@server/docs/openapi";
+import { CLAUDE_ACCOUNTS, CLAUDE_MODES, claudeSettings, setClaudeAccount, setClaudeMode } from "@server/lib/claude";
+import * as service from "./chat.service";
 
 export const chatRouter = Router();
 
@@ -18,8 +18,11 @@ export const chatRouter = Router();
  * GET  /sessions        → recent chats; ?page=/dsa/543 = only the chats started on that page.
  *                         Also deletes chats unused for 3 months or past a page's 10 newest
  * GET  /sessions/:id    → one chat's messages
- * GET  /account         → the two Claude logins (id, email) and the one the dashboard uses
- * POST /account         → { account: "main" | "gsb" }: use that login from the next call on
+ * GET  /account         → the header's Claude menu: mode (cli | api), which modes can be picked
+ *                         here, and the two CLI logins (id, email) with the one in use
+ * POST /account         → { account: "main" | "gsb" }: use that CLI login from the next call on
+ * POST /mode            → { mode: "cli" | "api" }: how the graders reach Claude (local only: the
+ *                         hosted app is always "api")
  */
 
 const sendBody = z
@@ -31,6 +34,7 @@ const sendBody = z
   .openapi("ChatSend");
 const sessionParams = z.object({ id: z.string().uuid() });
 const accountBody = z.object({ account: z.enum(CLAUDE_ACCOUNTS) }).openapi("ClaudeAccountSet");
+const modeBody = z.object({ mode: z.enum(CLAUDE_MODES) }).openapi("ClaudeModeSet");
 
 chatRouter.post(
   "/stream",
@@ -69,13 +73,21 @@ chatRouter.get(
   })
 );
 
-chatRouter.get("/account", asyncHandler(async (_req, res) => void sendSuccess(res, await claudeAccounts(), "Claude accounts")));
+chatRouter.get("/account", asyncHandler(async (_req, res) => void sendSuccess(res, await claudeSettings(), "Claude settings")));
 chatRouter.post(
   "/account",
   validate({ body: accountBody }),
   asyncHandler(async (req: Request, res: Response) => {
     await setClaudeAccount((req.body as z.infer<typeof accountBody>).account);
-    sendSuccess(res, await claudeAccounts(), "Claude account set");
+    sendSuccess(res, await claudeSettings(), "Claude account set");
+  })
+);
+chatRouter.post(
+  "/mode",
+  validate({ body: modeBody }),
+  asyncHandler(async (req: Request, res: Response) => {
+    await setClaudeMode((req.body as z.infer<typeof modeBody>).mode);
+    sendSuccess(res, await claudeSettings(), "Claude mode set");
   })
 );
 
@@ -85,5 +97,6 @@ const any = z.any();
 registry.registerPath({ method: "post", path: "/api/v1/chat/stream", tags, summary: "Send a message (server-sent events)", request: { body: jsonBody(sendBody) }, responses: { 200: { description: "text/event-stream" } } });
 registry.registerPath({ method: "get", path: "/api/v1/chat/sessions", tags, summary: "Recent chats (optionally of one page); prunes old ones", request: { query: z.object({ page: z.string().optional() }) }, responses: { 200: successResponse(any, "Chats") } });
 registry.registerPath({ method: "get", path: "/api/v1/chat/sessions/{id}", tags, summary: "One chat", request: { params: sessionParams }, responses: { 200: successResponse(any, "Chat"), 404: errorResponse("Not found") } });
-registry.registerPath({ method: "get", path: "/api/v1/chat/account", tags, summary: "The Claude logins and the one in use", responses: { 200: successResponse(any, "Claude accounts") } });
+registry.registerPath({ method: "get", path: "/api/v1/chat/account", tags, summary: "Claude settings: mode, CLI logins and the one in use", responses: { 200: successResponse(any, "Claude settings") } });
 registry.registerPath({ method: "post", path: "/api/v1/chat/account", tags, summary: "Choose the Claude login", request: { body: jsonBody(accountBody) }, responses: { 200: successResponse(any, "Claude account set") } });
+registry.registerPath({ method: "post", path: "/api/v1/chat/mode", tags, summary: "Choose how the graders reach Claude (CLI or API key)", request: { body: jsonBody(modeBody) }, responses: { 200: successResponse(any, "Claude mode set"), 400: errorResponse("Mode not available here") } });

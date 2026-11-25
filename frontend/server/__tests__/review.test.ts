@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, nextState } from "@/features/review/review.service.js";
+import { addDays, nextState } from "@server/features/review/review.service";
 
 describe("Leitner box moves", () => {
   it("moves up one box on ✅ and schedules by the new box", () => {

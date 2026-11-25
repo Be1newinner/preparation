@@ -17,8 +17,8 @@
 import "dotenv/config";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { prisma } from "@/lib/db.js";
-import * as team from "@/features/team/team.service.js";
+import { prisma } from "@server/lib/db";
+import * as team from "@server/features/team/team.service";
 
 const DIR = path.resolve(process.cwd(), "../interviews/team");
 if (!existsSync(DIR)) {

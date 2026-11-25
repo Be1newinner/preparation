@@ -1,12 +1,12 @@
 import { Router, type Request, type Response } from "express";
-import { z } from "@/lib/zod.js";
-import { asyncHandler } from "@/middlewares/asyncHandler.js";
-import { validate } from "@/middlewares/validate.js";
-import { sendSuccess } from "@/utils/response.js";
-import { errorResponse, jsonBody, registry, successResponse } from "@/docs/openapi.js";
-import * as service from "./stories.service.js";
-import * as hldCheck from "./hld-check.service.js";
-import * as ownHld from "./own-hld.service.js";
+import { z } from "@server/lib/zod";
+import { asyncHandler } from "@server/middlewares/asyncHandler";
+import { validate } from "@server/middlewares/validate";
+import { sendSuccess } from "@server/utils/response";
+import { errorResponse, jsonBody, registry, successResponse } from "@server/docs/openapi";
+import * as service from "./stories.service";
+import * as hldCheck from "./hld-check.service";
+import * as ownHld from "./own-hld.service";
 import {
   appendBody,
   checkAnswerBody,
@@ -33,7 +33,7 @@ import {
   type StoryTrack,
   type UpdateStoryDto,
   type WriteUpDto,
-} from "./stories.schema.js";
+} from "./stories.schema";
 
 export const storiesRouter = Router();
 

@@ -1,6 +1,6 @@
 import { type Request, type Response, type NextFunction, type RequestHandler } from "express";
 import type { z } from "zod";
-import { ValidationError, type ValidationIssue } from "@/middlewares/errorHandler.js";
+import { ValidationError, type ValidationIssue } from "@server/middlewares/errorHandler";
 
 type RequestSchemas = {
   body?: z.ZodTypeAny;

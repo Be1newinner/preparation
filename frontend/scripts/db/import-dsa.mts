@@ -10,7 +10,7 @@
 import "dotenv/config";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { prisma } from "@/lib/db.js";
+import { prisma } from "@server/lib/db";
 
 const REPO_ROOT = path.resolve(process.cwd(), "..");
 const TRACKER = path.join(REPO_ROOT, "interviews/dsa/progress-tracker.md");

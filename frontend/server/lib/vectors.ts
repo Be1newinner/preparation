@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/db.js";
-import { env } from "@/config/env.js";
+import { prisma } from "@server/lib/db";
+import { env } from "@server/config/env";
 
 /**
  * Vector store on pgvector: Chunk.embedding is a vector(EMBEDDING_DIM) column.

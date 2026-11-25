@@ -7,7 +7,7 @@
 #      (the team improves the program; safety: tool-level deny rules + snapshot + post-run checks;
 #       this script uploads each night's program diff and guard notes to the app)
 #
-# The prep app (backend/, hosted Postgres from backend/.env) owns the lessons, DSA tracker, learnings, review queue and
+# The prep app (frontend/: the dashboard and its API, hosted Postgres from frontend/.env) owns the lessons, DSA tracker, learnings, review queue and
 # check-ins, so the API must be up: this script starts it if needed (Prisma Postgres keeps the backups).
 # Jobs read the API through scripts/prep-api/get.sh (the team's read-only members have no shell:
 # the team lead passes them the data in their prompt; there are no exported copies). Only the lesson job may
@@ -30,8 +30,8 @@ set -euo pipefail
 PROJECT_DIR="/mnt/Data/users/Desktop/preparation"
 DRAFT_DIR="$PROJECT_DIR/temp/lessons"
 TEAM_DRAFT_DIR="$PROJECT_DIR/temp/team"
-API_HEALTH="http://127.0.0.1:9120/health"
-API_URL="http://127.0.0.1:9120/api/v1"
+API_HEALTH="http://127.0.0.1:9121/api/health"
+API_URL="http://127.0.0.1:9121/api/v1"
 CLAUDE_BIN="${CLAUDE_BIN:-$HOME/.local/bin/claude}"
 export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.gsb/config}"
 # systemd doesn't load nvm; add the newest Node so the lesson can verify its JS drills.
@@ -348,18 +348,19 @@ run_job() {
 # ---------- prep app ----------
 api_pid=""
 
-# Starts the backend if `pnpm dev` isn't already running it; stopped again on exit.
+# Starts the prep app (Next.js: dashboard + API on :9121) if `pnpm dev` isn't already running it;
+# stopped again on exit. The first request compiles the API route, so allow a minute and a half.
 ensure_api() {
   curl -sf --max-time 3 "$API_HEALTH" >/dev/null && return 0
   log "api: not running, starting it for this run"
-  # The database is the hosted Postgres in backend/.env (DATABASE_URL): nothing local to start
-  (cd "$PROJECT_DIR/backend" && exec node_modules/.bin/tsx src/index.ts) >>"$STATE_DIR/logs/api.log" 2>&1 &
+  # The database is the hosted Postgres in frontend/.env (DATABASE_URL): nothing local to start
+  (cd "$PROJECT_DIR/frontend" && exec node_modules/.bin/next dev -p 9121 -H 127.0.0.1) >>"$STATE_DIR/logs/api.log" 2>&1 &
   api_pid=$!
-  for _ in $(seq 1 30); do
-    curl -sf --max-time 3 "$API_HEALTH" >/dev/null && return 0
-    sleep 1
+  for _ in $(seq 1 45); do
+    curl -sf --max-time 30 "$API_HEALTH" >/dev/null && return 0
+    sleep 2
   done
-  log "api: did not come up in 30 s (see $STATE_DIR/logs/api.log)"
+  log "api: did not come up in 90 s (see $STATE_DIR/logs/api.log)"
   return 1
 }
 

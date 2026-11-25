@@ -1,32 +1,33 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
-import compression from "compression";
 import pinoHttp from "pino-http";
 import swaggerUi from "swagger-ui-express";
-import { z } from "@/lib/zod.js";
-import { env } from "@/config/env.js";
-import { logger } from "@/lib/logger.js";
-import { getDbStatus } from "@/lib/db.js";
-import { buildOpenApiDocument, registry } from "@/docs/openapi.js";
-import { requestId } from "@/middlewares/requestId.js";
-import { apiRouter } from "@/routes/index.js";
-import { errorHandler } from "@/middlewares/errorHandler.js";
-import { notFoundHandler } from "@/middlewares/notFound.js";
-import { globalRateLimiter } from "@/middlewares/rateLimiter.js";
-import { asyncHandler } from "@/middlewares/asyncHandler.js";
+import { z } from "@server/lib/zod";
+import { env } from "@server/config/env";
+import { logger } from "@server/lib/logger";
+import { getDbStatus } from "@server/lib/db";
+import { buildOpenApiDocument, registry } from "@server/docs/openapi";
+import { requestId } from "@server/middlewares/requestId";
+import { apiRouter } from "@server/routes/index";
+import { errorHandler } from "@server/middlewares/errorHandler";
+import { notFoundHandler } from "@server/middlewares/notFound";
+import { asyncHandler } from "@server/middlewares/asyncHandler";
 
 /**
  * The Express application, without a listening server.
  *
- * Kept separate from src/index.ts so tests can import it and drive it with Supertest.
+ * Next.js serves it from pages/api (locally under `pnpm dev`, on Vercel as a serverless
+ * function); tests import it and drive it with Supertest. Routes:
+ *   /api/v1/*        the prep API
+ *   /api/health      health check (also /health, for tests and old scripts)
+ *   /api/docs        Swagger UI (raw spec at /api/docs/openapi.json)
  */
 export const app = express();
 
 // ── Pre-request Middlewares ───────────────────────────────────────────────────
 app.use(requestId); // Attaches X-Request-Id header to requests and responses
 app.use(pinoHttp({ logger })); // HTTP request logging
-app.use(compression()); // Gzip response compression
 app.use(helmet()); // Secure HTTP headers
 app.use(
   cors({
@@ -39,12 +40,9 @@ app.use(
 app.use(express.json({ limit: "1mb" })); // Trial logs and learnings carry long markdown
 app.use(express.urlencoded({ extended: true }));
 
-// ── Rate Limiting ─────────────────────────────────────────────────────────────
-app.use(globalRateLimiter);
-
 // ── Health Check ──────────────────────────────────────────────────────────────
 app.get(
-  "/health",
+  ["/health", "/api/health"],
   asyncHandler(async (_req, res) => {
     const db = await getDbStatus();
     res.json({
@@ -59,7 +57,7 @@ app.get(
 
 registry.registerPath({
   method: "get",
-  path: "/health",
+  path: "/api/health",
   tags: ["System"],
   summary: "Health check",
   responses: {
@@ -83,13 +81,13 @@ registry.registerPath({
 // ── API Routes ────────────────────────────────────────────────────────────────
 app.use("/api/v1", apiRouter);
 
-// ── API Docs (Swagger UI at /docs, raw spec at /docs/openapi.json) ────────────
+// ── API Docs (Swagger UI at /api/docs, raw spec at /api/docs/openapi.json) ────
 if (env.API_DOCS_ENABLED) {
   const openApiDocument = buildOpenApiDocument();
-  app.get("/docs/openapi.json", (_req, res) => {
+  app.get("/api/docs/openapi.json", (_req, res) => {
     res.json(openApiDocument);
   });
-  app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiDocument));
+  app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openApiDocument));
 }
 
 // ── 404 Handler ───────────────────────────────────────────────────────────────

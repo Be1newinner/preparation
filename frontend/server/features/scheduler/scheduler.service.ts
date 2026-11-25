@@ -2,10 +2,10 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { env } from "@/config/env.js";
-import { prisma } from "@/lib/db.js";
-import { listLessons } from "@/features/documents/documents.service.js";
-import { listSessions } from "@/features/design/design.service.js";
+import { env } from "@server/config/env";
+import { prisma } from "@server/lib/db";
+import { listLessons } from "@server/features/documents/documents.service";
+import { listSessions } from "@server/features/design/design.service";
 
 /**
  * The schedulers set up for this repo, read live from the machine (nothing is stored):

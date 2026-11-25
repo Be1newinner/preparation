@@ -1,6 +1,6 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { app } from "@/app.js";
+import { app } from "@server/app";
 
 describe("app", () => {
   it("GET /health reports ok", async () => {
@@ -37,17 +37,17 @@ describe("app", () => {
   });
 
   it("serves the OpenAPI document with every route", async () => {
-    const res = await request(app).get("/docs/openapi.json");
+    const res = await request(app).get("/api/docs/openapi.json");
 
     expect(res.status).toBe(200);
     expect(res.body.openapi).toBe("3.0.3");
     expect(Object.keys(res.body.paths)).toEqual(
-      expect.arrayContaining(["/health", "/api/v1/dsa/problems/{ref}", "/api/v1/documents/lessons", "/api/v1/review/cards/{code}/results", "/api/v1/check-ins/{date}"])
+      expect.arrayContaining(["/api/health", "/api/v1/dsa/problems/{ref}", "/api/v1/documents/lessons", "/api/v1/review/cards/{code}/results", "/api/v1/check-ins/{date}"])
     );
   });
 
-  it("serves Swagger UI at /docs", async () => {
-    const res = await request(app).get("/docs/");
+  it("serves Swagger UI at /api/docs", async () => {
+    const res = await request(app).get("/api/docs/");
 
     expect(res.status).toBe(200);
     expect(res.text).toContain("swagger-ui");

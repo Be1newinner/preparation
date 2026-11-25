@@ -8,7 +8,7 @@
 import "dotenv/config";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { prisma } from "@/lib/db.js";
+import { prisma } from "@server/lib/db";
 
 const QUEUE = path.resolve(process.cwd(), "../interviews/plan/review-queue.md");
 const md = readFileSync(QUEUE, "utf8");

@@ -9,17 +9,17 @@
   },
   "main": "electron/main.cjs",
   "scripts": {
-    "setup": "pnpm install && pnpm --dir backend install && pnpm --dir frontend install && pnpm --dir backend db:deploy",
-    "predev": "pnpm --dir backend db:deploy",
-    "dev": "concurrently --names api,web --prefix-colors blue,magenta --kill-others-on-fail \"pnpm --dir backend dev\" \"pnpm --dir frontend dev\"",
-    "dev:all": "pnpm predev && concurrently --names api,web,studio --prefix-colors blue,magenta,green --kill-others-on-fail \"pnpm --dir backend dev\" \"pnpm --dir frontend dev\" \"pnpm --dir backend db:studio --browser none\"",
+    "setup": "pnpm install && pnpm --dir frontend install && pnpm --dir frontend db:deploy",
+    "predev": "pnpm --dir frontend db:deploy",
+    "dev": "pnpm --dir frontend dev",
+    "dev:all": "pnpm predev && concurrently --names web,studio --prefix-colors magenta,green --kill-others-on-fail \"pnpm --dir frontend dev\" \"pnpm --dir frontend db:studio --browser none\"",
     "desktop": "electron . --no-sandbox",
     "desktop:dev": "NODE_ENV=development electron .",
     "desktop:start": "pnpm build && NODE_ENV=production electron .",
-    "build": "pnpm --dir backend build && pnpm --dir frontend build",
+    "build": "pnpm --dir frontend build",
     "build:electron": "node scripts/bump-patch.js && node scripts/write-repo-root.js && pnpm build && electron-builder",
     "build:electron:dir": "node scripts/bump-patch.js && node scripts/write-repo-root.js && pnpm build && electron-builder --dir",
-    "test": "pnpm --dir backend test"
+    "test": "pnpm --dir frontend test"
   },
   "build": {
     "appId": "com.preparation.app",
@@ -31,15 +31,11 @@
     "npmRebuild": false,
     "files": [
       "electron/**/*",
-      "backend/dist/**/*",
-      "backend/node_modules/**/*",
-      "backend/package.json",
-      "backend/.env",
+      "frontend/.env",
       "frontend/.next/**/*",
       "frontend/public/**/*",
       "frontend/node_modules/**/*",
       "frontend/package.json",
-      "db/**/*",
       "package.json"
     ],
     "linux": {

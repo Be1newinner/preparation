@@ -14,8 +14,8 @@
 import "dotenv/config";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { prisma } from "@/lib/db.js";
-import { lessonMarkdown, saveLesson } from "@/features/documents/documents.service.js";
+import { prisma } from "@server/lib/db";
+import { lessonMarkdown, saveLesson } from "@server/features/documents/documents.service";
 
 const DIR = path.resolve(process.cwd(), "../interviews/days");
 if (!existsSync(DIR)) {

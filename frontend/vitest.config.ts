@@ -5,17 +5,18 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
-    setupFiles: ["__tests__/setup.ts"],
+    include: ["server/__tests__/**/*.test.ts"],
+    setupFiles: ["server/__tests__/setup.ts"],
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],
-      include: ["src/**/*.ts"],
-      exclude: ["src/index.ts", "**/*.model.ts"],
+      include: ["server/**/*.ts"],
+      exclude: ["server/generated/**", "server/__tests__/**"],
     },
   },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "src"),
+      "@server": path.resolve(__dirname, "server"),
     },
   },
 });

@@ -1,6 +1,6 @@
-import { prisma } from "@/lib/db.js";
-import { AppError } from "@/middlewares/errorHandler.js";
-import { todayIso } from "@/features/dsa/dsa.service.js";
+import { prisma } from "@server/lib/db";
+import { AppError } from "@server/middlewares/errorHandler";
+import { todayIso } from "@server/features/dsa/dsa.service";
 
 /**
  * Reminder stack: the popup that shows learnings (DSA, LLD, HLD) and free notes (terms, facts)

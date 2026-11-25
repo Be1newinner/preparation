@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/db.js";
-import { AppError } from "@/middlewares/errorHandler.js";
+import { prisma } from "@server/lib/db";
+import { AppError } from "@server/middlewares/errorHandler";
 import type {
   CreateLearningDto,
   CreateSessionDto,
@@ -7,7 +7,7 @@ import type {
   UpdateLearningDto,
   UpdateProblemDto,
   UpdateSessionDto,
-} from "./design.schema.js";
+} from "./design.schema";
 
 /**
  * The three design rounds share one model: kind = lld (machine coding) | hld (backend

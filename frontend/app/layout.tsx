@@ -44,9 +44,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   <SidebarTrigger className="-ml-1" />
                   <div className="ml-auto flex items-center gap-2">
                     <SkippedReminders />
-                    <Suspense>
-                      <AiChat />
-                    </Suspense>
+                    {/* Ask Claude runs the local Claude CLI in the repo: not on the hosted (Vercel) app */}
+                    {!process.env.VERCEL && (
+                      <Suspense>
+                        <AiChat />
+                      </Suspense>
+                    )}
                     <ClaudeAccountMenu />
                     <ModeToggle />
                   </div>

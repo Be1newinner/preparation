@@ -1,8 +1,8 @@
-import { prisma } from "@/lib/db.js";
-import { AppError } from "@/middlewares/errorHandler.js";
-import { createDocument, updateDocument } from "@/features/documents/documents.service.js";
-import { hashOf } from "@/features/documents/documents.store.js";
-import { summaryFrom, titleFrom, type Kind } from "@/features/documents/documents.kinds.js";
+import { prisma } from "@server/lib/db";
+import { AppError } from "@server/middlewares/errorHandler";
+import { createDocument, updateDocument } from "@server/features/documents/documents.service";
+import { hashOf } from "@server/features/documents/documents.store";
+import { summaryFrom, titleFrom, type Kind } from "@server/features/documents/documents.kinds";
 
 /**
  * The program files (was interviews/program/ and interviews/plan/): the rules the lesson,

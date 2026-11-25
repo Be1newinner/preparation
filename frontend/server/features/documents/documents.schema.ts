@@ -1,5 +1,5 @@
-import { z } from "@/lib/zod.js";
-import { KINDS } from "./documents.kinds.js";
+import { z } from "@server/lib/zod";
+import { KINDS } from "./documents.kinds";
 
 const kinds = Object.keys(KINDS) as [keyof typeof KINDS, ...(keyof typeof KINDS)[]];
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");

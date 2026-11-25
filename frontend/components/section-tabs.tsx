@@ -43,7 +43,7 @@ export function sectionFor(pathname: string): string | undefined {
 }
 
 export function SectionTabs() {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "/"; // null only on Pages Router pages; this app has only API routes there
   const section = sectionFor(pathname);
   if (!section) return null;
   const tabs = sections[section];

@@ -19,7 +19,7 @@
 #   scripts/prep-api/lesson-write.sh POST /review/cards/Q12/results r.json   ({"result":"correct","date":"2026-10-29"})
 set -euo pipefail
 
-BASE="${PREP_API_URL:-http://127.0.0.1:9120/api/v1}"
+BASE="${PREP_API_URL:-http://127.0.0.1:9121/api/v1}"
 method="${1:-}" path="${2:-}" body="${3:-}"
 
 allowed=0
@@ -47,10 +47,10 @@ fi
 query=""
 [[ "$path" == /program/* ]] && query="?author=lesson-job"   # program writes are signed and versioned
 
-if ! curl -sS --max-time 15 --fail-with-body -X "$method" -H 'Content-Type: application/json' \
+if ! curl -sS --max-time 15 --fail-with-body ${PREP_API_TOKEN:+-H "Authorization: Bearer $PREP_API_TOKEN"} -X "$method" -H 'Content-Type: application/json' \
   --data-binary "@$body" "$BASE$path$query"; then
   echo >&2
-  echo "Request failed. Is the backend running? (pnpm dev at the repo root)" >&2
+  echo "Request failed. Is the prep app running? (pnpm dev at the repo root)" >&2
   exit 1
 fi
 echo

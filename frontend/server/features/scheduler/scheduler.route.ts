@@ -1,10 +1,10 @@
 import { Router, type Request, type Response } from "express";
-import { z } from "@/lib/zod.js";
-import { asyncHandler } from "@/middlewares/asyncHandler.js";
-import { validate } from "@/middlewares/validate.js";
-import { sendSuccess } from "@/utils/response.js";
-import { registry, successResponse } from "@/docs/openapi.js";
-import * as service from "./scheduler.service.js";
+import { z } from "@server/lib/zod";
+import { asyncHandler } from "@server/middlewares/asyncHandler";
+import { validate } from "@server/middlewares/validate";
+import { sendSuccess } from "@server/utils/response";
+import { registry, successResponse } from "@server/docs/openapi";
+import * as service from "./scheduler.service";
 
 export const schedulerRouter = Router();
 

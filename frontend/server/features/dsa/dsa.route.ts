@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { z } from "@/lib/zod.js";
-import * as c from "./dsa.controller.js";
+import { z } from "@server/lib/zod";
+import * as c from "./dsa.controller";
 import {
   attemptIdParams,
   createAttemptBody,
@@ -14,9 +14,9 @@ import {
   updateAttemptBody,
   updateLearningBody,
   updateProblemBody,
-} from "./dsa.schema.js";
-import { validate } from "@/middlewares/validate.js";
-import { errorResponse, jsonBody, registry, successResponse } from "@/docs/openapi.js";
+} from "./dsa.schema";
+import { validate } from "@server/middlewares/validate";
+import { errorResponse, jsonBody, registry, successResponse } from "@server/docs/openapi";
 
 export const dsaRouter = Router();
 

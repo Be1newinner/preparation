@@ -1,8 +1,8 @@
 import { type Request, type Response } from "express";
-import { asyncHandler } from "@/middlewares/asyncHandler.js";
-import { sendSuccess } from "@/utils/response.js";
-import * as dsaService from "./dsa.service.js";
-import { learningsMarkdown, trackerMarkdown } from "./dsa.markdown.js";
+import { asyncHandler } from "@server/middlewares/asyncHandler";
+import { sendSuccess } from "@server/utils/response";
+import * as dsaService from "./dsa.service";
+import { learningsMarkdown, trackerMarkdown } from "./dsa.markdown";
 import type {
   CreateAttemptDto,
   CreateLearningDto,
@@ -10,7 +10,7 @@ import type {
   UpdateAttemptDto,
   UpdateLearningDto,
   UpdateProblemDto,
-} from "./dsa.schema.js";
+} from "./dsa.schema";
 
 // Request bodies, params and queries are already validated by `validate()` in dsa.route.ts.
 

@@ -12,7 +12,7 @@
 import "dotenv/config";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { prisma } from "@/lib/db.js";
+import { prisma } from "@server/lib/db";
 
 const ROOT = path.resolve(process.cwd(), "..");
 const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");

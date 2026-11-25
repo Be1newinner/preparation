@@ -8,7 +8,7 @@
 #        scripts/prep-api/get.sh /dsa/export/tracker.md
 set -euo pipefail
 
-BASE="${PREP_API_URL:-http://127.0.0.1:9120/api/v1}"
+BASE="${PREP_API_URL:-http://127.0.0.1:9121/api/v1}"
 path="${1:-}"
 
 if [[ ! "$path" =~ ^/[A-Za-z0-9/_.?=\&%-]*$ || "$path" == *..* ]]; then
@@ -16,8 +16,8 @@ if [[ ! "$path" =~ ^/[A-Za-z0-9/_.?=\&%-]*$ || "$path" == *..* ]]; then
   exit 2
 fi
 
-if ! curl -sS --max-time 15 --fail-with-body "$BASE$path"; then
+if ! curl -sS --max-time 15 --fail-with-body ${PREP_API_TOKEN:+-H "Authorization: Bearer $PREP_API_TOKEN"} "$BASE$path"; then
   echo >&2
-  echo "Request failed. Is the backend running? (pnpm dev at the repo root)" >&2
+  echo "Request failed. Is the prep app running? (pnpm dev at the repo root)" >&2
   exit 1
 fi

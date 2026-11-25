@@ -13,9 +13,9 @@
 import "dotenv/config";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { prisma } from "@/lib/db.js";
-import { syncFromRepo } from "@/features/documents/documents.service.js";
-import { hashOf } from "@/features/documents/documents.store.js";
+import { prisma } from "@server/lib/db";
+import { syncFromRepo } from "@server/features/documents/documents.service";
+import { hashOf } from "@server/features/documents/documents.store";
 
 const LOG = path.resolve(process.cwd(), "../interviews/system-design/daily-stories.md");
 if (!existsSync(LOG)) {

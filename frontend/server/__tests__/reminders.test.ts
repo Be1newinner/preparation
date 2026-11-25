@@ -16,9 +16,9 @@ const db = vi.hoisted(() => {
     },
   };
 });
-vi.mock("@/lib/db.js", () => ({ prisma: db.prisma }));
+vi.mock("@server/lib/db", () => ({ prisma: db.prisma }));
 
-const svc = await import("@/features/reminders/reminders.service.js");
+const svc = await import("@server/features/reminders/reminders.service");
 const keys = async () => (await svc.nextStack()).cards.map((c) => c.key);
 
 describe("pinned reminder stack", () => {

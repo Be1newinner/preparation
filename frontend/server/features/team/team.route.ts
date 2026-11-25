@@ -1,11 +1,11 @@
 import express, { Router, type Request, type Response } from "express";
-import { z } from "@/lib/zod.js";
-import { asyncHandler } from "@/middlewares/asyncHandler.js";
-import { AppError } from "@/middlewares/errorHandler.js";
-import { validate } from "@/middlewares/validate.js";
-import { sendSuccess } from "@/utils/response.js";
-import { errorResponse, jsonBody, registry, successResponse } from "@/docs/openapi.js";
-import * as service from "./team.service.js";
+import { z } from "@server/lib/zod";
+import { asyncHandler } from "@server/middlewares/asyncHandler";
+import { AppError } from "@server/middlewares/errorHandler";
+import { validate } from "@server/middlewares/validate";
+import { sendSuccess } from "@server/utils/response";
+import { errorResponse, jsonBody, registry, successResponse } from "@server/docs/openapi";
+import * as service from "./team.service";
 import {
   createDecisionBody,
   createNeedBody,
@@ -23,7 +23,7 @@ import {
   type RejectedDto,
   type UpdateDecisionDto,
   type UpdateNeedDto,
-} from "./team.schema.js";
+} from "./team.schema";
 
 export const teamRouter = Router();
 

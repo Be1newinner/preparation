@@ -1,9 +1,9 @@
-import { askClaude as askClaudeCli } from "@/lib/claude.js";
-import { prisma } from "@/lib/db.js";
-import { AppError } from "@/middlewares/errorHandler.js";
-import { getDocument } from "@/features/documents/documents.service.js";
-import { addWriteUp, checkSummary, MIN_CHECK_QUESTIONS, passCheck } from "./stories.service.js";
-import type { StoryTrack } from "./stories.schema.js";
+import { askClaude as askClaudeCli } from "@server/lib/claude";
+import { prisma } from "@server/lib/db";
+import { AppError } from "@server/middlewares/errorHandler";
+import { getDocument } from "@server/features/documents/documents.service";
+import { addWriteUp, checkSummary, MIN_CHECK_QUESTIONS, passCheck } from "./stories.service";
+import type { StoryTrack } from "./stories.schema";
 
 /**
  * The design check, run from the dashboard (HLD → HLD check for backend stories, System design →

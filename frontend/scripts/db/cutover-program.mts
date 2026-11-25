@@ -12,8 +12,8 @@
 import "dotenv/config";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { prisma } from "@/lib/db.js";
-import { listFiles, readFileText, writeFile, type Root } from "@/features/program/program.service.js";
+import { prisma } from "@server/lib/db";
+import { listFiles, readFileText, writeFile, type Root } from "@server/features/program/program.service";
 
 // Each root and the repo folder it came from (2026-10-29: program + plan; then job-search)
 const REPO = path.resolve(process.cwd(), "..");

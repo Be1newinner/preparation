@@ -5,8 +5,8 @@
  *   pnpm db:sync-docs
  */
 import "dotenv/config";
-import { prisma } from "@/lib/db.js";
-import { syncFromRepo } from "@/features/documents/documents.service.js";
+import { prisma } from "@server/lib/db";
+import { syncFromRepo } from "@server/features/documents/documents.service";
 
 const result = await syncFromRepo();
 console.log(

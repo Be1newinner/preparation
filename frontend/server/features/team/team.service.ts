@@ -1,9 +1,9 @@
-import { prisma } from "@/lib/db.js";
-import { AppError } from "@/middlewares/errorHandler.js";
-import { todayIso } from "@/features/dsa/dsa.service.js";
-import { createDocument, meetingPresent, updateDocument } from "@/features/documents/documents.service.js";
-import { summaryFrom, titleFrom } from "@/features/documents/documents.kinds.js";
-import type { CreateDecisionDto, CreateNeedDto, DecisionState, RejectedDto, UpdateDecisionDto, UpdateNeedDto } from "./team.schema.js";
+import { prisma } from "@server/lib/db";
+import { AppError } from "@server/middlewares/errorHandler";
+import { todayIso } from "@server/features/dsa/dsa.service";
+import { createDocument, meetingPresent, updateDocument } from "@server/features/documents/documents.service";
+import { summaryFrom, titleFrom } from "@server/features/documents/documents.kinds";
+import type { CreateDecisionDto, CreateNeedDto, DecisionState, RejectedDto, UpdateDecisionDto, UpdateNeedDto } from "./team.schema";
 
 /**
  * The nightly team's records (was interviews/team/). The student writes the inbox; the team

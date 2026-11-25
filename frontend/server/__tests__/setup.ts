@@ -7,8 +7,7 @@
 import { config } from "dotenv";
 
 // Set required env vars before any module imports (avoids Zod startup crash)
-process.env.NODE_ENV = "test";
-process.env.PORT = "9120";
+(process.env as Record<string, string>).NODE_ENV = "test"; // read-only in Next's types
 process.env.ALLOWED_ORIGINS = "http://localhost:9121";
 process.env.API_DOCS_ENABLED = "true";
 

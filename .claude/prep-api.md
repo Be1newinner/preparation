@@ -1,6 +1,6 @@
 # Prep app API: how skills read and write data
 
-The prep web app (`backend/` + `frontend/`, started with `pnpm dev` at the repo root) owns the
+The prep web app (`frontend/`: Next.js dashboard + its API in `frontend/server/`, started with `pnpm dev` at the repo root) owns the
 structured data that used to live in markdown tables. **When a feature is in the app, use its
 API, not the old file.** The old files were removed on 2026-10-28 (commit 6418e0c has them);
 don't recreate them.
@@ -9,7 +9,7 @@ don't recreate them.
 |---|---|---|
 | DSA tracker: week tables, trials, retention log | `/api/v1/dsa/*` | `interviews/dsa/progress-tracker.md` |
 | DSA learnings | `/api/v1/dsa/learnings` | `interviews/dsa/learnings.md` |
-| DSA plan: weeks, day themes + focus notes, problems | `/api/v1/dsa/plan` | `interviews/dsa/week-*.md` (still the source for new weeks: `pnpm --dir backend db:import-dsa-plan`) |
+| DSA plan: weeks, day themes + focus notes, problems | `/api/v1/dsa/plan` | `interviews/dsa/week-*.md` (still the source for new weeks: `pnpm --dir frontend exec tsx scripts/db/import-dsa-plan.mts`) |
 | LLD: plan (22 builds), tracker (sessions), learnings | `/api/v1/design/lld/*` | `lld/progress-tracker.md`, `interviews/system-design/lld/*-builds.md` |
 | HLD (backend): plan (14 systems), tracker (sessions), learnings | `/api/v1/design/hld/*` | `interviews/system-design/hld/*.md`, `schedule.md` |
 | Frontend system design: plan (12 systems), tracker (sessions), learnings (a separate round from HLD, since 2026-11-01) | `/api/v1/design/fsd/*` | the frontend rows of the old HLD plan |
@@ -25,16 +25,16 @@ don't recreate them.
 | Daily system design stories (log, bodies, write-ups, backlog) | `/api/v1/stories/*` | `interviews/system-design/daily-stories.md`, `stories/*.md` |
 | Schedulers (systemd timers / cron for this repo) and the lesson gate (one class at a time per DSA / LLD / HLD) | `GET /api/v1/scheduler`, `GET /api/v1/scheduler/gate?date=YYYY-MM-DD` (read live, nothing stored) | — |
 
-Dashboard: http://localhost:9121 · API docs (Swagger): http://127.0.0.1:9120/docs
+Dashboard: http://localhost:9121 · API: http://127.0.0.1:9121/api/v1 · API docs (Swagger): http://127.0.0.1:9121/api/docs/
 
 ## Before the first call
 
 ```bash
-curl -s http://127.0.0.1:9120/health
+curl -s http://127.0.0.1:9121/api/health
 ```
 
-If that fails, the backend isn't running. In an interactive session start it in the background
-with `pnpm --dir backend dev` (from the repo root) and retry. Don't fall back to editing the old
+If that fails, the prep app isn't running. In an interactive session start it in the background
+with `pnpm dev` (from the repo root) and retry. Don't fall back to editing the old
 markdown files.
 
 **Unattended jobs** (nightly lesson/team) can't use curl. They use:
@@ -161,7 +161,7 @@ Link a story from markdown as `[story](/doc/<id>)` (the `id` is in every respons
 
 `GET /api/v1/dsa/plan`: every week with its intro, each day's theme and focus note, and the
 problems in plan order. A new week's file (`interviews/dsa/week-NN-*.md`) is imported with
-`pnpm --dir backend db:import-dsa-plan` (adds new weeks and problems, never touches progress).
+`pnpm --dir frontend exec tsx scripts/db/import-dsa-plan.mts` (adds new weeks and problems, never touches progress).
 
 ## Review queue (Leitner)
 

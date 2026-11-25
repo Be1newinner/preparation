@@ -1,7 +1,7 @@
-import { prisma } from "@/lib/db.js";
-import { AppError } from "@/middlewares/errorHandler.js";
-import { todayIso } from "@/features/dsa/dsa.service.js";
-import type { CreateCardDto, RecordResultDto, UpdateCardDto } from "./review.schema.js";
+import { prisma } from "@server/lib/db";
+import { AppError } from "@server/middlewares/errorHandler";
+import { todayIso } from "@server/features/dsa/dsa.service";
+import type { CreateCardDto, RecordResultDto, UpdateCardDto } from "./review.schema";
 
 /** Leitner boxes: days until the next review after landing in each box. */
 export const BOX_INTERVAL_DAYS: Record<number, number> = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 };

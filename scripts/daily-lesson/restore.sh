@@ -15,7 +15,7 @@ PROJECT_DIR="/mnt/Data/users/Desktop/preparation"
 SNAP_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/daily-lesson/snapshots"
 ZONES=()   # no file areas left: everything the team edits is in the app since 2026-10-29
 APP_AREAS=( program plan system-design dsa )   # the team's zone in the app
-API_URL="${PREP_API_URL:-http://127.0.0.1:9120/api/v1}"
+API_URL="${PREP_API_URL:-http://127.0.0.1:9121/api/v1}"
 PROTECTED=( ".claude/skills/team-lead/guardrails.md" )
 # Deleted on 2026-10-28 (their data is in the prep app's database): never restore them from a snapshot.
 RETIRED_NAMES=( progress-tracker.md learnings.md review-queue.md schedule.md backend-builds.md frontend-builds.md
@@ -68,7 +68,7 @@ done
 # Tell the team through its inbox in the prep app (there is no interviews/team/inbox.md any more)
 msg="You restored program areas to the snapshot before the $1 team run (restore.sh)."
 if curl -sf --max-time 10 -X POST -H 'Content-Type: application/json' -d "{\"text\":\"$msg\"}" \
-  "${PREP_API_URL:-http://127.0.0.1:9120/api/v1}/team/inbox" >/dev/null; then
+  "${PREP_API_URL:-http://127.0.0.1:9121/api/v1}/team/inbox" >/dev/null; then
   echo "Done. Logged in the team inbox (dashboard → More → Team) so the team knows."
 else
   echo "Done. The app is down, so tell the team yourself on the dashboard's Team page: \"$msg\""

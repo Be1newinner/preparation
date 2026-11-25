@@ -1,9 +1,9 @@
-import { askClaude } from "@/lib/claude.js";
-import { prisma } from "@/lib/db.js";
-import { AppError } from "@/middlewares/errorHandler.js";
-import { todayIso } from "@/features/dsa/dsa.service.js";
-import { getDocument } from "@/features/documents/documents.service.js";
-import { DAILY_DECK, ensureRolledOver, recordResult } from "./review.service.js";
+import { askClaude } from "@server/lib/claude";
+import { prisma } from "@server/lib/db";
+import { AppError } from "@server/middlewares/errorHandler";
+import { todayIso } from "@server/features/dsa/dsa.service";
+import { getDocument } from "@server/features/documents/documents.service";
+import { DAILY_DECK, ensureRolledOver, recordResult } from "./review.service";
 
 /**
  * Recall practice from the dashboard (Recall cards → Practise): the student types an answer,

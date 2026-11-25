@@ -1,5 +1,5 @@
 import { OpenAPIRegistry, OpenApiGeneratorV3 } from "@asteasolutions/zod-to-openapi";
-import { z } from "@/lib/zod.js";
+import { z } from "@server/lib/zod";
 
 /**
  * OpenAPI registry — the single source for the API docs served at /docs.

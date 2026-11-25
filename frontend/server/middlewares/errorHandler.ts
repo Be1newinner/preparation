@@ -1,5 +1,5 @@
 import { type Request, type Response, type NextFunction } from "express";
-import { logger } from "@/lib/logger.js";
+import { logger } from "@server/lib/logger";
 
 // ─── AppError ─────────────────────────────────────────────────────────────────
 

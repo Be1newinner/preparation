@@ -1,6 +1,6 @@
-import { prisma } from "@/lib/db.js";
-import { AppError } from "@/middlewares/errorHandler.js";
-import type { DsaProblem } from "@/generated/prisma/client.js";
+import { prisma } from "@server/lib/db";
+import { AppError } from "@server/middlewares/errorHandler";
+import type { DsaProblem } from "@server/generated/prisma/client";
 import type {
   CreateAttemptDto,
   CreateLearningDto,
@@ -8,7 +8,7 @@ import type {
   UpdateAttemptDto,
   UpdateLearningDto,
   UpdateProblemDto,
-} from "./dsa.schema.js";
+} from "./dsa.schema";
 
 /** Problems in the 12-week plan (interviews/plan). Extra warm-ups ("W" slots) don't count. */
 export const PLAN_TOTAL = 166;

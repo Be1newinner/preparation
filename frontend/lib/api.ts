@@ -1,10 +1,10 @@
 /**
- * Server-side client for the backend API (backend/, Express on :9120).
- * Called from Server Components only; the browser never talks to the API directly.
+ * Server-side client for the prep API (server/, Express served from pages/api/v1 by this app).
+ * Called from Server Components and Server Actions; the browser talks to the API directly only
+ * for the chat stream (components/ai-chat.tsx).
  */
 import { notFound } from "next/navigation";
-
-const API_URL = process.env.API_URL ?? "http://127.0.0.1:9120/api/v1";
+import { API_URL, apiHeaders } from "@/lib/api-base";
 
 export class ApiError extends Error {
   constructor(
@@ -18,7 +18,7 @@ export class ApiError extends Error {
 async function get<T>(path: string): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
+    res = await fetch(`${API_URL}${path}`, { headers: apiHeaders(), cache: "no-store" });
   } catch {
     throw new ApiError(`Backend not reachable at ${API_URL}. Is \`pnpm dev\` running?`, 503);
   }
@@ -33,7 +33,7 @@ export async function post<T>(path: string, body: unknown = {}): Promise<T> {
   try {
     res = await fetch(`${API_URL}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: apiHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(body),
       cache: "no-store",
     });
@@ -55,7 +55,7 @@ export async function orNotFound<T>(promise: Promise<T>): Promise<T> {
   }
 }
 
-// ─── Types (mirror backend/prisma/schema.prisma) ──────────────────────────────
+// ─── Types (mirror prisma/schema.prisma) ──────────────────────────────
 
 export interface DsaProblem {
   id: string;
@@ -184,8 +184,17 @@ export interface ChatMessage {
   createdAt: string;
 }
 
-/** The Claude logins on this machine and the one the dashboard uses ("main" = ~/.claude, "gsb" = ~/.gsb/config, used by claude-gsb). */
+/**
+ * The header's Claude menu. `mode`: how the graders reach Claude, the local CLI (subscription) or
+ * the Anthropic API key (billed per token); the hosted app is always "api". `available`: which
+ * modes can be picked here. CLI logins: "main" = ~/.claude, "gsb" = ~/.gsb/config (claude-gsb);
+ * empty when there is no CLI.
+ */
 export interface ClaudeAccounts {
+  mode: "cli" | "api";
+  hosted: boolean;
+  available: { cli: boolean; api: boolean };
+  model: string;
   current: "main" | "gsb";
   accounts: { id: "main" | "gsb"; email: string | null }[];
 }

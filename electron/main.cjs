@@ -52,7 +52,7 @@ function setupDatabaseEnv() {
     return {};
   }
 
-  // All data is in the hosted Postgres (DATABASE_URL in backend/.env). Prefer the live repo
+  // All data is in the hosted Postgres (DATABASE_URL in frontend/.env). Prefer the live repo
   // for content to sync and for Claude's CLAUDE.md, skills and scripts.
   const repoRoot = resolveRepoRoot();
   if (repoRoot && fs.existsSync(path.join(repoRoot, 'CLAUDE.md'))) {
@@ -70,8 +70,7 @@ const serviceEnv = {
   ...process.env,
   ...dbOverrides,
   PATH: extraPath ? `${extraPath}:${process.env.PATH || ''}` : process.env.PATH,
-  PORT: '9120',
-  FRONTEND_PORT: '9121',
+  PORT: '9121',
 };
 
 /**
@@ -143,42 +142,19 @@ function killAllServices() {
 }
 
 async function startServices() {
-  const backendAlreadyUp = await isPortReady(9120);
-  const frontendAlreadyUp = await isPortReady(9121);
-
+  // One Next.js app serves the dashboard and the prep API (pages/api) on 9121
+  if (await isPortReady(9121)) {
+    console.log('ℹ️ [Electron] Prep app already running on port 9121.');
+    return;
+  }
   if (isDev) {
-    if (!backendAlreadyUp) {
-      console.log('🚀 [Electron] Spawning Backend (dev)...');
-      spawnService('pnpm', ['--dir', 'backend', 'dev'], rootDir);
-    } else {
-      console.log('ℹ️ [Electron] Backend already running on port 9120.');
-    }
-
-    if (!frontendAlreadyUp) {
-      console.log('🚀 [Electron] Spawning Frontend (dev)...');
-      spawnService('pnpm', ['--dir', 'frontend', 'dev'], rootDir);
-    } else {
-      console.log('ℹ️ [Electron] Frontend already running on port 9121.');
-    }
+    console.log('🚀 [Electron] Spawning the prep app (dev)...');
+    spawnService('pnpm', ['--dir', 'frontend', 'dev'], rootDir);
   } else {
-    // Production mode
-    if (!backendAlreadyUp) {
-      console.log('🚀 [Electron] Spawning Backend (prod)...');
-      const backendScript = path.join(rootDir, 'backend', 'dist', 'index.js');
-      const backendCwd = path.join(rootDir, 'backend');
-      spawnService('node', [JSON.stringify(backendScript)], backendCwd);
-    } else {
-      console.log('ℹ️ [Electron] Backend already running on port 9120.');
-    }
-
-    if (!frontendAlreadyUp) {
-      console.log('🚀 [Electron] Spawning Frontend (prod)...');
-      const nextCli = path.join(rootDir, 'frontend', 'node_modules', 'next', 'dist', 'bin', 'next');
-      const frontendCwd = path.join(rootDir, 'frontend');
-      spawnService('node', [JSON.stringify(nextCli), 'start', '-p', '9121'], frontendCwd);
-    } else {
-      console.log('ℹ️ [Electron] Frontend already running on port 9121.');
-    }
+    console.log('🚀 [Electron] Spawning the prep app (prod)...');
+    const nextCli = path.join(rootDir, 'frontend', 'node_modules', 'next', 'dist', 'bin', 'next');
+    const frontendCwd = path.join(rootDir, 'frontend');
+    spawnService('node', [JSON.stringify(nextCli), 'start', '-p', '9121', '-H', '127.0.0.1'], frontendCwd);
   }
 }
 
@@ -268,7 +244,7 @@ function createMainWindow() {
       <body>
         <div class="spinner"></div>
         <h2>Starting Preparation App...</h2>
-        <p>Launching Next.js frontend and Express backend</p>
+        <p>Launching the prep app (Next.js, with its API)</p>
       </body>
     </html>
   `;

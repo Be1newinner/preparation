@@ -9,8 +9,8 @@
  *   pnpm db:import-dsa-plan
  */
 import "dotenv/config";
-import { prisma } from "@/lib/db.js";
-import { listFiles, readFileText } from "@/features/program/program.service.js";
+import { prisma } from "@server/lib/db";
+import { listFiles, readFileText } from "@server/features/program/program.service";
 
 const files = (await listFiles(["dsa"])).map((f) => f.path).filter((p) => /^dsa\/week-\d+-.+\.md$/.test(p));
 

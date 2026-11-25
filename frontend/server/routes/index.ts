@@ -1,15 +1,15 @@
 import { Router } from "express";
-import { dsaRouter } from "@/features/dsa/dsa.route.js";
-import { documentsRouter } from "@/features/documents/documents.route.js";
-import { reviewRouter } from "@/features/review/review.route.js";
-import { checkInsRouter } from "@/features/checkins/checkins.route.js";
-import { designRouter } from "@/features/design/design.route.js";
-import { storiesRouter } from "@/features/stories/stories.route.js";
-import { schedulerRouter } from "@/features/scheduler/scheduler.route.js";
-import { teamRouter } from "@/features/team/team.route.js";
-import { programRouter } from "@/features/program/program.route.js";
-import { chatRouter } from "@/features/chat/chat.route.js";
-import { remindersRouter } from "@/features/reminders/reminders.route.js";
+import { dsaRouter } from "@server/features/dsa/dsa.route";
+import { documentsRouter } from "@server/features/documents/documents.route";
+import { reviewRouter } from "@server/features/review/review.route";
+import { checkInsRouter } from "@server/features/checkins/checkins.route";
+import { designRouter } from "@server/features/design/design.route";
+import { storiesRouter } from "@server/features/stories/stories.route";
+import { schedulerRouter } from "@server/features/scheduler/scheduler.route";
+import { teamRouter } from "@server/features/team/team.route";
+import { programRouter } from "@server/features/program/program.route";
+import { chatRouter } from "@server/features/chat/chat.route";
+import { remindersRouter } from "@server/features/reminders/reminders.route";
 
 /**
  * Central API Router
@@ -18,7 +18,7 @@ import { remindersRouter } from "@/features/reminders/reminders.route.js";
  * To add a new feature, import its router and add it below.
  *
  * Example:
- *   import { orderRouter } from "@/features/order/order.route.js";
+ *   import { orderRouter } from "@server/features/order/order.route";
  *   apiRouter.use("/orders", orderRouter);
  */
 export const apiRouter = Router();

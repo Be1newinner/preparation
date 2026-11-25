@@ -1,28 +1,23 @@
 /**
- * Database lifecycle hooks, used by src/index.ts (startup/shutdown) and the
- * /health endpoint in src/app.ts.
+ * The Prisma client and the /health status check.
  *
  * One Postgres database (DATABASE_URL) through Prisma's pg adapter. Embeddings
- * are a pgvector column on Chunk (src/lib/vectors.ts), in the same database.
+ * are a pgvector column on Chunk (server/lib/vectors.ts), in the same database.
+ *
+ * One client per process: kept on globalThis so Next's dev reloads (and warm serverless
+ * instances) reuse the pool instead of opening a new one per reload. Prisma connects lazily
+ * on the first query.
  */
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "@/generated/prisma/client.js";
-import { env } from "@/config/env.js";
+import { PrismaClient } from "@server/generated/prisma/client";
+import { env } from "@server/config/env";
 
-const adapter = new PrismaPg({ connectionString: env.DATABASE_URL });
+const globalForPrisma = globalThis as unknown as { prepPrisma?: PrismaClient };
 
-export const prisma = new PrismaClient({ adapter });
+export const prisma =
+  globalForPrisma.prepPrisma ?? new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
 
-/** Connects to Postgres. Called before the server starts listening. */
-export async function connectDB(): Promise<void> {
-  await prisma.$connect();
-  await prisma.$queryRaw`SELECT 1`; // fail at startup, not on the first request
-}
-
-/** Closes the pool. Called during graceful shutdown. */
-export async function disconnectDB(): Promise<void> {
-  await prisma.$disconnect();
-}
+globalForPrisma.prepPrisma = prisma;
 
 /** Connection status reported by /health. */
 export async function getDbStatus(): Promise<string | undefined> {

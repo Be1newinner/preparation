@@ -1,6 +1,6 @@
-import type { DsaAttempt, DsaProblem } from "@/generated/prisma/client.js";
-import { getStats, listLearnings, listWeeks, planOrder } from "./dsa.service.js";
-import { prisma } from "@/lib/db.js";
+import type { DsaAttempt, DsaProblem } from "@server/generated/prisma/client";
+import { getStats, listLearnings, listWeeks, planOrder } from "./dsa.service";
+import { prisma } from "@server/lib/db";
 
 /**
  * Markdown views in the same shape as the old progress-tracker.md / learnings.md,

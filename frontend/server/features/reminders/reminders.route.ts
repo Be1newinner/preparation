@@ -1,9 +1,9 @@
 import { Router, type Request, type Response } from "express";
-import { z } from "@/lib/zod.js";
-import { asyncHandler } from "@/middlewares/asyncHandler.js";
-import { validate } from "@/middlewares/validate.js";
-import { sendSuccess } from "@/utils/response.js";
-import * as service from "./reminders.service.js";
+import { z } from "@server/lib/zod";
+import { asyncHandler } from "@server/middlewares/asyncHandler";
+import { validate } from "@server/middlewares/validate";
+import { sendSuccess } from "@server/utils/response";
+import * as service from "./reminders.service";
 
 export const remindersRouter = Router();
 

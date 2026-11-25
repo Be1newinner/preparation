@@ -18,13 +18,22 @@ export async function loadChat(id: string): Promise<ChatMessage[] | null> {
   }
 }
 
-/** The header's account menu: the Claude logins (null = backend down), and choosing one. */
+/** The header's Claude menu: mode + CLI logins (null = backend down), choosing a login or a mode. */
 export async function loadClaudeAccounts(): Promise<ClaudeAccounts | null> {
   return api.claudeAccounts().catch(() => null);
 }
 
 export async function chooseClaudeAccount(account: ClaudeAccounts["current"]): Promise<ClaudeAccounts> {
   return post<ClaudeAccounts>("/chat/account", { account });
+}
+
+/** The API refuses a mode this machine can't run (no CLI, or no ANTHROPIC_API_KEY); its message is returned. */
+export async function chooseClaudeMode(mode: ClaudeAccounts["mode"]): Promise<{ data: ClaudeAccounts } | { error: string }> {
+  try {
+    return { data: await post<ClaudeAccounts>("/chat/mode", { mode }) };
+  } catch (e) {
+    return { error: e instanceof ApiError ? e.message : "Couldn't switch. Is the app running?" };
+  }
 }
 
 /** After Claude recorded something, the pages behind the panel show it. */

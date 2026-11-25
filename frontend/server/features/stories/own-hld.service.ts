@@ -1,8 +1,8 @@
-import { askClaude } from "@/lib/claude.js";
-import { prisma } from "@/lib/db.js";
-import { listProblems } from "@/features/design/design.service.js";
-import { createOwnStory } from "./stories.service.js";
-import type { OwnHldDto, StoryTrack } from "./stories.schema.js";
+import { askClaude } from "@server/lib/claude";
+import { prisma } from "@server/lib/db";
+import { listProblems } from "@server/features/design/design.service";
+import { createOwnStory } from "./stories.service";
+import type { OwnHldDto, StoryTrack } from "./stories.schema";
 
 /**
  * "Bring your own HLD" (HLD → HLD check): the student practised a design somewhere else and writes it

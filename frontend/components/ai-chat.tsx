@@ -69,7 +69,7 @@ const STARTERS = [
  * can't edit files. One conversation = one CLI session, remembered across reloads.
  */
 export function AiChat() {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "/"; // null only on Pages Router pages; this app has only API routes there
   const [open, setOpen] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -128,13 +128,19 @@ export function AiChat() {
     abortRef.current = abort;
     let recorded = false;
     try {
-      const res = await fetch("/api/chat", {
+      // Same origin: the API is served by this app (pages/api/v1), so no relay is needed
+      const res = await fetch("/api/v1/chat/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: text, sessionId: sessionId ?? undefined, page: pathname }),
         signal: abort.signal,
       });
-      const reader = res.body!.getReader();
+      // Validation and other errors come back as JSON, not as a stream
+      if (!res.ok || !res.body) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.message ?? `HTTP ${res.status}`);
+      }
+      const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
       for (;;) {
