@@ -27,7 +27,18 @@ export const app = express();
 
 // ── Pre-request Middlewares ───────────────────────────────────────────────────
 app.use(requestId); // Attaches X-Request-Id header to requests and responses
-app.use(pinoHttp({ logger })); // HTTP request logging
+// HTTP request logging: method, URL, status and timing only. No headers: they carry the
+// PREP_TOKEN (Authorization), the browser's Basic auth, cookies and Vercel's OIDC token,
+// and on Vercel these logs are kept in the dashboard.
+app.use(
+  pinoHttp({
+    logger,
+    serializers: {
+      req: (req: { id?: unknown; method?: string; url?: string }) => ({ id: req.id, method: req.method, url: req.url }),
+      res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
+    },
+  })
+);
 app.use(helmet()); // Secure HTTP headers
 app.use(
   cors({
