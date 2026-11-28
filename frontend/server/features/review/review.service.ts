@@ -1,3 +1,4 @@
+import { Prisma } from "@server/generated/prisma/client";
 import { prisma } from "@server/lib/db";
 import { AppError } from "@server/middlewares/errorHandler";
 import { todayIso } from "@server/features/dsa/dsa.service";
@@ -35,22 +36,43 @@ export async function rollOver(today = todayIso()) {
   const marker = await prisma.appState.findUnique({ where: { key: ROLLOVER_KEY } });
   if (marker?.value === today) return 0;
   const [missed, upcoming] = await Promise.all([
-    prisma.reviewCard.findMany({ where: { retired: false, holdNote: null, nextDue: { lt: today } } }),
+    prisma.reviewCard.findMany({
+      where: { retired: false, holdNote: null, nextDue: { lt: today } },
+      select: { code: true, box: true, nextDue: true },
+    }),
     prisma.reviewCard.groupBy({ by: ["nextDue"], where: { retired: false, holdNote: null, nextDue: { gte: today } }, _count: true }),
   ]);
   const load = new Map(upcoming.map((g) => [g.nextDue as string, g._count]));
   missed.sort((a, b) => a.nextDue!.localeCompare(b.nextDue!) || a.box - b.box || qNumber(a.code) - qNumber(b.code));
-  const moves = [];
+  const moves: { code: string; nextDue: string }[] = [];
   let day = today;
   for (const card of missed) {
     while ((load.get(day) ?? 0) >= DAILY_DECK) day = addDays(day, 1);
     load.set(day, (load.get(day) ?? 0) + 1);
-    moves.push(prisma.reviewCard.update({ where: { code: card.code }, data: { nextDue: day } }));
+    moves.push({ code: card.code, nextDue: day });
   }
-  await prisma.$transaction([
-    ...moves,
-    prisma.appState.upsert({ where: { key: ROLLOVER_KEY }, create: { key: ROLLOVER_KEY, value: today }, update: { value: today } }),
-  ]);
+  if (moves.length === 0) {
+    await prisma.appState.upsert({
+      where: { key: ROLLOVER_KEY },
+      create: { key: ROLLOVER_KEY, value: today },
+      update: { value: today },
+    });
+    return 0;
+  }
+  // One bulk UPDATE instead of N per-card queries, run outside a transaction so the
+  // remote Postgres connection pool doesn't block on acquiring an interactive transaction.
+  // This is safe: cards already moved have nextDue >= today and won't match again if re-run.
+  await prisma.$executeRaw`
+    UPDATE "ReviewCard" AS c
+    SET "nextDue" = v."nextDue", "updatedAt" = NOW()
+    FROM (VALUES ${Prisma.join(moves.map((m) => Prisma.sql`(${m.code}::text, ${m.nextDue}::text)`))}) AS v("code", "nextDue")
+    WHERE c."code" = v."code"
+  `;
+  await prisma.appState.upsert({
+    where: { key: ROLLOVER_KEY },
+    create: { key: ROLLOVER_KEY, value: today },
+    update: { value: today },
+  });
   return moves.length;
 }
 

@@ -32,3 +32,4 @@ temp/
 
 # Packaged app: path of the live repo, written at build time
 electron/repo-root.json
+.vercel
