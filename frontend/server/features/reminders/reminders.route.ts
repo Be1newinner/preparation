@@ -70,3 +70,10 @@ remindersRouter.post(
     sendSuccess(res, await service.addNote(b.title, b.bodyMd), "Note added", 201);
   })
 );
+remindersRouter.post(
+  "/migrate-urls",
+  asyncHandler(async (_req: Request, res: Response) => {
+    const changed = await service.migrateNoteUrls();
+    sendSuccess(res, { changed }, `Migrated ${changed} note(s)`);
+  })
+);

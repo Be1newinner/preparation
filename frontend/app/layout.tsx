@@ -5,6 +5,7 @@ import { AiChat } from "@/components/ai-chat";
 import { ClaudeAccountMenu } from "@/components/claude-account-menu";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ModeToggle } from "@/components/mode-toggle";
+import { RefreshButton } from "@/components/refresh-button";
 import { ReminderStack } from "@/components/reminder-stack";
 import { SectionTabs } from "@/components/section-tabs";
 import { SkippedReminders } from "@/components/skipped-reminders";
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                       </Suspense>
                     )}
                     <ClaudeAccountMenu />
+                    <RefreshButton />
                     <ModeToggle />
                   </div>
                 </header>

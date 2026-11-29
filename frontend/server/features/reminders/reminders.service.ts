@@ -110,7 +110,7 @@ async function allItems(): Promise<Reminder[]> {
         bodyMd: `**Mistake.** ${l.mistake}\n\n**Seen in.** ${l.seenIn}\n\n**Rule.** ${l.rule}`,
       })
     ),
-    ...notes.map((n): Reminder => ({ key: `note:${n.id}`, kind: "note", title: n.title, quick: quickOf(n.bodyMd), bodyMd: n.bodyMd })),
+    ...notes.map((n): Reminder => ({ key: `note:${n.id}`, kind: "note", title: stripLocalhost(n.title), quick: quickOf(stripLocalhost(n.bodyMd)), bodyMd: stripLocalhost(n.bodyMd) })),
   ]);
 }
 
@@ -213,10 +213,41 @@ export async function listAll() {
   return { cycle: state.cycle, items: items.map((i) => ({ ...i, read: state.read.includes(i.key) })) };
 }
 
+/** Strip absolute localhost URLs in markdown text to relative paths. */
+const stripLocalhost = (md: string) => md.replace(/https?:\/\/(?:localhost|127\.0\.0\.1):9121\b/g, "");
+
+/** One-time migration: rewrite stored notes to remove absolute localhost URLs. */
+export async function migrateNoteUrls(): Promise<number> {
+  const notes = await load<Note[]>(NOTES_KEY, []);
+  let changed = 0;
+  const fixed = notes.map((n) => {
+    const title = stripLocalhost(n.title);
+    const bodyMd = stripLocalhost(n.bodyMd);
+    if (title !== n.title || bodyMd !== n.bodyMd) changed++;
+    return { ...n, title, bodyMd };
+  });
+  if (changed > 0) await save(NOTES_KEY, fixed);
+
+  // Also fix ReviewCard.sourceMd and cue in the database
+  const cards = await prisma.reviewCard.findMany({
+    where: { OR: [{ sourceMd: { contains: "localhost:9121" } }, { cue: { contains: "localhost:9121" } }] },
+    select: { code: true, sourceMd: true, cue: true },
+  });
+  for (const c of cards) {
+    await prisma.reviewCard.update({
+      where: { code: c.code },
+      data: { sourceMd: stripLocalhost(c.sourceMd), cue: stripLocalhost(c.cue) },
+    });
+    changed++;
+  }
+
+  return changed;
+}
+
 export async function addNote(title: string, bodyMd: string) {
   const notes = await load<Note[]>(NOTES_KEY, []);
   const id = notes.reduce((m, n) => Math.max(m, n.id), 0) + 1;
-  const note: Note = { id, title, bodyMd, createdAt: new Date().toISOString() };
+  const note: Note = { id, title: stripLocalhost(title), bodyMd: stripLocalhost(bodyMd), createdAt: new Date().toISOString() };
   await save(NOTES_KEY, [...notes, note]);
   return { key: `note:${id}`, ...note };
 }

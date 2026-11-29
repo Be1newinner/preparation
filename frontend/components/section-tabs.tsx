@@ -26,7 +26,7 @@ const sections: Record<string, Tab[]> = {
     { href: "/hld/learnings", title: "My mistakes" },
     { href: "/hld/plan", title: "Plan" },
   ],
-  "System design": [
+  "Frontend SD": [
     { href: "/fsd/check", title: "SD check" },
     { href: "/fsd/stories", title: "All stories" },
     { href: "/fsd/tracker", title: "Sessions" },

@@ -78,8 +78,14 @@ export function Markdown({ children, basePath }: { children: string; basePath?: 
   );
 }
 
+/** Strips absolute localhost URLs (http://localhost:9121/… or http://127.0.0.1:9121/…) to their path. */
+function stripLocalhost(href: string): string {
+  return href.replace(/^https?:\/\/(?:localhost|127\.0\.0\.1):9121\b/, "");
+}
+
 /** Maps a relative repo link to a dashboard route; returns null for external links. */
 function toDashboardHref(href: string, basePath?: string): string | null {
+  href = stripLocalhost(href);
   if (/^[a-z]+:/i.test(href) || href.startsWith("#")) return href.startsWith("#") ? href : null;
   if (href.startsWith("/")) return href; // already a dashboard route, e.g. /doc/<id>
   if (!basePath) return null;

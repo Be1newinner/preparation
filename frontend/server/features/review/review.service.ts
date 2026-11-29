@@ -115,6 +115,9 @@ export async function getCard(code: string) {
   return card;
 }
 
+/** Strip absolute localhost URLs in markdown text to relative paths. */
+const stripLocalhost = (s: string) => s.replace(/https?:\/\/(?:localhost|127\.0\.0\.1):9121\b/g, "");
+
 export async function createCard(dto: CreateCardDto) {
   let code = dto.code;
   if (!code) {
@@ -123,12 +126,15 @@ export async function createCard(dto: CreateCardDto) {
   }
   if (await prisma.reviewCard.findUnique({ where: { code } })) throw new AppError(`Card ${code} already exists`, 409);
   const nextDue = dto.holdNote ? null : (dto.nextDue ?? addDays(todayIso(), 1));
-  return prisma.reviewCard.create({ data: { ...dto, code, nextDue } });
+  return prisma.reviewCard.create({ data: { ...dto, code, nextDue, cue: stripLocalhost(dto.cue), sourceMd: stripLocalhost(dto.sourceMd) } });
 }
 
 export async function updateCard(code: string, dto: UpdateCardDto) {
   await findCard(code);
-  return prisma.reviewCard.update({ where: { code }, data: dto });
+  const data = { ...dto };
+  if (data.cue) data.cue = stripLocalhost(data.cue);
+  if (data.sourceMd) data.sourceMd = stripLocalhost(data.sourceMd);
+  return prisma.reviewCard.update({ where: { code }, data });
 }
 
 /** Applies one answer to a card and keeps it in the history. */

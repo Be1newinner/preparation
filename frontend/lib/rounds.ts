@@ -18,7 +18,7 @@ export const ROUND = {
     loadQuestion: "the load is 10×",
   },
   fsd: {
-    section: "System design",
+    section: "Frontend SD",
     title: "Frontend system design",
     check: "SD check",
     base: "/fsd",
