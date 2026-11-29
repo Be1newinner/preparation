@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { DesignPlan } from "@/components/design-pages";
 import { PageSkeleton } from "@/components/dashboard";
 
-export const metadata: Metadata = { title: "HLD plan" };
+export const metadata: Metadata = { title: "Backend SD plan" };
 
 export default function Page() {
   return (

@@ -17,7 +17,6 @@ import {
   ListChecks,
   MoreHorizontal,
   Network,
-  PanelsTopLeft,
   ScrollText,
   Sun,
   Users,
@@ -34,11 +33,15 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
 import { sectionFor } from "@/components/section-tabs";
 
-type NavItem = { href: string; title: string; icon: typeof BookOpen };
+type SubItem = { href: string; title: string };
+type NavItem = SubItem & { icon: typeof BookOpen; children?: SubItem[] };
 
 /** The daily loop: Today says what to do, the tracks hold their own pages as tabs (section-tabs.tsx). */
 const main: NavItem[] = [
@@ -46,9 +49,20 @@ const main: NavItem[] = [
   { href: "/review/practice", title: "Practise recall", icon: Brain },
   { href: "/dsa", title: "DSA", icon: ListChecks },
   { href: "/lld/tracker", title: "LLD", icon: Code },
-  { href: "/hld/check", title: "HLD", icon: Network },
-  { href: "/fsd/check", title: "System design", icon: PanelsTopLeft },
+  // One interview type, two rounds: backend (HLD) and frontend. The parent link opens Backend.
+  {
+    href: "/hld/check",
+    title: "System design",
+    icon: Network,
+    children: [
+      { href: "/hld/check", title: "Backend" },
+      { href: "/fsd/check", title: "Frontend" },
+    ],
+  },
 ];
+
+/** Every link that can be highlighted: a group's children stand in for the group. */
+const mainLinks: SubItem[] = main.flatMap((i) => i.children ?? [i]);
 
 /** Rarely needed: reference lists, history, career docs and how the program runs itself. */
 const more: NavItem[] = [
@@ -65,8 +79,8 @@ const more: NavItem[] = [
 /** A track is active on any of its tabs; other entries match their own path. */
 function activeHref(pathname: string): string | undefined {
   const section = sectionFor(pathname);
-  if (section) return main.find((i) => sectionFor(i.href) === section)?.href;
-  return [...main, ...more]
+  if (section) return mainLinks.find((i) => sectionFor(i.href) === section)?.href;
+  return [...mainLinks, ...more]
     .map((i) => i.href)
     .filter((href) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`)))
     .sort((a, b) => b.length - a.length)[0];
@@ -107,11 +121,32 @@ function NavItems({ items, active }: { items: NavItem[]; active?: string }) {
   return (
     <SidebarMenu>
       {items.map((item) => (
-        <SidebarMenuItem key={item.href}>
-          <SidebarMenuButton isActive={item.href === active} tooltip={item.title} render={<Link href={item.href} />}>
+        <SidebarMenuItem key={item.title}>
+          <SidebarMenuButton
+            // A group lights up only when the sidebar is collapsed to icons and its children are hidden
+            isActive={item.children ? false : item.href === active}
+            className={
+              item.children?.some((c) => c.href === active)
+                ? "group-data-[collapsible=icon]:bg-sidebar-accent group-data-[collapsible=icon]:text-sidebar-accent-foreground"
+                : undefined
+            }
+            tooltip={item.title}
+            render={<Link href={item.href} />}
+          >
             <item.icon />
             <span>{item.title}</span>
           </SidebarMenuButton>
+          {item.children && (
+            <SidebarMenuSub>
+              {item.children.map((child) => (
+                <SidebarMenuSubItem key={child.href}>
+                  <SidebarMenuSubButton isActive={child.href === active} render={<Link href={child.href} />}>
+                    <span>{child.title}</span>
+                  </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
+              ))}
+            </SidebarMenuSub>
+          )}
         </SidebarMenuItem>
       ))}
     </SidebarMenu>

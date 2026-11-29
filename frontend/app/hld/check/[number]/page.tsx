@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { CheckDetail } from "@/components/design-check-pages";
 import { PageSkeleton } from "@/components/dashboard";
 
-export const metadata: Metadata = { title: "HLD check" };
+export const metadata: Metadata = { title: "Backend SD check" };
 
 export default function Page({ params }: { params: Promise<{ number: string }> }) {
   return (

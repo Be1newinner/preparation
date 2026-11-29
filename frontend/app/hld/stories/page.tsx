@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { StoryList } from "@/components/design-check-pages";
 import { PageSkeleton } from "@/components/dashboard";
 
-export const metadata: Metadata = { title: "HLD stories" };
+export const metadata: Metadata = { title: "Backend SD stories" };
 
 export default function Page() {
   return (
