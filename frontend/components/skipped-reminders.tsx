@@ -10,7 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 /** Fired by the popup stack after a SKIP or OK, so the count here stays right. */
 export const REMINDERS_CHANGED = "prep:reminders-changed";
 
-/** Header button: the cards skipped today, to read when there's time. Hidden when there are none. */
+/** Header button: the cards skipped today, to read when there's time. Always shown (count 0 = none). */
 export function SkippedReminders() {
   const [cards, setCards] = useState<ReminderCard[]>([]);
   const [more, setMore] = useState<string | null>(null);
@@ -28,12 +28,15 @@ export function SkippedReminders() {
     window.dispatchEvent(new Event(REMINDERS_CHANGED));
   };
 
-  if (cards.length === 0) return null;
   return (
     <Sheet>
       <SheetTrigger render={<Button variant="outline" size="sm" aria-label={`${cards.length} skipped reminders`} />}>
         <BookmarkCheck data-icon="inline-start" /> Skipped
-        <span className="ml-1 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{cards.length}</span>
+        <span
+          className={`ml-1 rounded-full px-1.5 text-xs ${cards.length ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+        >
+          {cards.length}
+        </span>
       </SheetTrigger>
       <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md">
         <SheetHeader className="border-b pr-12">
@@ -41,6 +44,7 @@ export function SkippedReminders() {
           <SheetDescription>Press OK once you have read one. It leaves this list and the stack until the next round.</SheetDescription>
         </SheetHeader>
         <ul className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+          {cards.length === 0 && <li className="text-sm text-muted-foreground">Nothing skipped today.</li>}
           {cards.map((c) => (
             <li key={c.key} className="rounded-xl border bg-card p-3 text-sm">
               <p className="font-semibold leading-snug">{c.title}</p>
