@@ -14,8 +14,15 @@ import { env } from "@server/config/env";
 
 const globalForPrisma = globalThis as unknown as { prepPrisma?: PrismaClient };
 
-export const prisma =
-  globalForPrisma.prepPrisma ?? new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
+// In `next dev`, `prisma generate` can run while the dev server is already up; replace a
+// cached client if its generated delegates are older than the current schema.
+const cached = globalForPrisma.prepPrisma;
+const isCurrent = Boolean(cached && "pageAnnotation" in cached && "annotationEntry" in cached);
+if (cached && !isCurrent) void cached.$disconnect().catch(() => {});
+
+export const prisma = isCurrent
+  ? cached!
+  : new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
 
 globalForPrisma.prepPrisma = prisma;
 

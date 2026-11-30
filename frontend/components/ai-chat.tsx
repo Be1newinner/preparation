@@ -109,15 +109,19 @@ export function AiChat() {
       setActiveAnnotation(null);
       return setTurns([]);
     }
-    const loaded = await loadChat(id);
-    if (!loaded) {
-      storage.set(null);
-      setSessionId(null);
-      setActiveAnnotation(null);
-      return setTurns([]);
+    try {
+      const loaded = await loadChat(id);
+      if (!loaded) {
+        storage.set(null);
+        setSessionId(null);
+        setActiveAnnotation(null);
+        return setTurns([]);
+      }
+      setActiveAnnotation(loaded.annotation);
+      setTurns(loaded.messages.map((m) => ({ role: m.role, content: m.content, tools: m.tools ? m.tools.split("\n") : [] })));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't load this chat.");
     }
-    setActiveAnnotation(loaded.annotation);
-    setTurns(loaded.messages.map((m) => ({ role: m.role, content: m.content, tools: m.tools ? m.tools.split("\n") : [] })));
   }, []);
 
   const loadedRef = useRef(false);
@@ -125,10 +129,11 @@ export function AiChat() {
     setOpen(next);
     if (!next) return;
     setContext(pageLabel(pathname));
-    // First open: the last conversation comes back
-    if (!loadedRef.current) {
+    // First open (or retry if an earlier load failed): the last conversation comes back
+    const savedId = storage.get();
+    if (!loadedRef.current || (!busy && turns.length === 0 && savedId)) {
       loadedRef.current = true;
-      void openChat(storage.get());
+      void openChat(savedId);
     }
     setTimeout(() => inputRef.current?.focus(), 50);
   };

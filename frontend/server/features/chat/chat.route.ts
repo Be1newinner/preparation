@@ -6,6 +6,7 @@ import { validate } from "@server/middlewares/validate";
 import { sendSuccess } from "@server/utils/response";
 import { errorResponse, jsonBody, registry, successResponse } from "@server/docs/openapi";
 import { CLAUDE_ACCOUNTS, CLAUDE_MODES, claudeSettings, setClaudeAccount, setClaudeMode } from "@server/lib/claude";
+import { logger } from "@server/lib/logger";
 import * as service from "./chat.service";
 
 export const chatRouter = Router();
@@ -61,7 +62,10 @@ chatRouter.post(
     try {
       await service.runChat(req.body as z.infer<typeof sendBody>, send, abort.signal);
     } catch (e) {
-      send({ type: "error", message: e instanceof AppError ? e.message : "Something went wrong" });
+      logger.error({ err: e }, "💥 Chat stream error");
+      const explain = process.env.NODE_ENV === "development" || Boolean(process.env.PREP_TOKEN);
+      const message = e instanceof AppError ? e.message : explain && e instanceof Error ? e.message : "Something went wrong";
+      send({ type: "error", message });
     }
     res.end();
   }
