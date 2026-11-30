@@ -5,7 +5,6 @@ import { AiChat } from "@/components/ai-chat";
 import { ClaudeAccountMenu } from "@/components/claude-account-menu";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ModeToggle } from "@/components/mode-toggle";
-import { RefreshButton } from "@/components/refresh-button";
 import { ReminderStack } from "@/components/reminder-stack";
 import { SectionTabs } from "@/components/section-tabs";
 import { SkippedReminders } from "@/components/skipped-reminders";
@@ -36,14 +35,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // next-themes sets the theme class on <html> before React hydrates
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} antialiased`} suppressHydrationWarning>
       <body>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-1.5 focus:text-sm focus:font-medium focus:ring-2 focus:ring-ring"
+        >
+          Skip to main content
+        </a>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <TooltipProvider>
             <SidebarProvider>
               <AppSidebar />
               <SidebarInset>
-                <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur">
+                <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur">
                   <SidebarTrigger className="-ml-1" />
-                  <div className="ml-auto flex items-center gap-2">
+                  <div className="ml-auto flex items-center gap-1.5">
                     <SkippedReminders />
                     {/* Ask Claude runs the local Claude CLI in the repo: not on the hosted (Vercel) app */}
                     {!process.env.VERCEL && (
@@ -52,16 +57,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                       </Suspense>
                     )}
                     <ClaudeAccountMenu />
-                    <RefreshButton />
                     <ModeToggle />
                   </div>
                 </header>
-                <div className="mx-auto w-full max-w-6xl min-w-0 px-4 py-6 md:px-8">
+                <main id="main-content" className="mx-auto w-full max-w-5xl min-w-0 px-4 py-6 md:px-8">
                   <Suspense>
                     <SectionTabs />
                   </Suspense>
                   {children}
-                </div>
+                </main>
               </SidebarInset>
             </SidebarProvider>
             <ReminderStack />

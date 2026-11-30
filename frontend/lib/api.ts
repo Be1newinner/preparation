@@ -323,7 +323,17 @@ export const api = {
       `/stories?source=own&track=${track}`,
     ),
   hldCheck: (n: number) => get<HldCheck>(`/stories/${n}/check`),
+  storyIdeas: (track: StoryTrack) => get<StoryIdea[]>(`/stories/ideas?track=${track}`),
 };
+
+/** A backlog topic for a future daily story (`usedOn` is set once a story was made from it). */
+export interface StoryIdea {
+  id: number;
+  topic: string;
+  usedOn: string | null;
+  storyId: string | null;
+  track: StoryTrack;
+}
 
 // ─── Schedulers (read live from systemd / crontab, not the database) ─────────
 

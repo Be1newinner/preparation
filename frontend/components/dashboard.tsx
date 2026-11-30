@@ -52,12 +52,9 @@ export const verdictTone = (verdict: string): Tone =>
 export function PageSkeleton() {
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-24 rounded-xl" />
-        ))}
-      </div>
-      <Skeleton className="h-64 rounded-xl" />
+      <Skeleton className="h-7 w-48 rounded-lg" />
+      <Skeleton className="h-4 w-72 rounded-md" />
+      <Skeleton className="h-72 rounded-lg" />
     </div>
   );
 }

@@ -6,48 +6,52 @@ import { cn } from "@/lib/utils";
 
 type Tab = { href: string; title: string };
 
-/** Each track is one sidebar entry; its pages are tabs here. The first tab is where you act. */
-const sections: Record<string, Tab[]> = {
-  DSA: [
-    { href: "/dsa", title: "Problems" },
-    { href: "/dsa/learnings", title: "My mistakes" },
-    { href: "/dsa/plan", title: "Plan" },
-  ],
-  LLD: [
-    { href: "/lld/tracker", title: "Sessions" },
-    { href: "/lld/learnings", title: "My mistakes" },
-    { href: "/lld/plan", title: "Plan" },
-  ],
-  // Backend HLD and frontend system design are different rounds: separate sections, same pages
-  HLD: [
-    { href: "/hld/check", title: "HLD check" },
-    { href: "/hld/stories", title: "All stories" },
-    { href: "/hld/tracker", title: "Sessions" },
-    { href: "/hld/learnings", title: "My mistakes" },
-    { href: "/hld/plan", title: "Plan" },
-  ],
-  "Frontend SD": [
-    { href: "/fsd/check", title: "SD check" },
-    { href: "/fsd/stories", title: "All stories" },
-    { href: "/fsd/tracker", title: "Sessions" },
-    { href: "/fsd/learnings", title: "My mistakes" },
-    { href: "/fsd/plan", title: "Plan" },
-  ],
+/** Each track keeps only its core work tab and mistakes log (system design rounds add their guides). */
+const sections: Record<string, { prefix: string; tabs: Tab[] }> = {
+  DSA: {
+    prefix: "/dsa",
+    tabs: [
+      { href: "/dsa", title: "Problems" },
+      { href: "/dsa/learnings", title: "Mistakes" },
+    ],
+  },
+  LLD: {
+    prefix: "/lld",
+    tabs: [
+      { href: "/lld/tracker", title: "Sessions" },
+      { href: "/lld/learnings", title: "Mistakes" },
+    ],
+  },
+  HLD: {
+    prefix: "/hld",
+    tabs: [
+      { href: "/hld/check", title: "Stories" },
+      { href: "/hld/guides", title: "Guides" },
+      { href: "/hld/learnings", title: "Mistakes" },
+    ],
+  },
+  "Frontend SD": {
+    prefix: "/fsd",
+    tabs: [
+      { href: "/fsd/check", title: "Stories" },
+      { href: "/fsd/guides", title: "Guides" },
+      { href: "/fsd/learnings", title: "Mistakes" },
+    ],
+  },
 };
 
 const matches = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 /** The track a path belongs to, if any. */
 export function sectionFor(pathname: string): string | undefined {
-  return Object.keys(sections).find((s) => sections[s].some((t) => matches(pathname, t.href)));
+  return Object.keys(sections).find((s) => matches(pathname, sections[s].prefix));
 }
 
 export function SectionTabs() {
-  const pathname = usePathname() ?? "/"; // null only on Pages Router pages; this app has only API routes there
+  const pathname = usePathname() ?? "/";
   const section = sectionFor(pathname);
   if (!section) return null;
-  const tabs = sections[section];
-  // The most specific tab wins (/dsa/learnings over /dsa; /dsa/205 stays on Problems)
+  const { tabs } = sections[section];
   const active = tabs
     .filter((t) => matches(pathname, t.href))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
@@ -61,7 +65,7 @@ export function SectionTabs() {
           href={t.href}
           aria-current={t.href === active ? "page" : undefined}
           className={cn(
-            "-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors",
+            "-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors duration-150",
             t.href === active
               ? "border-primary font-medium text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground",

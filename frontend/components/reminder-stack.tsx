@@ -52,21 +52,27 @@ export function ReminderStack() {
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ dx: number; dy: number } | null>(null);
 
+  const scheduleRef = useRef<(range: [number, number]) => void>(() => {});
+
   const schedule = useCallback((range: [number, number]) => {
     clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
       const last = store<number>(LAST_KEY) ?? 0;
-      if (open.current || document.hidden || Date.now() - last < MIN_GAP_MS) return schedule(NEXT_DELAY);
+      if (open.current || document.hidden || Date.now() - last < MIN_GAP_MS) {
+        return scheduleRef.current(NEXT_DELAY);
+      }
       const stack = await fetchReminderStack();
-      if (!stack || stack.cards.length === 0) return schedule(NEXT_DELAY);
+      if (!stack || stack.cards.length === 0) return scheduleRef.current(NEXT_DELAY);
       store(LAST_KEY, Date.now());
       open.current = true;
+      setPos((p) => p ?? store<{ x: number; y: number }>(POS_KEY));
       setCards(stack.cards);
       setProgress(stack.progress);
     }, between(range));
   }, []);
 
   useEffect(() => {
+    scheduleRef.current = schedule;
     schedule(FIRST_DELAY);
     return () => clearTimeout(timer.current);
   }, [schedule]);
@@ -115,9 +121,6 @@ export function ReminderStack() {
     drag.current = null;
     if (pos) store(POS_KEY, pos);
   };
-  useEffect(() => {
-    if (cards.length > 0 && !pos) setPos(store<{ x: number; y: number }>(POS_KEY));
-  }, [cards.length, pos]);
 
   if (cards.length === 0) return null;
   const placed = pos ? { left: pos.x, top: pos.y } : { right: 24, bottom: 24 };
@@ -141,7 +144,7 @@ export function ReminderStack() {
               key={c.key}
               aria-hidden={i > 0}
               className={cn(
-                "w-full origin-bottom rounded-xl border bg-card text-card-foreground shadow-lg transition-all duration-300",
+                "w-full origin-bottom rounded-xl border bg-card text-card-foreground shadow-lg transition-[transform,opacity] duration-200",
                 i === 0 ? "relative" : "pointer-events-none absolute inset-x-0 top-0 h-full"
               )}
               style={

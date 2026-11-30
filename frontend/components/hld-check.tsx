@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const gradeTone: Record<string, Tone> = { correct: "success", partial: "warning", missed: "danger" };
-const gradeLabel: Record<string, string> = { correct: "✅ correct", partial: "🟡 partial", missed: "❌ missed" };
+const gradeLabel: Record<string, string> = { correct: "Correct", partial: "Partial", missed: "Missed" };
 
 function TextBox({
   label,
@@ -135,7 +135,7 @@ export function HldCheckView({ initial }: { initial: HldCheck }) {
       )}
 
       {!passed && state.pendingQuestion && (
-        <Card className="ring-2 ring-primary/30">
+        <Card className="border-primary/40">
           <CardHeader>
             <CardDescription>Question {state.turns.length + 1}</CardDescription>
             <CardTitle className="text-base font-medium">{state.pendingQuestion}</CardTitle>

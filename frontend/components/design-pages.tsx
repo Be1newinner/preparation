@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { api, type DesignKind, type DesignProblem, type DesignSession } from "@/lib/api";
+import { api, type DesignKind, type DesignProblem, type DesignSession, type DocumentRow } from "@/lib/api";
 import { Markdown } from "@/components/markdown";
-import { PageHeader, StatCard, StatusBadge, type Tone } from "@/components/dashboard";
+import { PageHeader, StatusBadge, type Tone } from "@/components/dashboard";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-/** LLD, HLD and frontend SD have the same three pages (Tracker, Learnings, Plan), rendered from one set of components. */
+/** LLD, HLD and frontend SD share Tracker, Learnings, and Plan views. */
 
 export const TRACK = {
   lld: {
@@ -19,14 +19,14 @@ export const TRACK = {
     name: "HLD / backend system design",
     unit: "system",
     units: "systems",
-    rep: "45-minute backend designs: requirements → numbers → APIs + data model → components → deep dive → trade-offs",
+    rep: "45-minute backend designs",
     guideKind: "system-design",
   },
   fsd: {
     name: "Frontend system design",
     unit: "system",
     units: "systems",
-    rep: "45-minute frontend designs (RADIO): requirements → component architecture + state → data model → API → optimizations",
+    rep: "45-minute frontend designs (RADIO)",
     guideKind: "system-design",
   },
 } as const;
@@ -34,27 +34,24 @@ export const TRACK = {
 const SHORT: Record<DesignKind, string> = { lld: "LLD", hld: "HLD", fsd: "frontend SD" };
 
 const STATUS: Record<DesignProblem["status"], { tone: Tone; label: string }> = {
-  todo: { tone: "neutral", label: "to do" },
-  "in-progress": { tone: "warning", label: "in progress" },
-  practised: { tone: "success", label: "practised" },
-  "interview-ready": { tone: "success", label: "✅ interview-ready" },
+  todo: { tone: "neutral", label: "To do" },
+  "in-progress": { tone: "warning", label: "In progress" },
+  practised: { tone: "success", label: "Practised" },
+  "interview-ready": { tone: "success", label: "Interview-ready" },
 };
 
 const VERDICT: Record<DesignSession["verdict"], { tone: Tone; label: string }> = {
-  "interview-ready": { tone: "success", label: "✅ interview-ready" },
-  "works-but": { tone: "warning", label: "🟡 works, but…" },
-  wrong: { tone: "danger", label: "❌ wrong / incomplete" },
-  pending: { tone: "neutral", label: "⬜ pending" },
-  skipped: { tone: "neutral", label: "⬜ not attempted" },
+  "interview-ready": { tone: "success", label: "Interview-ready" },
+  "works-but": { tone: "warning", label: "Works, but…" },
+  wrong: { tone: "danger", label: "Incomplete" },
+  pending: { tone: "neutral", label: "Pending" },
+  skipped: { tone: "neutral", label: "Not attempted" },
 };
 
 function EmptyState({ children }: { children: React.ReactNode }) {
   return <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{children}</p>;
 }
 
-// ─── Task brief (what the open session asks you to build) ─────────────────────
-
-/** Body of a `## Heading` (or `### Heading…`) section, up to the next heading of the same or higher level. */
 function section(md: string, level: 2 | 3, startsWith: string): string | null {
   const lines = md.split("\n");
   const hashes = "#".repeat(level);
@@ -64,10 +61,6 @@ function section(md: string, level: 2 | 3, startsWith: string): string | null {
   return lines.slice(start + 1, end < 0 ? undefined : end).join("\n").trim();
 }
 
-/**
- * The project README holds the question ("## The question") and, per module, what was asked and
- * when it's done ("### Module N: …" → "- **What was asked:** …"). Links to removed files are dropped.
- */
 function briefFromReadme(readme: string, task: string) {
   const question = section(readme, 2, "The question")
     ?.split("\n")
@@ -88,10 +81,10 @@ async function TaskBrief({ session, problem }: { session: DesignSession; problem
   const title = session.project ?? problem?.name ?? session.problem?.name ?? "Current module";
 
   return (
-    <Card id="task" className="scroll-mt-20 ring-2 ring-primary/30">
+    <Card id="task" className="scroll-mt-20 border-primary/40">
       <CardHeader>
-        <CardDescription>
-          Your task · session #{session.number} · {session.date}
+        <CardDescription className="tabular-nums">
+          Current task · session #{session.number} · {session.date}
           {session.mode ? ` · ${session.mode}` : ""}
         </CardDescription>
         <CardTitle>{title}</CardTitle>
@@ -99,13 +92,13 @@ async function TaskBrief({ session, problem }: { session: DesignSession; problem
       <CardContent className="flex flex-col gap-4 text-sm">
         {b.question ? (
           <div>
-            <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">The question</div>
+            <div className="mb-1 text-xs font-medium text-muted-foreground">Question</div>
             <Markdown>{b.question}</Markdown>
           </div>
         ) : (
           problem && (
             <div>
-              <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">The build</div>
+              <div className="mb-1 text-xs font-medium text-muted-foreground">Build</div>
               <p>
                 {problem.name}: {problem.testing}
               </p>
@@ -115,23 +108,23 @@ async function TaskBrief({ session, problem }: { session: DesignSession; problem
         )}
         {b.want && (
           <div>
-            <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">This module asks for</div>
+            <div className="mb-1 text-xs font-medium text-muted-foreground">Module asks for</div>
             <Markdown>{b.want}</Markdown>
           </div>
         )}
         {b.doneWhen && (
           <div className="rounded-lg bg-muted/50 p-3">
-            <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Done when</div>
+            <div className="mb-1 text-xs font-medium text-muted-foreground">Done when</div>
             <Markdown>{b.doneWhen.replace(/^:\s*/, "")}</Markdown>
           </div>
         )}
         <div>
-          <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Today&apos;s step</div>
+          <div className="mb-1 text-xs font-medium text-muted-foreground">Today&apos;s step</div>
           <Markdown>{session.task}</Markdown>
         </div>
         {readme && (
           <Link href={`/doc/source/${readmePath}`} className="text-sm underline">
-            Full project README (design so far, review notes, issues to fix)
+            Full project README
           </Link>
         )}
       </CardContent>
@@ -149,8 +142,7 @@ export async function DesignTracker({ kind }: { kind: DesignKind }) {
     api.designProblems(kind),
   ]);
   const attempted = sessions.filter((s) => s.verdict !== "pending" && s.verdict !== "skipped").length;
-  const carried = sessions.filter((s) => s.verdict === "skipped").length;
-  // The class is open while the latest session has no verdict yet (same rule as the Today page and the lesson gate)
+  const started = stats.problems - (stats.byStatus.todo ?? 0);
   const open =
     stats.latestSession && (stats.latestSession.verdict === "pending" || stats.latestSession.verdict === "skipped")
       ? stats.latestSession
@@ -158,53 +150,17 @@ export async function DesignTracker({ kind }: { kind: DesignKind }) {
 
   return (
     <>
-      <PageHeader title="Sessions" description={`Every practice session, newest first. ${t.rep}.`} />
+      <PageHeader
+        title="Sessions"
+        description={
+          <span className="tabular-nums">
+            {t.rep} · {started}/{stats.problems} {t.units} started · {attempted}/{stats.sessions} sessions ·{" "}
+            {stats.avgScore === null ? "no scores yet" : `avg ${stats.avgScore.toFixed(1)}/5`}
+          </span>
+        }
+      />
       <div className="flex flex-col gap-6">
         {open && <TaskBrief session={open} problem={problems.find((p) => p.number === open.problem?.number)} />}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard
-            label={`${t.units} started`}
-            value={`${stats.problems - (stats.byStatus.todo ?? 0)} / ${stats.problems}`}
-            hint={`${stats.byStatus["interview-ready"] ?? 0} interview-ready`}
-          />
-          <StatCard label="Sessions attempted" value={attempted} hint={`of ${stats.sessions} assigned`} />
-          <StatCard
-            label="Not attempted"
-            value={carried}
-            hint={carried ? "carried over to a later day" : "nothing carried over"}
-          />
-          <StatCard
-            label="Avg score"
-            value={stats.avgScore === null ? "—" : `${stats.avgScore.toFixed(1)} / 5`}
-            hint="review score, else self score"
-          />
-        </div>
-
-        {(stats.inProgress.length > 0 || stats.nextPlanned) && (
-          <Card className="ring-2 ring-primary/20">
-            <CardHeader>
-              <CardDescription>Working on</CardDescription>
-              <CardTitle>
-                {stats.inProgress.length
-                  ? stats.inProgress.map((p) => `#${p.number} ${p.name}`).join(", ")
-                  : "Nothing in progress"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-1 text-sm text-muted-foreground">
-              {stats.latestSession && (
-                <span>
-                  Latest: {stats.latestSession.date} · {stats.latestSession.task}
-                </span>
-              )}
-              {stats.nextPlanned && (
-                <span>
-                  Next in the plan: #{stats.nextPlanned.number} {stats.nextPlanned.name} (Week{" "}
-                  {stats.nextPlanned.plannedWeek})
-                </span>
-              )}
-            </CardContent>
-          </Card>
-        )}
 
         <Card>
           <CardHeader>
@@ -213,7 +169,7 @@ export async function DesignTracker({ kind }: { kind: DesignKind }) {
           <CardContent>
             {sessions.length === 0 ? (
               <EmptyState>
-                No {SHORT[kind]} sessions yet. They start in the week the plan schedules the first {t.unit}.
+                No {SHORT[kind]} sessions yet. They start when the plan schedules the first {t.unit}.
               </EmptyState>
             ) : (
               <Table>
@@ -285,17 +241,16 @@ export async function DesignTracker({ kind }: { kind: DesignKind }) {
 // ─── Learnings ────────────────────────────────────────────────────────────────
 
 export async function DesignLearnings({ kind }: { kind: DesignKind }) {
-  const t = TRACK[kind];
   const learnings = await api.designLearnings(kind);
   return (
     <>
       <PageHeader
-        title="My mistakes"
-        description="Mistakes that keep coming back, and where each one happened."
+        title="Mistakes"
+        description="Recurring mistakes and the rule that prevents each one."
       />
       {learnings.length === 0 ? (
         <EmptyState>
-          No {SHORT[kind]} learnings yet. The first one gets written after your first reviewed {t.unit}.
+          No {SHORT[kind]} learnings yet.
         </EmptyState>
       ) : (
         <div className="flex flex-col gap-4">
@@ -303,20 +258,20 @@ export async function DesignLearnings({ kind }: { kind: DesignKind }) {
             <Card key={l.number}>
               <CardHeader>
                 <CardTitle className="flex flex-wrap items-center gap-2">
-                  <span className="text-muted-foreground">§{l.number}</span>
-                  {l.repeatCount > 1 && <StatusBadge tone="warning">happened {l.repeatCount}×</StatusBadge>}
+                  <span className="tabular-nums text-muted-foreground">§{l.number}</span>
+                  {l.repeatCount > 1 && <StatusBadge tone="warning">Repeated {l.repeatCount}×</StatusBadge>}
                 </CardTitle>
               </CardHeader>
               <CardContent className="grid gap-4 md:grid-cols-[1fr_1fr]">
                 <div>
-                  <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">The mistake</div>
+                  <div className="mb-1 text-xs font-medium text-muted-foreground">Mistake</div>
                   <Markdown>{l.mistake}</Markdown>
                   <div className="mt-2 text-xs text-muted-foreground">
                     Seen in: <Markdown>{l.seenIn}</Markdown>
                   </div>
                 </div>
                 <div className="rounded-lg bg-muted/50 p-3">
-                  <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">The rule</div>
+                  <div className="mb-1 text-xs font-medium text-muted-foreground">Rule</div>
                   <Markdown>{l.rule}</Markdown>
                 </div>
               </CardContent>
@@ -332,11 +287,8 @@ export async function DesignLearnings({ kind }: { kind: DesignKind }) {
 
 export async function DesignPlan({ kind }: { kind: DesignKind }) {
   const t = TRACK[kind];
-  const [problems, lessons, guides] = await Promise.all([
-    api.designProblems(kind),
-    api.lessons(),
-    api.documents(t.guideKind),
-  ]);
+  const [problems, lessons, guides] = await Promise.all([api.designProblems(kind), api.lessons(), guidesFor(kind)]);
+  const guideFor = new Map(guides.flatMap((g) => (g.planNumber ? [[g.planNumber, g] as const] : [])));
   const currentWeek = lessons.find((l) => l.week)?.week ?? null;
   const weeks = [...new Set(problems.map((p) => p.plannedWeek))].sort((a, b) => (a ?? 99) - (b ?? 99));
 
@@ -344,20 +296,20 @@ export async function DesignPlan({ kind }: { kind: DesignKind }) {
     <>
       <PageHeader
         title="Plan"
-        description={`${problems.length} ${t.units} in the order the 12-week plan schedules them. ${t.rep}.`}
+        description={`${problems.length} ${t.units}. ${t.rep}.`}
       />
       <div className="flex flex-col gap-6">
         {weeks.map((week) => {
           const items = problems.filter((p) => p.plannedWeek === week);
           const isCurrent = week !== null && week === currentWeek;
           return (
-            <Card key={week ?? "later"} className={isCurrent ? "ring-2 ring-primary/30" : undefined}>
+            <Card key={week ?? "later"} className={isCurrent ? "border-primary/40" : undefined}>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  {week === null ? "Not scheduled yet (extra practice)" : `Week ${week}`}
-                  {isCurrent && <StatusBadge tone="success">this week</StatusBadge>}
+                  {week === null ? "Extra practice" : `Week ${week}`}
+                  {isCurrent && <StatusBadge tone="success">This week</StatusBadge>}
                   {week !== null && currentWeek !== null && week < currentWeek && (
-                    <StatusBadge tone="warning">earlier week</StatusBadge>
+                    <StatusBadge tone="warning">Earlier</StatusBadge>
                   )}
                 </CardTitle>
               </CardHeader>
@@ -380,6 +332,11 @@ export async function DesignPlan({ kind }: { kind: DesignKind }) {
                           <div className="font-medium">{p.name}</div>
                           {p.notes && <div className="text-xs text-muted-foreground">{p.notes.replace(/^Scope: /, "")}</div>}
                           {p.askedAt && <div className="text-xs text-muted-foreground">Asked: {p.askedAt}</div>}
+                          {guideFor.has(p.number) && (
+                            <Link href={`/doc/${guideFor.get(p.number)!.id}`} className="text-xs text-primary hover:underline">
+                              Guide: {guideFor.get(p.number)!.title}
+                            </Link>
+                          )}
                         </TableCell>
                         <TableCell className="max-w-96 whitespace-normal text-sm">{p.testing}</TableCell>
                         <TableCell className="whitespace-nowrap">
@@ -408,8 +365,7 @@ export async function DesignPlan({ kind }: { kind: DesignKind }) {
         {guides.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle>Guides & rules</CardTitle>
-              <CardDescription>How to run a rep, frameworks and resources</CardDescription>
+              <CardTitle>Guides</CardTitle>
             </CardHeader>
             <CardContent>
               <ul className="grid gap-3 md:grid-cols-2">
@@ -422,6 +378,100 @@ export async function DesignPlan({ kind }: { kind: DesignKind }) {
                   </li>
                 ))}
               </ul>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </>
+  );
+}
+
+// ─── Guides ───────────────────────────────────────────────────────────────────
+
+type Guide = DocumentRow & { planNumber: number | null; about: boolean };
+
+/**
+ * Study guides for one track. System design guides live under `system-design/{hld,fsd}/`;
+ * files at the top of `system-design/` are shared by both rounds. A guide that opens with
+ * "Plan #N" walks through that plan system.
+ */
+async function guidesFor(kind: DesignKind): Promise<Guide[]> {
+  const docs = await api.documents(TRACK[kind].guideKind);
+  const rel = (d: DocumentRow) => d.sourcePath?.replace(/^interviews\/system-design\//, "") ?? "";
+  const mine = kind === "lld" ? docs : docs.filter((d) => rel(d).startsWith(`${kind}/`) || !rel(d).includes("/"));
+  return Promise.all(
+    mine.map(async (d) => {
+      const about = kind !== "lld" && (!rel(d).includes("/") || rel(d).endsWith("/README.md"));
+      const head = about ? "" : ((await api.document(d.id).catch(() => null))?.content ?? d.summary ?? "").slice(0, 800);
+      const plan = head.match(/Plan #(\d+)/)?.[1];
+      return { ...d, planNumber: plan ? Number(plan) : null, about };
+    }),
+  );
+}
+
+function GuideCards({ guides, label }: { guides: Guide[]; label?: (g: Guide) => string | null }) {
+  return (
+    <ul className="grid gap-3 md:grid-cols-2">
+      {guides.map((g) => (
+        <li key={g.id}>
+          <Link href={`/doc/${g.id}`} className="block h-full rounded-lg border p-3 transition-colors hover:bg-muted">
+            {label?.(g) && <div className="mb-1 text-xs font-medium text-primary">{label(g)}</div>}
+            <div className="font-medium">{g.title}</div>
+            {g.summary && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{g.summary}</p>}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One round's study guides: full-system walkthroughs (tied to a plan system), concept notes, and how the round works. */
+export async function DesignGuides({ kind }: { kind: Exclude<DesignKind, "lld"> }) {
+  const [guides, problems] = await Promise.all([guidesFor(kind), api.designProblems(kind)]);
+  const name = new Map(problems.map((p) => [p.number, p.name]));
+  const walkthroughs = guides.filter((g) => g.planNumber).sort((a, b) => a.planNumber! - b.planNumber!);
+  const concepts = guides.filter((g) => !g.planNumber && !g.about);
+  const about = guides.filter((g) => g.about);
+  const covered = walkthroughs.length;
+
+  return (
+    <>
+      <PageHeader
+        title="Guides"
+        description={`Study material for ${TRACK[kind].name}. ${covered} of ${problems.length} plan systems have a walkthrough.`}
+      />
+      <div className="flex flex-col gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>System walkthroughs ({walkthroughs.length})</CardTitle>
+            <CardDescription>A full 45-minute design of one system in the plan.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {walkthroughs.length === 0 ? (
+              <EmptyState>No walkthroughs yet.</EmptyState>
+            ) : (
+              <GuideCards guides={walkthroughs} label={(g) => `Plan #${g.planNumber} · ${name.get(g.planNumber!) ?? ""}`} />
+            )}
+          </CardContent>
+        </Card>
+        {concepts.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Concepts ({concepts.length})</CardTitle>
+              <CardDescription>One idea explained on its own, used across many designs.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <GuideCards guides={concepts} />
+            </CardContent>
+          </Card>
+        )}
+        {about.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>About the round</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <GuideCards guides={about} />
             </CardContent>
           </Card>
         )}

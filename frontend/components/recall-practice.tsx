@@ -12,7 +12,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Progress } from "@/components/ui/progress";
 
 const gradeTone: Record<string, Tone> = { correct: "success", partial: "warning", missed: "danger" };
-const gradeLabel: Record<string, string> = { correct: "✅ Correct", partial: "🟡 Partly right", missed: "❌ Missed" };
+const gradeLabel: Record<string, string> = { correct: "Correct", partial: "Partly right", missed: "Missed" };
 
 /**
  * One due card at a time: answer from memory, Claude grades it, the card moves box.

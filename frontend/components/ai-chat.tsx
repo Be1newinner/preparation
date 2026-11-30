@@ -178,10 +178,10 @@ export function AiChat() {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetTrigger render={<Button variant="outline" size="sm" />}>
-        <Sparkles data-icon="inline-start" /> Ask Claude
+      <SheetTrigger render={<Button variant="ghost" size="sm" />}>
+        <Sparkles data-icon="inline-start" aria-hidden="true" /> Ask Claude
       </SheetTrigger>
-      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-lg">
+      <SheetContent side="right" className="w-full gap-0 overscroll-contain p-0 sm:max-w-lg">
         <SheetHeader className="border-b pr-12">
           <div className="flex items-center justify-between gap-2">
             <SheetTitle>Ask Claude</SheetTitle>

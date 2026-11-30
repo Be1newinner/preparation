@@ -4,32 +4,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import {
-  AlarmClock,
   BookOpen,
   Brain,
-  Briefcase,
-  CalendarDays,
-  ChevronRight,
   Code,
-  FlaskConical,
-  History,
-  Layers,
   ListChecks,
-  MoreHorizontal,
   Network,
   PanelsTopLeft,
-  ScrollText,
   Sun,
-  Users,
 } from "lucide-react";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -40,7 +27,6 @@ import { sectionFor } from "@/components/section-tabs";
 
 type NavItem = { href: string; title: string; icon: typeof BookOpen };
 
-/** The daily loop: Today says what to do, the tracks hold their own pages as tabs (section-tabs.tsx). */
 const main: NavItem[] = [
   { href: "/", title: "Today", icon: Sun },
   { href: "/review/practice", title: "Practise recall", icon: Brain },
@@ -50,23 +36,10 @@ const main: NavItem[] = [
   { href: "/fsd/check", title: "Frontend SD", icon: PanelsTopLeft },
 ];
 
-/** Rarely needed: reference lists, history, career docs and how the program runs itself. */
-const more: NavItem[] = [
-  { href: "/review", title: "Recall cards", icon: Layers },
-  { href: "/lessons", title: "Past lessons", icon: History },
-  { href: "/library/plan", title: "12-week plan", icon: CalendarDays },
-  { href: "/library/job-search", title: "Job search", icon: Briefcase },
-  { href: "/team", title: "Team", icon: Users },
-  { href: "/library/program", title: "Program rules", icon: ScrollText },
-  { href: "/library/research", title: "Research", icon: FlaskConical },
-  { href: "/scheduler", title: "Scheduler", icon: AlarmClock },
-];
-
-/** A track is active on any of its tabs; other entries match their own path. */
 function activeHref(pathname: string): string | undefined {
   const section = sectionFor(pathname);
   if (section) return main.find((i) => sectionFor(i.href) === section)?.href;
-  return [...main, ...more]
+  return main
     .map((i) => i.href)
     .filter((href) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`)))
     .sort((a, b) => b.length - a.length)[0];
@@ -80,7 +53,7 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link href="/" />}>
               <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                <BookOpen className="size-4" />
+                <BookOpen className="size-4" aria-hidden="true" />
               </div>
               <div className="grid flex-1 text-left leading-tight">
                 <span className="font-semibold">Prep</span>
@@ -90,7 +63,6 @@ export function AppSidebar() {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      {/* The path is only known at request time: the shell shows the nav unhighlighted */}
       <Suspense fallback={<NavBody />}>
         <ActiveNavBody />
       </Suspense>
@@ -103,52 +75,23 @@ function ActiveNavBody() {
   return <NavBody active={activeHref(usePathname() ?? "/")} />;
 }
 
-function NavItems({ items, active }: { items: NavItem[]; active?: string }) {
-  return (
-    <SidebarMenu>
-      {items.map((item) => (
-        <SidebarMenuItem key={item.href}>
-          <SidebarMenuButton isActive={item.href === active} tooltip={item.title} render={<Link href={item.href} />}>
-            <item.icon />
-            <span>{item.title}</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      ))}
-    </SidebarMenu>
-  );
-}
-
 function NavBody({ active }: { active?: string }) {
-  const insideMore = more.some((i) => i.href === active);
   return (
-    <>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <NavItems items={main} active={active} />
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
-      <SidebarFooter>
-        {/* Collapsed unless you're on one of its pages */}
-        <Collapsible key={String(insideMore)} defaultOpen={insideMore} className="group/more">
-          <SidebarGroup className="p-0">
-            <SidebarGroupLabel
-              render={<CollapsibleTrigger />}
-              className="cursor-pointer gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            >
-              <MoreHorizontal className="size-4" />
-              More
-              <ChevronRight className="ml-auto size-4 transition-transform group-data-[open]/more:rotate-90" />
-            </SidebarGroupLabel>
-            <CollapsibleContent>
-              <SidebarGroupContent>
-                <NavItems items={more} active={active} />
-              </SidebarGroupContent>
-            </CollapsibleContent>
-          </SidebarGroup>
-        </Collapsible>
-      </SidebarFooter>
-    </>
+    <SidebarContent>
+      <SidebarGroup>
+        <SidebarGroupContent>
+          <SidebarMenu>
+            {main.map((item) => (
+              <SidebarMenuItem key={item.href}>
+                <SidebarMenuButton isActive={item.href === active} tooltip={item.title} render={<Link href={item.href} />}>
+                  <item.icon aria-hidden="true" />
+                  <span>{item.title}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
+    </SidebarContent>
   );
 }

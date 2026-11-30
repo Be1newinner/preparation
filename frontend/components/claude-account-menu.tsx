@@ -70,14 +70,14 @@ export function ClaudeAccountMenu() {
       <DropdownMenuTrigger
         render={
           <Button
-            variant="outline"
+            variant={api ? "outline" : "ghost"}
             size="sm"
             aria-label={api ? "Claude: using the API key (billed per token). Change" : `Claude: CLI, ${NAMES[data.current]} account. Change`}
             className={api ? "border-amber-500/50 text-amber-700 dark:text-amber-400" : undefined}
           />
         }
       >
-        {api ? <KeyRound data-icon="inline-start" /> : <UserRound data-icon="inline-start" />} {label}
+        {api ? <KeyRound data-icon="inline-start" aria-hidden="true" /> : <UserRound data-icon="inline-start" aria-hidden="true" />} {label}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
         <p className="px-1.5 py-1 text-xs font-medium text-muted-foreground">Graders reach Claude through</p>

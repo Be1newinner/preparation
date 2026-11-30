@@ -12,8 +12,8 @@ export default function LearningsPage() {
   return (
     <>
       <PageHeader
-        title="My mistakes"
-        description="Each kind of mistake you've made: why it happened and the rule that stops it."
+        title="Mistakes"
+        description="Each kind of mistake you've made, why it happened, and the rule that stops it."
       />
       <Suspense fallback={<PageSkeleton />}>
         <Learnings />

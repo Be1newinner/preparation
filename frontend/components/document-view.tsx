@@ -58,21 +58,21 @@ export function DocumentView({
               {doc.lesson.day ? ` · Day ${doc.lesson.day}` : ""}
             </StatusBadge>
           )}
-          {doc.lesson?.readAt && <StatusBadge tone="success">✅ read {doc.lesson.readAt}</StatusBadge>}
+          {doc.lesson?.readAt && <StatusBadge tone="success">Read {doc.lesson.readAt}</StatusBadge>}
           {doc.story && (
             <>
               {doc.story.number && <StatusBadge>Story #{doc.story.number}</StatusBadge>}
               <StatusBadge tone={doc.story.status === "passed" ? "success" : "warning"}>
                 {doc.story.status === "passed"
-                  ? "✅ passed: learnt"
+                  ? "Passed"
                   : doc.story.status === "written"
-                    ? "✍️ written · check pending"
-                    : "⏳ waiting for your write-up"}
+                    ? "Written"
+                    : "Not written"}
               </StatusBadge>
-              <StatusBadge>shown {doc.story.shownCount}×</StatusBadge>
+              <StatusBadge>Shown {doc.story.shownCount}×</StatusBadge>
               {doc.story.number && doc.story.status !== "passed" && (
                 <Link href={`/hld/check/${doc.story.number}`} className="text-sm underline">
-                  Take the HLD check →
+                  Take the check
                 </Link>
               )}
             </>
@@ -125,7 +125,7 @@ export function DocumentView({
       {toc.length > 2 && (
         <aside className="hidden xl:block">
           <nav className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto text-sm">
-            <div className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">On this page</div>
+            <div className="mb-2 text-xs font-medium text-muted-foreground">On this page</div>
             <ul className="flex flex-col gap-1 border-l">
               {toc.map((h) => (
                 <li key={h.id}>
@@ -145,7 +145,7 @@ export function DocumentView({
   );
 }
 
-const grade = { correct: "✅", partial: "🟡", missed: "❌" } as const;
+const grade = { correct: "Correct:", partial: "Partial:", missed: "Missed:" } as const;
 const taskTone = { done: "success", partly: "warning", skipped: "neutral" } as const;
 
 /** The evening check-in recorded through the API (shown above the lesson body). */
@@ -166,7 +166,7 @@ function CheckInCard({ checkIn: c }: { checkIn: CheckIn }) {
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>🌙 Check-in</CardTitle>
+        <CardTitle>Check-in</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 text-sm">
         <div className="flex flex-wrap gap-1.5">

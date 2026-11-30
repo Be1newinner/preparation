@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { BookmarkCheck } from "lucide-react";
 import { fetchSkippedToday, markReminderRead, type ReminderCard } from "@/app/reminders-actions";
 import { Markdown } from "@/components/markdown";
@@ -15,12 +15,20 @@ export function SkippedReminders() {
   const [cards, setCards] = useState<ReminderCard[]>([]);
   const [more, setMore] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => setCards(await fetchSkippedToday()), []);
   useEffect(() => {
-    void refresh();
-    window.addEventListener(REMINDERS_CHANGED, refresh);
-    return () => window.removeEventListener(REMINDERS_CHANGED, refresh);
-  }, [refresh]);
+    let active = true;
+    const load = () => {
+      void fetchSkippedToday().then((next) => {
+        if (active) setCards(next);
+      });
+    };
+    load();
+    window.addEventListener(REMINDERS_CHANGED, load);
+    return () => {
+      active = false;
+      window.removeEventListener(REMINDERS_CHANGED, load);
+    };
+  }, []);
 
   const ok = async (key: string) => {
     setCards((cs) => cs.filter((c) => c.key !== key)); // optimistic
@@ -28,13 +36,13 @@ export function SkippedReminders() {
     window.dispatchEvent(new Event(REMINDERS_CHANGED));
   };
 
+  if (cards.length === 0) return null;
+
   return (
     <Sheet>
-      <SheetTrigger render={<Button variant="outline" size="sm" aria-label={`${cards.length} skipped reminders`} />}>
-        <BookmarkCheck data-icon="inline-start" /> Skipped
-        <span
-          className={`ml-1 rounded-full px-1.5 text-xs ${cards.length ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
-        >
+      <SheetTrigger render={<Button variant="ghost" size="sm" aria-label={`${cards.length} skipped reminders`} />}>
+        <BookmarkCheck data-icon="inline-start" aria-hidden="true" /> Skipped
+        <span className="ml-1 rounded-full bg-primary px-1.5 text-xs tabular-nums text-primary-foreground">
           {cards.length}
         </span>
       </SheetTrigger>

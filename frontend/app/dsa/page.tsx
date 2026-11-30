@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "DSA tracker" };
 export default function DsaPage() {
   return (
     <>
-      <PageHeader title="Problems" description="Re-solves due first, then every week's problems. Open one to see your attempts." />
+      <PageHeader title="Problems" description="Re-solves due first, then each week's problems." />
       <Suspense fallback={<PageSkeleton />}>
         <Tracker />
       </Suspense>
@@ -22,7 +22,7 @@ export default function DsaPage() {
 }
 
 const href = (p: DsaProblem) => `/dsa/${p.lcNumber ?? p.id}`;
-const shortTitle = (t: string) => t.replace(/\s*\*\(.+\)\*$/, ""); // drop "*(extra warm-up …)*"
+const shortTitle = (t: string) => t.replace(/\s*\*\(.+\)\*$/, "");
 
 function ColdCell({ p }: { p: DsaProblem }) {
   if (p.gotItCold === null) return <span className="text-muted-foreground">—</span>;
@@ -35,7 +35,7 @@ function ColdCell({ p }: { p: DsaProblem }) {
 
 function NextDueCell({ p, today }: { p: DsaProblem; today: string }) {
   if (p.status !== "Cleared") return <span className="text-muted-foreground">—</span>;
-  if (p.recallCard) return <StatusBadge>card {p.recallCard}</StatusBadge>;
+  if (p.recallCard) return <StatusBadge>Card {p.recallCard}</StatusBadge>;
   const due = p.nextDue ?? p.resolveDue;
   if (!due || !/^\d{4}-/.test(due)) return <span className="text-muted-foreground">{due ?? "—"}</span>;
   return (
@@ -55,49 +55,47 @@ async function Tracker() {
   const today = todayIso();
   return (
     <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle id="due" className="scroll-mt-20">
-            Re-solves due ({due.length})
-          </CardTitle>
-          <CardDescription>
-            In the order the lesson picks them (at most 2 a day): never re-solved first, then the oldest
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {due.map((p) => (
-            <Link
-              key={p.id}
-              href={href(p)}
-              className="rounded-lg border px-2.5 py-1.5 text-sm transition-colors hover:bg-muted"
-            >
-              <span className="font-medium">LC {p.lcNumber}</span> {p.title}
-              <span className={p.due < today ? "text-destructive" : "text-muted-foreground"}>
-                {" "}
-                · {dueLabel(p.due, today)}
-              </span>
-              {p.resolves > 0 && <span className="text-warning"> · tried {p.resolves}×</span>}
-            </Link>
-          ))}
-          {due.length === 0 && <p className="text-sm text-muted-foreground">Nothing due.</p>}
-        </CardContent>
-      </Card>
+      {due.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle id="due" className="scroll-mt-20">
+              Re-solves due ({due.length})
+            </CardTitle>
+            <CardDescription>Never re-solved first, then oldest.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            {due.map((p) => (
+              <Link
+                key={p.id}
+                href={href(p)}
+                className="rounded-lg border px-2.5 py-1.5 text-sm transition-colors hover:bg-muted"
+              >
+                <span className="font-medium">LC {p.lcNumber}</span> {p.title}
+                <span className={p.due < today ? "text-destructive" : "text-muted-foreground"}>
+                  {" "}
+                  · {dueLabel(p.due, today)}
+                </span>
+                {p.resolves > 0 && <span className="text-warning"> · tried {p.resolves}×</span>}
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {weeks.map((w) => {
         const inPlan = w.problems.filter((p) => p.slot !== "W");
         const cleared = inPlan.filter((p) => p.status === "Cleared").length;
         return (
           <Card key={w.week}>
-            {/* A fully cleared week starts folded: the open work stays on screen */}
             <details open={cleared < inPlan.length} className="group/week">
               <summary className="cursor-pointer list-none">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <ChevronRight className="size-4 transition-transform group-open/week:rotate-90" />
+                    <ChevronRight className="size-4 transition-transform duration-150 group-open/week:rotate-90" aria-hidden="true" />
                     Week {w.week}: {w.title}
                   </CardTitle>
-                  <CardDescription className="pl-6">
-                    {cleared} / {inPlan.length} cleared{cleared === inPlan.length && " ✓ (click to show)"}
+                  <CardDescription className="pl-6 tabular-nums">
+                    {cleared} / {inPlan.length} cleared
                   </CardDescription>
                 </CardHeader>
               </summary>
@@ -109,9 +107,7 @@ async function Tracker() {
                       <TableHead>Problem</TableHead>
                       <TableHead>Pattern</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead>Solved</TableHead>
                       <TableHead>Cold</TableHead>
-                      <TableHead className="text-right">Trials</TableHead>
                       <TableHead>Next due</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -120,7 +116,7 @@ async function Tracker() {
                       <TableRow key={p.id}>
                         <TableCell className="tabular-nums text-muted-foreground">
                           {p.day}
-                          {p.slot === "W" && <span title="Extra warm-up, not in the plan count"> · W</span>}
+                          {p.slot === "W" && <span title="Extra warm-up"> · W</span>}
                         </TableCell>
                         <TableCell>
                           <Link href={href(p)} className="font-medium hover:underline">
@@ -137,11 +133,9 @@ async function Tracker() {
                         <TableCell>
                           <StatusBadge tone={p.status === "Cleared" ? "success" : "neutral"}>{p.status}</StatusBadge>
                         </TableCell>
-                        <TableCell className="tabular-nums">{p.dateSolved ?? "—"}</TableCell>
                         <TableCell>
                           <ColdCell p={p} />
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">{p._count.attempts || "—"}</TableCell>
                         <TableCell>
                           <NextDueCell p={p} today={today} />
                         </TableCell>
