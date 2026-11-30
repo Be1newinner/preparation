@@ -9,9 +9,15 @@ export async function listChats(page: string): Promise<ChatSummary[]> {
   return api.chats(page).catch(() => []);
 }
 
-export async function loadChat(id: string): Promise<ChatMessage[] | null> {
+export interface LoadedChat {
+  messages: ChatMessage[];
+  annotation: { id: string; scopeKey: string; quote: string } | null;
+}
+
+export async function loadChat(id: string): Promise<LoadedChat | null> {
   try {
-    return (await api.chat(id)).messages;
+    const s = await api.chat(id);
+    return { messages: s.messages, annotation: s.annotation ?? null };
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return null;
     throw e;

@@ -3,8 +3,18 @@
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, History, Loader2, Plus, Sparkles, Square, Wrench, X } from "lucide-react";
-import type { ChatSummary } from "@/lib/api";
+import type { ChatSummary, PageAnnotation } from "@/lib/api";
 import { listChats, loadChat, refreshPages } from "@/app/actions";
+import {
+  ANNOTATIONS_CHANGED_EVENT,
+  ASK_SELECTION_EVENT,
+  OPEN_ANNOTATION_CHAT_EVENT,
+  dispatchAnnotationsChanged,
+  type AnnotationsChangedDetail,
+  type AskSelectionDetail,
+  type OpenAnnotationChatDetail,
+} from "@/lib/annotation-events";
+import type { TextAnchor } from "@/lib/text-anchor";
 import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,10 +29,11 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { cn } from "@/lib/utils";
 
 type Turn = { role: "user" | "assistant"; content: string; tools: string[] };
-type Event =
+type StreamEvent =
   | { type: "session"; id: string }
   | { type: "text"; delta: string }
   | { type: "tool"; summary: string }
+  | { type: "annotation"; annotation: PageAnnotation }
   | { type: "done"; text: string; costUsd: number | null }
   | { type: "error"; message: string };
 
@@ -79,6 +90,12 @@ export function AiChat() {
   const [history, setHistory] = useState<ChatSummary[]>([]);
   // The page the chat was opened on; it heads the first message of a new chat
   const [context, setContext] = useState<string | null>(null);
+  const [pendingAnchor, setPendingAnchor] = useState<(TextAnchor & { scopeKey: string }) | null>(null);
+  const [activeAnnotation, setActiveAnnotation] = useState<{ id: string; scopeKey: string; quote: string } | null>(null);
+  const busyRef = useRef(false);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -87,14 +104,20 @@ export function AiChat() {
     setError(null);
     setSessionId(id);
     storage.set(id);
-    if (!id) return setTurns([]);
-    const messages = await loadChat(id);
-    if (!messages) {
-      storage.set(null);
-      setSessionId(null);
+    setPendingAnchor(null);
+    if (!id) {
+      setActiveAnnotation(null);
       return setTurns([]);
     }
-    setTurns(messages.map((m) => ({ role: m.role, content: m.content, tools: m.tools ? m.tools.split("\n") : [] })));
+    const loaded = await loadChat(id);
+    if (!loaded) {
+      storage.set(null);
+      setSessionId(null);
+      setActiveAnnotation(null);
+      return setTurns([]);
+    }
+    setActiveAnnotation(loaded.annotation);
+    setTurns(loaded.messages.map((m) => ({ role: m.role, content: m.content, tools: m.tools ? m.tools.split("\n") : [] })));
   }, []);
 
   const loadedRef = useRef(false);
@@ -110,6 +133,53 @@ export function AiChat() {
     setTimeout(() => inputRef.current?.focus(), 50);
   };
 
+  useEffect(() => {
+    const onAskSelection = (ev: Event) => {
+      const { anchor } = (ev as CustomEvent<AskSelectionDetail>).detail;
+      setOpen(true);
+      if (busyRef.current) {
+        setError("Stop or wait for the current reply before starting a highlighted question.");
+        return;
+      }
+      loadedRef.current = true;
+      setContext(pageLabel(pathname));
+      void openChat(null).then(() => {
+        setPendingAnchor(anchor);
+        setTimeout(() => inputRef.current?.focus(), 60);
+      });
+    };
+
+    const onOpenAnnotation = (ev: Event) => {
+      const detail = (ev as CustomEvent<OpenAnnotationChatDetail>).detail;
+      setOpen(true);
+      if (busyRef.current) {
+        setError("Stop or wait for the current reply before switching to this highlight.");
+        return;
+      }
+      loadedRef.current = true;
+      void openChat(detail.sessionId).then(() => {
+        setActiveAnnotation({ id: detail.annotationId, scopeKey: detail.scopeKey, quote: detail.quote });
+        setTimeout(() => inputRef.current?.focus(), 60);
+      });
+    };
+
+    const onChanged = (ev: Event) => {
+      const { deletedId } = (ev as CustomEvent<AnnotationsChangedDetail>).detail ?? {};
+      if (deletedId) {
+        setActiveAnnotation((curr) => (curr?.id === deletedId ? null : curr));
+      }
+    };
+
+    window.addEventListener(ASK_SELECTION_EVENT, onAskSelection);
+    window.addEventListener(OPEN_ANNOTATION_CHAT_EVENT, onOpenAnnotation);
+    window.addEventListener(ANNOTATIONS_CHANGED_EVENT, onChanged);
+    return () => {
+      window.removeEventListener(ASK_SELECTION_EVENT, onAskSelection);
+      window.removeEventListener(OPEN_ANNOTATION_CHAT_EVENT, onOpenAnnotation);
+      window.removeEventListener(ANNOTATIONS_CHANGED_EVENT, onChanged);
+    };
+  }, [openChat, pathname]);
+
   // Braces: scrollIntoView returns a Promise in current Chrome, and an effect may only return a cleanup
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
@@ -117,11 +187,15 @@ export function AiChat() {
 
   const send = async (typed: string) => {
     if (!typed.trim() || busy) return;
-    const text = turns.length === 0 && context ? `Page: ${context}\n\n${typed}` : typed;
+    const anchorToSend = pendingAnchor;
+    const annotationToSend = activeAnnotation;
+    const isAnchored = Boolean(anchorToSend || annotationToSend);
+    const text = turns.length === 0 && context && !isAnchored ? `Page: ${context}\n\n${typed}` : typed;
+    const bubbleText = anchorToSend ? `> "${anchorToSend.quote}"\n\n${typed}` : text;
     setError(null);
     setInput("");
     setBusy(true);
-    setTurns((t) => [...t, { role: "user", content: text, tools: [] }, { role: "assistant", content: "", tools: [] }]);
+    setTurns((t) => [...t, { role: "user", content: bubbleText, tools: [] }, { role: "assistant", content: "", tools: [] }]);
     // Update only the reply being written (the last turn)
     const patch = (fn: (t: Turn) => Turn) => setTurns((all) => [...all.slice(0, -1), fn(all[all.length - 1])]);
     const abort = new AbortController();
@@ -132,7 +206,13 @@ export function AiChat() {
       const res = await fetch("/api/v1/chat/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, sessionId: sessionId ?? undefined, page: pathname }),
+        body: JSON.stringify({
+          message: text,
+          sessionId: sessionId ?? undefined,
+          page: pathname,
+          ...(anchorToSend ? { anchor: anchorToSend } : {}),
+          ...(annotationToSend ? { annotationId: annotationToSend.id } : {}),
+        }),
         signal: abort.signal,
       });
       // Validation and other errors come back as JSON, not as a stream
@@ -152,7 +232,7 @@ export function AiChat() {
           const chunk = buffer.slice(0, i);
           buffer = buffer.slice(i + 2);
           if (!chunk.startsWith("data: ")) continue;
-          const e = JSON.parse(chunk.slice(6)) as Event;
+          const e = JSON.parse(chunk.slice(6)) as StreamEvent;
           if (e.type === "session") {
             setSessionId(e.id);
             storage.set(e.id);
@@ -160,6 +240,10 @@ export function AiChat() {
           else if (e.type === "tool") {
             if (/^chat-write\.sh/.test(e.summary)) recorded = true;
             patch((t) => ({ ...t, tools: [...t.tools, e.summary] }));
+          } else if (e.type === "annotation") {
+            setPendingAnchor(null);
+            setActiveAnnotation({ id: e.annotation.id, scopeKey: e.annotation.scopeKey, quote: e.annotation.quote });
+            dispatchAnnotationsChanged({ annotation: e.annotation });
           } else if (e.type === "done") patch((t) => ({ ...t, content: e.text }));
           else if (e.type === "error") setError(e.message);
         }
@@ -283,18 +367,49 @@ export function AiChat() {
             Message Claude
           </label>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            {turns.length === 0 && context && (
-              <span className="flex min-w-0 items-center gap-1 self-start rounded-md bg-muted py-0.5 pr-1 pl-2 text-xs text-muted-foreground">
-                <span className="truncate">Page: {context}</span>
+            {pendingAnchor ? (
+              <span className="flex min-w-0 max-w-full items-center gap-1 self-start rounded-md bg-amber-100/80 py-0.5 pr-1 pl-2 text-xs text-amber-900 dark:bg-amber-400/20 dark:text-amber-200">
+                <span className="truncate">Selected: &ldquo;{pendingAnchor.quote}&rdquo;</span>
                 <button
                   type="button"
-                  aria-label="Don't include the page"
-                  onClick={() => setContext(null)}
-                  className="rounded p-0.5 hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  aria-label="Clear selected text"
+                  onClick={() => setPendingAnchor(null)}
+                  className="rounded p-0.5 hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   <X className="size-3" aria-hidden="true" />
                 </button>
               </span>
+            ) : activeAnnotation ? (
+              <span className="flex min-w-0 max-w-full items-center gap-1 self-start rounded-md bg-amber-100/80 py-0.5 pr-1 pl-2 text-xs text-amber-900 dark:bg-amber-400/20 dark:text-amber-200">
+                <span className="truncate">Highlight: &ldquo;{activeAnnotation.quote}&rdquo;</span>
+                <button
+                  type="button"
+                  aria-label="Detach highlight and start new chat"
+                  disabled={busy}
+                  onClick={() => {
+                    setContext(pageLabel(pathname));
+                    void openChat(null);
+                  }}
+                  className="rounded p-0.5 hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <X className="size-3" aria-hidden="true" />
+                </button>
+              </span>
+            ) : (
+              turns.length === 0 &&
+              context && (
+                <span className="flex min-w-0 items-center gap-1 self-start rounded-md bg-muted py-0.5 pr-1 pl-2 text-xs text-muted-foreground">
+                  <span className="truncate">Page: {context}</span>
+                  <button
+                    type="button"
+                    aria-label="Don't include the page"
+                    onClick={() => setContext(null)}
+                    className="rounded p-0.5 hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <X className="size-3" aria-hidden="true" />
+                  </button>
+                </span>
+              )
             )}
             <textarea
               ref={inputRef}

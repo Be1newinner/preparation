@@ -35,7 +35,7 @@ export function DocumentView({
   const toc = doc.format === "md" ? headingsOf(doc.content) : [];
   return (
     <div className="grid gap-8 xl:grid-cols-[minmax(0,48rem)_14rem] xl:justify-between">
-      <article className="min-w-0">
+      <article className="min-w-0" data-annotation-scope={`/doc/${doc.id}`}>
         <Breadcrumb className="mb-4">
           <BreadcrumbList>
             <BreadcrumbItem>

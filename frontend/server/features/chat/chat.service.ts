@@ -5,6 +5,7 @@ import { env } from "@server/config/env";
 import { bringSession, claudeEnv, cliAvailable, getClaudeAccount } from "@server/lib/claude";
 import { prisma } from "@server/lib/db";
 import { AppError } from "@server/middlewares/errorHandler";
+import { recordAnnotationTurn, type AnchorInput } from "@server/features/annotations/annotations.service";
 
 /**
  * The dashboard's "Ask Claude" panel: one message runs the local Claude Code CLI in the project
@@ -26,10 +27,13 @@ Follow the project's CLAUDE.md and skills: the SDE-2 bar, review → log → lea
 - Keep replies short and in markdown. The student works in the dashboard, not a terminal: never tell them to run commands; link pages as http://localhost:9121/….
 - The daily system design story rule doesn't apply inside this panel unless the student asks for it.`;
 
+export type AnnotationPayload = NonNullable<Awaited<ReturnType<typeof recordAnnotationTurn>>>;
+
 export type ChatEvent =
   | { type: "session"; id: string }
   | { type: "text"; delta: string }
   | { type: "tool"; summary: string }
+  | { type: "annotation"; annotation: AnnotationPayload }
   | { type: "done"; text: string; costUsd: number | null }
   | { type: "error"; message: string };
 
@@ -51,21 +55,37 @@ function toolSummary(name: string, input: Record<string, unknown>): string {
  * `signal` aborts (the panel closed or the student pressed Stop).
  */
 export async function runChat(
-  opts: { message: string; sessionId?: string; page?: string },
+  opts: { message: string; sessionId?: string; page?: string; anchor?: AnchorInput; annotationId?: string },
   emit: (e: ChatEvent) => void,
   signal: AbortSignal
 ) {
   // The chat is an agent working in the repo: it needs the local CLI, whatever the graders' mode
   if (!(await cliAvailable()))
     throw new AppError(env.HOSTED ? "Ask Claude needs the local Claude CLI: open the dashboard on your machine (pnpm dev)" : `No Claude CLI at ${env.CLAUDE_BIN}`, 503);
-  const isNew = !opts.sessionId;
-  const sessionId = opts.sessionId ?? randomUUID();
+
+  const targetAnnotation = opts.annotationId
+    ? await prisma.pageAnnotation.findUnique({ where: { id: opts.annotationId }, select: { id: true, sessionId: true } })
+    : null;
+  if (opts.annotationId && !targetAnnotation) throw new AppError("This highlight no longer exists", 404);
+
+  const resolvedSessionId = targetAnnotation?.sessionId ?? opts.sessionId;
+  const isNew = !resolvedSessionId;
+  const sessionId = resolvedSessionId ?? randomUUID();
   if (!isNew && !(await prisma.chatSession.findUnique({ where: { id: sessionId } }))) throw new AppError("This chat no longer exists: start a new one", 404);
   if (running.has(sessionId)) throw new AppError("Claude is still answering your last message", 409);
 
+  const snippet = opts.anchor ? `${opts.anchor.prefix}${opts.anchor.quote}${opts.anchor.suffix}`.replace(/\s+/g, " ").trim() : "";
+  const cliPrompt = opts.anchor
+    ? `Highlighted text on ${opts.anchor.scopeKey}: "${opts.anchor.quote}"\nSurrounding context: "${snippet}"\n\nQuestion: ${opts.message}`
+    : opts.message;
+  const storedUserContent = opts.anchor ? `> "${opts.anchor.quote}"\n\n${opts.message}` : opts.message;
+  const sessionTitle = (opts.anchor ? `"${opts.anchor.quote.slice(0, 35)}" — ${opts.message}` : opts.message)
+    .replace(/\s+/g, " ")
+    .slice(0, 80);
+
   const args = [
     "-p",
-    opts.message,
+    cliPrompt,
     "--output-format",
     "stream-json",
     "--verbose",
@@ -94,9 +114,9 @@ export async function runChat(
   signal.addEventListener("abort", stop);
 
   if (isNew) {
-    await prisma.chatSession.create({ data: { id: sessionId, title: opts.message.replace(/\s+/g, " ").slice(0, 80) } });
+    await prisma.chatSession.create({ data: { id: sessionId, title: sessionTitle } });
   }
-  await prisma.chatMessage.create({ data: { sessionId, role: "user", content: opts.message, page: opts.page } });
+  await prisma.chatMessage.create({ data: { sessionId, role: "user", content: storedUserContent, page: opts.page } });
   emit({ type: "session", id: sessionId });
 
   const tools: string[] = [];
@@ -171,6 +191,14 @@ export async function runChat(
   const reply = text.trim() || f.text;
   await prisma.chatMessage.create({ data: { sessionId, role: "assistant", content: reply, tools: tools.join("\n") || null } });
   await prisma.chatSession.update({ where: { id: sessionId }, data: { updatedAt: new Date() } });
+  const annotation = await recordAnnotationTurn({
+    sessionId,
+    question: opts.message,
+    answer: reply,
+    anchor: opts.anchor,
+    annotationId: opts.annotationId,
+  });
+  if (annotation) emit({ type: "annotation", annotation });
   emit({ type: "done", text: reply, costUsd: f.costUsd });
 }
 
@@ -180,19 +208,30 @@ const KEEP_MONTHS = 3;
 /**
  * Deletes old chats and returns the ones kept, newest first. A chat belongs to the page its
  * first message was sent from. Kept: each page's 10 newest chats, if used in the last 3 months.
+ * Sessions attached to saved page highlights are never pruned.
  */
 async function pruneSessions() {
   const all = await prisma.chatSession.findMany({
     orderBy: { updatedAt: "desc" },
-    select: { id: true, title: true, updatedAt: true, messages: { orderBy: { id: "asc" }, take: 1, select: { page: true } } },
+    select: {
+      id: true,
+      title: true,
+      updatedAt: true,
+      annotation: { select: { id: true } },
+      messages: { orderBy: { id: "asc" }, take: 1, select: { page: true } },
+    },
   });
   const cutoff = new Date();
   cutoff.setMonth(cutoff.getMonth() - KEEP_MONTHS);
   const perPage = new Map<string | null, number>();
   const kept: { id: string; title: string; updatedAt: Date; page: string | null }[] = [];
   const drop: string[] = [];
-  for (const { messages, ...s } of all) {
+  for (const { messages, annotation, ...s } of all) {
     const page = messages[0]?.page ?? null;
+    if (annotation) {
+      kept.push({ ...s, page });
+      continue;
+    }
     const n = (perPage.get(page) ?? 0) + 1;
     perPage.set(page, n);
     // A chat that is being answered right now stays
@@ -210,7 +249,13 @@ export async function listSessions(page?: string) {
 }
 
 export async function getSession(id: string) {
-  const s = await prisma.chatSession.findUnique({ where: { id }, include: { messages: { orderBy: { id: "asc" } } } });
+  const s = await prisma.chatSession.findUnique({
+    where: { id },
+    include: {
+      messages: { orderBy: { id: "asc" } },
+      annotation: { select: { id: true, scopeKey: true, quote: true } },
+    },
+  });
   if (!s) throw new AppError("Chat not found", 404);
   return { ...s, running: running.has(id) };
 }

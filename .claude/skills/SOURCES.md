@@ -1,4 +1,4 @@
-# Vendored UI/UX skills
+# Vendored skills
 
 Copied from upstream after reading them; nothing here runs on its own. Symlinked in `.agents/skills/` for cross-agent discovery.
 
@@ -11,3 +11,4 @@ Copied from upstream after reading them; nothing here runs on its own. Symlinked
 | `shadcn` | github.com/shadcn-ui/ui (`skills/shadcn`) | 96da9cc | removed the auto-run `npx shadcn@latest info` and its pre-approved npx tools; left out scripts, assets, evals |
 | `impeccable` | github.com/pbakaus/impeccable (`.claude/skills/impeccable`) | 7510e23 | SKILL.md + `reference/` only; `scripts/` (engine launcher that downloads a binary) left out, so the skill uses its "Launcher unavailable" path |
 | `emil-design-eng` | github.com/emilkowalski/skills (`skills/emil-design-eng`) | 64eb3de | none |
+| `find-bugs` | github.com/getsentry/skills (`skills/find-bugs`) | a582c51 | none |

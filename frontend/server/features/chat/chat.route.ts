@@ -25,11 +25,20 @@ export const chatRouter = Router();
  *                         hosted app is always "api")
  */
 
+const anchorBody = z.object({
+  scopeKey: z.string().trim().min(1).max(300),
+  quote: z.string().trim().min(1).max(2000),
+  prefix: z.string().max(100).default(""),
+  suffix: z.string().max(100).default(""),
+});
+
 const sendBody = z
   .object({
     message: z.string().trim().min(1).max(20_000),
     sessionId: z.string().uuid().optional(),
     page: z.string().max(200).optional(), // the dashboard path the student is on
+    anchor: anchorBody.optional(),
+    annotationId: z.string().trim().min(1).max(100).optional(),
   })
   .openapi("ChatSend");
 const sessionParams = z.object({ id: z.string().uuid() });

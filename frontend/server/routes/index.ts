@@ -10,6 +10,7 @@ import { teamRouter } from "@server/features/team/team.route";
 import { programRouter } from "@server/features/program/program.route";
 import { chatRouter } from "@server/features/chat/chat.route";
 import { remindersRouter } from "@server/features/reminders/reminders.route";
+import { annotationsRouter } from "@server/features/annotations/annotations.route";
 
 /**
  * Central API Router
@@ -34,3 +35,4 @@ apiRouter.use("/team", teamRouter);
 apiRouter.use("/program", programRouter);
 apiRouter.use("/chat", chatRouter);
 apiRouter.use("/reminders", remindersRouter);
+apiRouter.use("/annotations", annotationsRouter);

@@ -205,6 +205,25 @@ export interface ChatSummary {
   updatedAt: string;
 }
 
+export interface AnnotationEntry {
+  id: number;
+  question: string;
+  answer: string;
+  createdAt: string;
+}
+
+export interface PageAnnotation {
+  id: string;
+  scopeKey: string;
+  quote: string;
+  prefix: string;
+  suffix: string;
+  sessionId: string;
+  createdAt: string;
+  updatedAt: string;
+  entries: AnnotationEntry[];
+}
+
 export interface TeamInboxItem {
   id: number;
   date: string;
@@ -294,7 +313,14 @@ export const api = {
   /** With `page` (a dashboard path), only the chats started on that page */
   chats: (page?: string) => get<ChatSummary[]>(`/chat/sessions${page ? `?page=${encodeURIComponent(page)}` : ""}`),
   claudeAccounts: () => get<ClaudeAccounts>("/chat/account"),
-  chat: (id: string) => get<ChatSummary & { messages: ChatMessage[]; running: boolean }>(`/chat/sessions/${encodeURIComponent(id)}`),
+  chat: (id: string) =>
+    get<
+      ChatSummary & {
+        messages: ChatMessage[];
+        running: boolean;
+        annotation: { id: string; scopeKey: string; quote: string } | null;
+      }
+    >(`/chat/sessions/${encodeURIComponent(id)}`),
   teamInbox: () => get<TeamInboxItem[]>("/team/inbox"),
   teamDecisions: () => get<TeamDecision[]>("/team/decisions"),
   teamNeeds: () => get<TeamNeed[]>("/team/needs"),

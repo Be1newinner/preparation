@@ -330,11 +330,40 @@ model DocumentVersion {
 
 /// One conversation with the local Claude CLI; id = the CLI's session id (resumed per message).
 model ChatSession {
-  id        String        @id
-  title     String // the first message, shortened
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  messages  ChatMessage[]
+  id         String          @id
+  title      String // the first message, shortened
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  messages   ChatMessage[]
+  annotation PageAnnotation?
+}
+
+/// A saved inline text highlight on a study page, backed by a dedicated Ask Claude session.
+model PageAnnotation {
+  id        String            @id @default(cuid())
+  scopeKey  String // canonical page path, e.g. /doc/<id> or /hld/learnings
+  quote     String
+  prefix    String            @default("")
+  suffix    String            @default("")
+  sessionId String            @unique
+  session   ChatSession       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  entries   AnnotationEntry[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([scopeKey])
+}
+
+/// One completed Q&A turn attached to a saved PageAnnotation.
+model AnnotationEntry {
+  id           Int            @id @default(autoincrement())
+  annotationId String
+  annotation   PageAnnotation @relation(fields: [annotationId], references: [id], onDelete: Cascade)
+  question     String
+  answer       String
+  createdAt    DateTime       @default(now())
+
+  @@index([annotationId, id])
 }
 
 /// One turn shown in the panel. Claude's own transcript stays with the CLI session.
