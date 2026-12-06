@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import useSWR from "swr";
 import { KeyRound, UserRound } from "lucide-react";
 import type { ClaudeAccounts } from "@/lib/api";
 import { chooseClaudeAccount, chooseClaudeMode, loadClaudeAccounts } from "@/app/actions";
+import { invalidateSwrTags } from "@/lib/swr";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -14,33 +16,31 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-const NAMES: Record<ClaudeAccounts["current"], string> = { main: "Main", gsb: "GSB" };
+const NAMES: Record<ClaudeAccounts["current"], string> = { main: "Main", gsb: "GSB", tsd: "TSD" };
 
 /**
  * The header's Claude settings. Mode: how the graders (HLD check, recall practice, own-HLD review)
  * reach Claude, the local Claude CLI (subscription login) or the Anthropic API key (billed per
  * token). The hosted app has no CLI, so it is always on the API key. In CLI mode it also picks
- * which of the two CLI logins on this machine runs. The header button says "API key" whenever
+ * which of the CLI logins on this machine runs. The header button says "API key" whenever
  * the API is in use, so a billed call is never a surprise.
  */
 export function ClaudeAccountMenu() {
-  const [data, setData] = useState<ClaudeAccounts | null>(null);
+  const { data, mutate } = useSWR<ClaudeAccounts | null>("claude:account", () => loadClaudeAccounts());
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    void loadClaudeAccounts().then(setData);
-  }, []);
 
   if (!data) return null; // API down: nothing to choose
 
   const chooseAccount = async (id: ClaudeAccounts["current"]) => {
     const before = data;
     setError(null);
-    setData({ ...data, current: id }); // show the choice at once
+    void mutate({ ...data, current: id }, { revalidate: false }); // show the choice at once
     try {
-      setData(await chooseClaudeAccount(id));
+      const saved = await chooseClaudeAccount(id);
+      void mutate(saved, { revalidate: false });
+      void invalidateSwrTags(["chat"]);
     } catch {
-      setData(before);
+      void mutate(before, { revalidate: false });
       setError("Couldn't switch the account. Is the app running?");
     }
   };
@@ -48,11 +48,13 @@ export function ClaudeAccountMenu() {
   const chooseMode = async (mode: ClaudeAccounts["mode"]) => {
     const before = data;
     setError(null);
-    setData({ ...data, mode });
+    void mutate({ ...data, mode }, { revalidate: false });
     const r = await chooseClaudeMode(mode);
-    if ("data" in r) setData(r.data);
-    else {
-      setData(before);
+    if ("data" in r) {
+      void mutate(r.data, { revalidate: false });
+      void invalidateSwrTags(["chat"]);
+    } else {
+      void mutate(before, { revalidate: false });
       setError(r.error);
     }
   };
@@ -64,7 +66,7 @@ export function ClaudeAccountMenu() {
     <DropdownMenu
       onOpenChange={(open) => {
         // A login or the key may have changed since the page loaded
-        if (open) void loadClaudeAccounts().then((d) => d && setData(d));
+        if (open) void mutate();
       }}
     >
       <DropdownMenuTrigger

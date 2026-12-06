@@ -11,6 +11,8 @@ import { programRouter } from "@server/features/program/program.route";
 import { chatRouter } from "@server/features/chat/chat.route";
 import { remindersRouter } from "@server/features/reminders/reminders.route";
 import { annotationsRouter } from "@server/features/annotations/annotations.route";
+import { boardsRouter } from "@server/features/boards/boards.route";
+import { cacheRouter } from "@server/routes/cache.route";
 
 /**
  * Central API Router
@@ -36,3 +38,5 @@ apiRouter.use("/program", programRouter);
 apiRouter.use("/chat", chatRouter);
 apiRouter.use("/reminders", remindersRouter);
 apiRouter.use("/annotations", annotationsRouter);
+apiRouter.use("/boards", boardsRouter);
+apiRouter.use("/cache", cacheRouter);

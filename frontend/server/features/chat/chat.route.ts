@@ -5,6 +5,7 @@ import { AppError } from "@server/middlewares/errorHandler";
 import { validate } from "@server/middlewares/validate";
 import { sendSuccess } from "@server/utils/response";
 import { errorResponse, jsonBody, registry, successResponse } from "@server/docs/openapi";
+import { canExposeErrors } from "@/lib/auth";
 import { CLAUDE_ACCOUNTS, CLAUDE_MODES, claudeSettings, setClaudeAccount, setClaudeMode } from "@server/lib/claude";
 import { logger } from "@server/lib/logger";
 import * as service from "./chat.service";
@@ -21,7 +22,7 @@ export const chatRouter = Router();
  * GET  /sessions/:id    → one chat's messages
  * GET  /account         → the header's Claude menu: mode (cli | api), which modes can be picked
  *                         here, and the two CLI logins (id, email) with the one in use
- * POST /account         → { account: "main" | "gsb" }: use that CLI login from the next call on
+ * POST /account         → { account: "main" | "gsb" | "tsd" }: use that CLI login from the next call on
  * POST /mode            → { mode: "cli" | "api" }: how the graders reach Claude (local only: the
  *                         hosted app is always "api")
  */
@@ -63,7 +64,7 @@ chatRouter.post(
       await service.runChat(req.body as z.infer<typeof sendBody>, send, abort.signal);
     } catch (e) {
       logger.error({ err: e }, "💥 Chat stream error");
-      const explain = process.env.NODE_ENV === "development" || Boolean(process.env.PREP_TOKEN);
+      const explain = canExposeErrors(req.headers.authorization);
       const message = e instanceof AppError ? e.message : explain && e instanceof Error ? e.message : "Something went wrong";
       send({ type: "error", message });
     }

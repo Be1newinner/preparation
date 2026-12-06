@@ -7,6 +7,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { ModeToggle } from "@/components/mode-toggle";
 import { PageAnnotations } from "@/components/page-annotations";
 import { SectionTabs } from "@/components/section-tabs";
+import { SwrProvider } from "@/components/swr-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -30,6 +31,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  const canAskClaude = !process.env.VERCEL || Boolean(process.env.ANTHROPIC_API_KEY);
   return (
     // next-themes sets the theme class on <html> before React hydrates
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} antialiased`} suppressHydrationWarning>
@@ -41,32 +43,33 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to main content
         </a>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <TooltipProvider>
-            <SidebarProvider>
-              <AppSidebar />
-              <SidebarInset>
-                <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur">
-                  <SidebarTrigger className="-ml-1" />
-                  <div className="ml-auto flex items-center gap-1.5">
-                    {/* Ask Claude runs the local Claude CLI in the repo: not on the hosted (Vercel) app */}
-                    {!process.env.VERCEL && (
-                      <Suspense>
-                        <AiChat />
-                      </Suspense>
-                    )}
-                    <ClaudeAccountMenu />
-                    <ModeToggle />
-                  </div>
-                </header>
-                <main id="main-content" className="mx-auto w-full max-w-5xl min-w-0 px-4 py-6 md:px-8">
-                  <Suspense>
-                    <SectionTabs />
-                  </Suspense>
-                  <PageAnnotations canAskClaude={!process.env.VERCEL}>{children}</PageAnnotations>
-                </main>
-              </SidebarInset>
-            </SidebarProvider>
-          </TooltipProvider>
+          <SwrProvider>
+            <TooltipProvider>
+              <SidebarProvider>
+                <AppSidebar />
+                <SidebarInset>
+                  <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur">
+                    <SidebarTrigger className="-ml-1" />
+                    <div className="ml-auto flex items-center gap-1.5">
+                      {canAskClaude && (
+                        <Suspense>
+                          <AiChat hosted={Boolean(process.env.VERCEL)} />
+                        </Suspense>
+                      )}
+                      <ClaudeAccountMenu />
+                      <ModeToggle />
+                    </div>
+                  </header>
+                  <main id="main-content" className="mx-auto w-full max-w-5xl min-w-0 px-4 py-6 md:px-8">
+                    <Suspense>
+                      <SectionTabs />
+                    </Suspense>
+                    <PageAnnotations canAskClaude={canAskClaude}>{children}</PageAnnotations>
+                  </main>
+                </SidebarInset>
+              </SidebarProvider>
+            </TooltipProvider>
+          </SwrProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -6,6 +6,7 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
+import { MermaidDiagram } from "@/components/mermaid-diagram";
 
 /**
  * Lessons use raw HTML for folded answers (<details><summary>Answer</summary>…</details>).
@@ -23,7 +24,21 @@ const schema = {
 };
 
 /** The bits of a hast node needed to read its text. */
-type HastNode = { type: string; value?: string; children?: HastNode[] };
+type HastNode = {
+  type: string;
+  value?: string;
+  tagName?: string;
+  properties?: { className?: unknown };
+  children?: HastNode[];
+};
+
+/** The source of a ```mermaid block (<pre><code class="language-mermaid">), else null. */
+function mermaidSource(pre: HastNode | undefined): string | null {
+  const code = pre?.children?.find((c) => c.type === "element" && c.tagName === "code");
+  const classes = code?.properties?.className;
+  if (!code || !Array.isArray(classes) || !classes.includes("language-mermaid")) return null;
+  return textOf(code).trim();
+}
 
 /** Plain text of a heading, also used to build its id. */
 export function textOf(node: HastNode): string {
@@ -68,6 +83,10 @@ export function Markdown({ children, basePath }: { children: string; basePath?: 
                 {children}
               </a>
             );
+          },
+          pre: ({ node, children, ...rest }) => {
+            const mermaid = mermaidSource(node as HastNode | undefined);
+            return mermaid ? <MermaidDiagram code={mermaid} /> : <pre {...rest}>{children}</pre>;
           },
           h2: ({ node, children }) => <h2 id={node ? slugify(textOf(node)) : undefined}>{children}</h2>,
         }}

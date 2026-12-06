@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import useSWR from "swr";
 import { MessageSquarePlus, Sparkles, Trash2, X } from "lucide-react";
 import type { PageAnnotation } from "@/lib/api";
 import {
@@ -11,6 +12,7 @@ import {
   dispatchOpenAnnotationChat,
   type AnnotationsChangedDetail,
 } from "@/lib/annotation-events";
+import { invalidateSwrTags } from "@/lib/swr";
 import { applyHighlights, captureSelectionAnchor, clearHighlights, type TextAnchor } from "@/lib/text-anchor";
 import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
@@ -39,7 +41,6 @@ export function PageAnnotations({
   const pathname = usePathname() ?? "/";
   const containerRef = useRef<HTMLDivElement>(null);
   const [scopeOverride, setScopeOverride] = useState<{ pathname: string; key: string } | null>(null);
-  const [annotations, setAnnotations] = useState<PageAnnotation[]>([]);
   const [selectionPill, setSelectionPill] = useState<SelectionPill | null>(null);
   const [openState, setOpenState] = useState<{ id: string; scopeKey: string; rect: DOMRect } | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -48,6 +49,9 @@ export function PageAnnotations({
   const annotationsRef = useRef<PageAnnotation[]>([]);
 
   const scopeKey = scopeOverride?.pathname === pathname ? scopeOverride.key : pathname;
+  const swrKey = `/api/v1/annotations?scopeKey=${encodeURIComponent(scopeKey)}`;
+  const { data: fetchedAnnotations, mutate } = useSWR<PageAnnotation[]>(swrKey);
+  const annotations = useMemo(() => fetchedAnnotations ?? [], [fetchedAnnotations]);
 
   const resolveScopeKey = useCallback(() => {
     const scoped = containerRef.current?.querySelector<HTMLElement>("[data-annotation-scope]");
@@ -58,50 +62,32 @@ export function PageAnnotations({
     annotationsRef.current = annotations;
   }, [annotations]);
 
-  // Fetch saved annotations for the active canonical scopeKey
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const res = await fetch(`/api/v1/annotations?scopeKey=${encodeURIComponent(scopeKey)}`, { cache: "no-store" });
-        const body = await res.json().catch(() => null);
-        if (active && res.ok && body?.success) {
-          setAnnotations(body.data as PageAnnotation[]);
-        } else if (active) {
-          setAnnotations([]);
-        }
-      } catch {
-        if (active) setAnnotations([]);
-      }
-    };
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [scopeKey]);
-
   // Sync live updates emitted when Ask Claude saves an answer or removes an annotation
   useEffect(() => {
     const onChange = (ev: Event) => {
       const detail = (ev as CustomEvent<AnnotationsChangedDetail>).detail;
       if (detail?.deletedId) {
-        setAnnotations((prev) => prev.filter((a) => a.id !== detail.deletedId));
+        void mutate((prev) => (prev ?? []).filter((a) => a.id !== detail.deletedId), { revalidate: false });
         setOpenState((curr) => (curr?.id === detail.deletedId ? null : curr));
         return;
       }
       const next = detail?.annotation;
       if (!next || next.scopeKey !== scopeKey) return;
-      setAnnotations((prev) => {
-        const idx = prev.findIndex((a) => a.id === next.id);
-        if (idx < 0) return [...prev, next];
-        const copy = [...prev];
-        copy[idx] = next;
-        return copy;
-      });
+      void mutate(
+        (prev) => {
+          const list = prev ?? [];
+          const idx = list.findIndex((a) => a.id === next.id);
+          if (idx < 0) return [...list, next];
+          const copy = [...list];
+          copy[idx] = next;
+          return copy;
+        },
+        { revalidate: false }
+      );
     };
     window.addEventListener(ANNOTATIONS_CHANGED_EVENT, onChange);
     return () => window.removeEventListener(ANNOTATIONS_CHANGED_EVENT, onChange);
-  }, [scopeKey]);
+  }, [mutate, scopeKey]);
 
   const paintHighlights = useCallback((items: PageAnnotation[]) => {
     const root = containerRef.current;
@@ -242,6 +228,7 @@ export function PageAnnotations({
       if (res.ok) {
         setOpenState(null);
         dispatchAnnotationsChanged({ deletedId: id });
+        void invalidateSwrTags(["annotations", "chat"]);
       }
     } finally {
       setDeleting(false);

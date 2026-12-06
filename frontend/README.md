@@ -29,7 +29,7 @@ The header's Claude menu picks how the graders (HLD/SD check, recall practice, o
 reach Claude:
 
 - **Claude CLI** (local default): the CLI login on this machine (subscription). The menu also
-  picks which login (Main / GSB).
+  picks which login (Main / GSB / TSD).
 - **API key**: the Anthropic API with `ANTHROPIC_API_KEY` (billed per token; model
   `ANTHROPIC_MODEL`, default `claude-opus-5-5`). The header button turns amber and says
   **API key** whenever this is in use.

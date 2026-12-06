@@ -2,9 +2,11 @@
 
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import useSWR from "swr";
 import { ArrowUp, History, Loader2, Plus, Sparkles, Square, Wrench, X } from "lucide-react";
 import type { ChatSummary, PageAnnotation } from "@/lib/api";
-import { listChats, loadChat, refreshPages } from "@/app/actions";
+import { loadChat, refreshPages } from "@/app/actions";
+import { invalidateSwrTags, syncSwrVersions } from "@/lib/swr";
 import {
   ANNOTATIONS_CHANGED_EVENT,
   ASK_SELECTION_EVENT,
@@ -79,7 +81,7 @@ const STARTERS = [
  * It can read the prep data and record results (mark a problem cleared, log a trial…), but
  * can't edit files. One conversation = one CLI session, remembered across reloads.
  */
-export function AiChat() {
+export function AiChat({ hosted = false }: { hosted?: boolean }) {
   const pathname = usePathname() ?? "/"; // null only on Pages Router pages; this app has only API routes there
   const [open, setOpen] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -87,7 +89,9 @@ export function AiChat() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [history, setHistory] = useState<ChatSummary[]>([]);
+  const { data: history = [], mutate: mutateHistory } = useSWR<ChatSummary[]>(
+    open ? `/api/v1/chat/sessions?page=${encodeURIComponent(pathname)}` : null
+  );
   // The page the chat was opened on; it heads the first message of a new chat
   const [context, setContext] = useState<string | null>(null);
   const [pendingAnchor, setPendingAnchor] = useState<(TextAnchor & { scopeKey: string }) | null>(null);
@@ -259,8 +263,12 @@ export function AiChat() {
     } finally {
       setBusy(false);
       abortRef.current = null;
-      // Claude changed prep data: the page behind the panel shows it
-      if (recorded) await refreshPages();
+      void invalidateSwrTags(["chat"]);
+      // Claude changed prep data: sync server cache tags and refresh the page behind the panel
+      if (recorded) {
+        await syncSwrVersions();
+        await refreshPages();
+      }
       setTimeout(() => inputRef.current?.focus(), 0);
     }
   };
@@ -277,7 +285,7 @@ export function AiChat() {
             <div className="flex gap-1">
               <DropdownMenu
                 onOpenChange={(o) => {
-                  if (o) void listChats(pathname).then(setHistory);
+                  if (o) void mutateHistory();
                 }}
               >
                 <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Recent chats on this page" disabled={busy} />}>
@@ -306,7 +314,9 @@ export function AiChat() {
             </div>
           </div>
           <SheetDescription>
-            Claude Code in this project. Give it your answer and it grades it and records the result. It can&apos;t edit files.
+            {hosted
+              ? "Ask questions about the current page or highlighted text using Claude."
+              : "Claude Code in this project. Give it your answer and it grades it and records the result. It can\u0027t edit files."}
           </SheetDescription>
         </SheetHeader>
 

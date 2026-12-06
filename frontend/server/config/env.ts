@@ -33,6 +33,7 @@ const envSchema = z
     // Claude, CLI mode (local only): the Claude Code CLI asks and grades with its own login
     CLAUDE_BIN: z.string().default(`${process.env.HOME ?? ""}/.local/bin/claude`),
     CLAUDE_CONFIG_DIR: z.string().default(`${process.env.HOME ?? ""}/.gsb/config`),
+    CLAUDE_TSD_CONFIG_DIR: z.string().default(`${process.env.HOME ?? ""}/.tsd/config`),
 
     // Claude, API mode (always on Vercel; a choice locally): the graders call the Anthropic API
     ANTHROPIC_API_KEY: z.string().optional(),

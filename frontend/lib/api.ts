@@ -3,10 +3,21 @@
  * Called from Server Components and Server Actions; the browser talks to the API directly only
  * for the chat stream (components/ai-chat.tsx).
  */
+import { cache } from "react";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { API_URL, apiHeaders } from "@/lib/api-base";
+import { canExposeErrors } from "@/lib/auth";
+import { isDateScopedPath, invalidationTagsForMutation, tagsForGetPath } from "@/lib/cache-tags";
+import { todayIso } from "@/lib/dates";
+import { dispatchApiRequest } from "@server/dispatch";
+import { getCached, getTagVersions, invalidateTags } from "@server/lib/cache";
+
+const getRequestTagVersions = cache(() => getTagVersions());
 
 export class ApiError extends Error {
+  public digest?: string;
+
   constructor(
     message: string,
     public status: number
@@ -15,34 +26,102 @@ export class ApiError extends Error {
   }
 }
 
-async function get<T>(path: string): Promise<T> {
-  let res: Response;
+const ERROR_DIGEST_PREFIX = "PREP_ERR:";
+
+async function incomingAuthHeader(): Promise<string | null> {
   try {
-    res = await fetch(`${API_URL}${path}`, { headers: apiHeaders(), cache: "no-store" });
+    return (await headers()).get("authorization");
   } catch {
-    throw new ApiError(`Backend not reachable at ${API_URL}. Is \`pnpm dev\` running?`, 503);
+    return null;
   }
-  const body = await res.json().catch(() => null);
-  if (!res.ok || !body?.success) throw new ApiError(body?.message ?? `HTTP ${res.status}`, res.status);
-  return body.data as T;
+}
+
+/**
+ * Next.js redacts `error.message` across Server Component boundaries in production,
+ * but forwards `error.digest` verbatim to `app/error.tsx`. Only attach real details
+ * when `canExposeErrors` confirms dev mode or an authenticated `PREP_TOKEN` request.
+ */
+function withExposedDigest(err: ApiError, expose: boolean, stack?: string): ApiError {
+  if (!expose) return err;
+  const payload = JSON.stringify({
+    message: err.message.slice(0, 1000),
+    status: err.status,
+    ...(stack ? { stack: stack.slice(0, 2000) } : {}),
+  });
+  err.digest = `${ERROR_DIGEST_PREFIX}${payload}`;
+  return err;
+}
+
+async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  const callerAuth = await incomingAuthHeader();
+  const expose = canExposeErrors(callerAuth);
+
+  if (process.env.API_URL) {
+    let res: Response;
+    try {
+      res = await fetch(`${API_URL}${path}`, {
+        method,
+        headers: apiHeaders(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        cache: "no-store",
+      });
+    } catch (e) {
+      const cause = (e as Error & { cause?: { message?: string } }).cause?.message;
+      const detail = cause || (e instanceof Error ? e.message : String(e));
+      throw withExposedDigest(
+        new ApiError(`Backend not reachable at ${API_URL}: ${detail}`, 503),
+        expose,
+        e instanceof Error ? e.stack : undefined
+      );
+    }
+    const json = (await res.json().catch(() => null)) as { success?: boolean; data?: T; message?: string; stack?: string } | null;
+    if (!res.ok || !json?.success) {
+      throw withExposedDigest(new ApiError(json?.message ?? `HTTP ${res.status}`, res.status), expose, json?.stack);
+    }
+    return json.data as T;
+  }
+
+  let res: { status: number; text: string };
+  try {
+    const reqHeaders = callerAuth ? { authorization: callerAuth } : apiHeaders();
+    res = await dispatchApiRequest({ method, path, headers: reqHeaders, body });
+  } catch (e) {
+    const detail = e instanceof Error ? e.message : String(e);
+    throw withExposedDigest(
+      new ApiError(`API dispatch failed on ${method} ${path}: ${detail}`, 500),
+      expose,
+      e instanceof Error ? e.stack : undefined
+    );
+  }
+
+  let json: { success?: boolean; data?: T; message?: string; stack?: string } | null = null;
+  try {
+    json = res.text ? (JSON.parse(res.text) as { success?: boolean; data?: T; message?: string; stack?: string }) : null;
+  } catch {
+    json = null;
+  }
+  if (res.status >= 400 || !json?.success) {
+    const fallback = res.text ? `HTTP ${res.status}: ${res.text.slice(0, 300)}` : `HTTP ${res.status}`;
+    throw withExposedDigest(new ApiError(json?.message ?? fallback, res.status), expose, json?.stack);
+  }
+  return json.data as T;
+}
+
+async function get<T>(path: string): Promise<T> {
+  const tags = tagsForGetPath(path);
+  if (!tags || process.env.API_URL || process.env.NODE_ENV === "test") {
+    return request<T>("GET", path);
+  }
+  const versions = await getRequestTagVersions();
+  const key = isDateScopedPath(path) ? `${path}@${todayIso()}` : path;
+  return getCached(key, tags, () => request<T>("GET", path), versions);
 }
 
 /** Writes, for Server Actions (app/hld/check/actions.ts). */
 export async function post<T>(path: string, body: unknown = {}): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`${API_URL}${path}`, {
-      method: "POST",
-      headers: apiHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify(body),
-      cache: "no-store",
-    });
-  } catch {
-    throw new ApiError(`Backend not reachable at ${API_URL}. Is \`pnpm dev\` running?`, 503);
-  }
-  const json = await res.json().catch(() => null);
-  if (!res.ok || !json?.success) throw new ApiError(json?.message ?? `HTTP ${res.status}`, res.status);
-  return json.data as T;
+  const data = await request<T>("POST", path, body);
+  await invalidateTags(invalidationTagsForMutation(path));
+  return data;
 }
 
 /** Turns the API's 404 into Next's not-found page; other errors go to app/error.tsx. */
@@ -187,7 +266,8 @@ export interface ChatMessage {
 /**
  * The header's Claude menu. `mode`: how the graders reach Claude, the local CLI (subscription) or
  * the Anthropic API key (billed per token); the hosted app is always "api". `available`: which
- * modes can be picked here. CLI logins: "main" = ~/.claude, "gsb" = ~/.gsb/config (claude-gsb);
+ * modes can be picked here. CLI logins: "main" = ~/.claude, "gsb" = ~/.gsb/config (claude-gsb),
+ * "tsd" = ~/.tsd/config (claude-tsd);
  * empty when there is no CLI.
  */
 export interface ClaudeAccounts {
@@ -195,8 +275,8 @@ export interface ClaudeAccounts {
   hosted: boolean;
   available: { cli: boolean; api: boolean };
   model: string;
-  current: "main" | "gsb";
-  accounts: { id: "main" | "gsb"; email: string | null }[];
+  current: "main" | "gsb" | "tsd";
+  accounts: { id: "main" | "gsb" | "tsd"; email: string | null }[];
 }
 
 export interface ChatSummary {

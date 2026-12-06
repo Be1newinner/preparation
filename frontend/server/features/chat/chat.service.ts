@@ -1,20 +1,25 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import Anthropic from "@anthropic-ai/sdk";
 import { env } from "@server/config/env";
-import { bringSession, claudeEnv, cliAvailable, getClaudeAccount } from "@server/lib/claude";
+import {
+  apiAvailable,
+  bringSession,
+  claudeEnv,
+  cliAvailable,
+  getClaudeAccount,
+  getClaudeMode,
+} from "@server/lib/claude";
 import { prisma } from "@server/lib/db";
 import { AppError } from "@server/middlewares/errorHandler";
 import { recordAnnotationTurn, type AnchorInput } from "@server/features/annotations/annotations.service";
 
 /**
- * The dashboard's "Ask Claude" panel: one message runs the local Claude Code CLI in the project
- * (so it follows CLAUDE.md, the skills and .claude/prep-api.md) and streams its reply back.
- * A conversation is a CLI session: the first message starts it, the next ones resume it.
- *
- * What the chat may do: read any file and the prep data (get.sh), and write prep data only
- * through scripts/prep-api/chat-write.sh (POST/PATCH/PUT to the local API). No file edits,
- * no other shell commands, no MCP servers.
+ * The dashboard's "Ask Claude" panel:
+ * - Locally in CLI mode: runs the Claude Code CLI in the project (reads CLAUDE.md, skills, scripts).
+ * - On Vercel or in API mode: streams via the Anthropic Messages API using ANTHROPIC_API_KEY,
+ *   replaying conversation turns from Postgres (`ChatMessage`) and injecting the current document.
  */
 
 const ALLOWED = ["Read", "Glob", "Grep", "Skill", "Bash(scripts/prep-api/get.sh:*)", "Bash(scripts/prep-api/chat-write.sh:*)"];
@@ -27,6 +32,12 @@ Follow the project's CLAUDE.md and skills: the SDE-2 bar, review → log → lea
 - Keep replies short and in markdown. The student works in the dashboard, not a terminal: never tell them to run commands; link pages as http://localhost:9121/….
 - The daily system design story rule doesn't apply inside this panel unless the student asks for it.`;
 
+const API_SYSTEM = (page: string | undefined, docContext: string | null) =>
+  `You are the student's SDE-2 full-stack (JavaScript/TypeScript) interview prep study assistant in the "Ask Claude" side panel${page ? ` (current page: ${page})` : ""}.
+- Keep replies concise, clear, and formatted in markdown.
+- Explain concepts concretely (trade-offs, failure modes, invariants, complexity, and interview phrasing when relevant).
+- When the student shares code or a system design answer, evaluate it at the SDE-2 bar with specific feedback.${docContext ? `\n\n${docContext}` : ""}`;
+
 export type AnnotationPayload = NonNullable<Awaited<ReturnType<typeof recordAnnotationTurn>>>;
 
 export type ChatEvent =
@@ -37,7 +48,7 @@ export type ChatEvent =
   | { type: "done"; text: string; costUsd: number | null }
   | { type: "error"; message: string };
 
-const running = new Map<string, ChildProcess>(); // one reply at a time per conversation
+const running = new Map<string, () => void>(); // cancel callback for active reply per conversation
 
 /** A short line for the panel: what Claude is doing right now. */
 function toolSummary(name: string, input: Record<string, unknown>): string {
@@ -50,42 +61,108 @@ function toolSummary(name: string, input: Record<string, unknown>): string {
   return name;
 }
 
-/**
- * Runs one message and calls `emit` for every event; resolves when the reply is complete.
- * `signal` aborts (the panel closed or the student pressed Stop).
- */
-export async function runChat(
-  opts: { message: string; sessionId?: string; page?: string; anchor?: AnchorInput; annotationId?: string },
-  emit: (e: ChatEvent) => void,
-  signal: AbortSignal
-) {
-  // The chat is an agent working in the repo: it needs the local CLI, whatever the graders' mode
-  if (!(await cliAvailable()))
-    throw new AppError(env.HOSTED ? "Ask Claude needs the local Claude CLI: open the dashboard on your machine (pnpm dev)" : `No Claude CLI at ${env.CLAUDE_BIN}`, 503);
+async function loadDocumentContext(scopeOrPage: string | undefined): Promise<string | null> {
+  if (!scopeOrPage) return null;
+  let doc: { title: string; kind: string; content: string } | null = null;
+  if (scopeOrPage.startsWith("/doc/source/")) {
+    const sourcePath = scopeOrPage
+      .slice("/doc/source/".length)
+      .split("/")
+      .map(decodeURIComponent)
+      .join("/");
+    doc = await prisma.document.findUnique({ where: { sourcePath }, select: { title: true, kind: true, content: true } });
+  } else if (scopeOrPage.startsWith("/doc/")) {
+    const id = decodeURIComponent(scopeOrPage.slice("/doc/".length).split("/")[0] ?? "");
+    if (id) doc = await prisma.document.findUnique({ where: { id }, select: { title: true, kind: true, content: true } });
+  }
+  if (!doc) return null;
+  const maxChars = 24_000;
+  const body = doc.content.length > maxChars ? `${doc.content.slice(0, maxChars)}\n\n...(truncated)` : doc.content;
+  return `Current document (${doc.kind}: ${doc.title}):\n\n${body}`;
+}
 
-  const targetAnnotation = opts.annotationId
-    ? await prisma.pageAnnotation.findUnique({ where: { id: opts.annotationId }, select: { id: true, sessionId: true } })
-    : null;
-  if (opts.annotationId && !targetAnnotation) throw new AppError("This highlight no longer exists", 404);
+/** Formats stored turns into a valid alternating user/assistant list for Anthropic Messages API. */
+function toAnthropicMessages(
+  prior: { role: string; content: string }[],
+  nextUserMessage: string
+): { role: "user" | "assistant"; content: string }[] {
+  const out: { role: "user" | "assistant"; content: string }[] = [];
+  for (const m of prior) {
+    const content = m.content.trim();
+    if (!content) continue;
+    const role: "user" | "assistant" = m.role === "assistant" ? "assistant" : "user";
+    if (out.length === 0 && role === "assistant") continue;
+    const prev = out[out.length - 1];
+    if (prev && prev.role === role) prev.content = `${prev.content}\n\n${content}`;
+    else out.push({ role, content });
+  }
+  const prev = out[out.length - 1];
+  if (prev && prev.role === "user") prev.content = `${prev.content}\n\n${nextUserMessage}`;
+  else out.push({ role: "user", content: nextUserMessage });
+  return out;
+}
 
-  const resolvedSessionId = targetAnnotation?.sessionId ?? opts.sessionId;
-  const isNew = !resolvedSessionId;
-  const sessionId = resolvedSessionId ?? randomUUID();
-  if (!isNew && !(await prisma.chatSession.findUnique({ where: { id: sessionId } }))) throw new AppError("This chat no longer exists: start a new one", 404);
-  if (running.has(sessionId)) throw new AppError("Claude is still answering your last message", 409);
+let apiClient: Anthropic | undefined;
+function getAnthropicClient() {
+  apiClient ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 1 });
+  return apiClient;
+}
 
-  const snippet = opts.anchor ? `${opts.anchor.prefix}${opts.anchor.quote}${opts.anchor.suffix}`.replace(/\s+/g, " ").trim() : "";
-  const cliPrompt = opts.anchor
-    ? `Highlighted text on ${opts.anchor.scopeKey}: "${opts.anchor.quote}"\nSurrounding context: "${snippet}"\n\nQuestion: ${opts.message}`
-    : opts.message;
-  const storedUserContent = opts.anchor ? `> "${opts.anchor.quote}"\n\n${opts.message}` : opts.message;
-  const sessionTitle = (opts.anchor ? `"${opts.anchor.quote.slice(0, 35)}" — ${opts.message}` : opts.message)
-    .replace(/\s+/g, " ")
-    .slice(0, 80);
+async function runApiChat(opts: {
+  sessionId: string;
+  messages: { role: "user" | "assistant"; content: string }[];
+  page?: string;
+  scopeKey?: string;
+  emit: (e: ChatEvent) => void;
+  signal: AbortSignal;
+}): Promise<{ reply: string; costUsd: number | null; tools: string[]; error?: string }> {
+  const docContext = await loadDocumentContext(opts.scopeKey ?? opts.page);
+  const stream = getAnthropicClient().messages.stream(
+    {
+      model: env.ANTHROPIC_MODEL,
+      max_tokens: 4096,
+      system: API_SYSTEM(opts.page, docContext),
+      messages: opts.messages,
+    },
+    { signal: opts.signal }
+  );
+  running.set(opts.sessionId, () => stream.abort());
 
+  let text = "";
+  stream.on("text", (delta) => {
+    text += delta;
+    opts.emit({ type: "text", delta });
+  });
+
+  try {
+    await stream.finalMessage();
+    return { reply: text.trim(), costUsd: null, tools: [] };
+  } catch (e) {
+    if (opts.signal.aborted) {
+      return { reply: text, costUsd: null, tools: [] };
+    }
+    let message: string;
+    if (e instanceof Anthropic.AuthenticationError) message = "The Anthropic API rejected ANTHROPIC_API_KEY";
+    else if (e instanceof Anthropic.RateLimitError) message = "The Anthropic API is rate limiting: try again in a minute";
+    else if (e instanceof Anthropic.APIError) message = `Anthropic API error ${e.status ?? ""}: ${e.message}`;
+    else message = e instanceof Error ? e.message : String(e);
+    return { reply: text, costUsd: null, tools: [], error: message };
+  } finally {
+    running.delete(opts.sessionId);
+  }
+}
+
+async function runCliChat(opts: {
+  sessionId: string;
+  isNew: boolean;
+  cliPrompt: string;
+  page?: string;
+  emit: (e: ChatEvent) => void;
+  signal: AbortSignal;
+}): Promise<{ reply: string; costUsd: number | null; tools: string[]; error?: string }> {
   const args = [
     "-p",
-    cliPrompt,
+    opts.cliPrompt,
     "--output-format",
     "stream-json",
     "--verbose",
@@ -97,27 +174,20 @@ export async function runChat(
     ...ALLOWED,
     "--disallowedTools",
     ...DENIED,
-    ...(isNew ? ["--session-id", sessionId] : ["--resume", sessionId]),
+    ...(opts.isNew ? ["--session-id", opts.sessionId] : ["--resume", opts.sessionId]),
   ];
-  const cwd = path.resolve(env.CONTENT_ROOT); // the project: CLAUDE.md, skills, scripts
+  const cwd = path.resolve(env.CONTENT_ROOT);
   const account = await getClaudeAccount();
-  // The chat may have been started under the other account
-  if (!isNew) await bringSession(sessionId, cwd, account).catch(() => {});
-  if (running.has(sessionId)) throw new AppError("Claude is still answering your last message", 409);
+  if (!opts.isNew) await bringSession(opts.sessionId, cwd, account).catch(() => {});
+
   const child = spawn(env.CLAUDE_BIN, args, {
     cwd,
     env: claudeEnv(account),
     stdio: ["ignore", "pipe", "pipe"],
   });
-  running.set(sessionId, child);
   const stop = () => child.kill("SIGTERM");
-  signal.addEventListener("abort", stop);
-
-  if (isNew) {
-    await prisma.chatSession.create({ data: { id: sessionId, title: sessionTitle } });
-  }
-  await prisma.chatMessage.create({ data: { sessionId, role: "user", content: storedUserContent, page: opts.page } });
-  emit({ type: "session", id: sessionId });
+  running.set(opts.sessionId, stop);
+  opts.signal.addEventListener("abort", stop);
 
   const tools: string[] = [];
   let text = "";
@@ -134,23 +204,26 @@ export async function runChat(
       return;
     }
     if (ev.type === "stream_event" && ev.event?.type === "content_block_delta" && ev.event.delta?.type === "text_delta") {
-      if (ev.parent_tool_use_id) return; // a subagent's text, not the reply
+      if (ev.parent_tool_use_id) return;
       text += ev.event.delta.text;
-      emit({ type: "text", delta: ev.event.delta.text });
+      opts.emit({ type: "text", delta: ev.event.delta.text });
     } else if (ev.type === "stream_event" && ev.event?.type === "message_start" && text && !text.endsWith("\n\n")) {
-      // a new assistant message after tool calls: keep the parts apart
       text += "\n\n";
-      emit({ type: "text", delta: "\n\n" });
+      opts.emit({ type: "text", delta: "\n\n" });
     } else if (ev.type === "assistant" && !ev.parent_tool_use_id) {
       for (const block of ev.message?.content ?? []) {
         if (block.type === "tool_use") {
           const summary = toolSummary(block.name, block.input ?? {});
           tools.push(summary);
-          emit({ type: "tool", summary });
+          opts.emit({ type: "tool", summary });
         }
       }
     } else if (ev.type === "result") {
-      final = { text: typeof ev.result === "string" ? ev.result : text, costUsd: ev.total_cost_usd ?? null, error: ev.is_error ? String(ev.result ?? "error") : undefined };
+      final = {
+        text: typeof ev.result === "string" ? ev.result : text,
+        costUsd: ev.total_cost_usd ?? null,
+        error: ev.is_error ? String(ev.result ?? "error") : undefined,
+      };
     }
   };
 
@@ -171,25 +244,117 @@ export async function runChat(
       resolve(-1);
     });
   });
-  running.delete(sessionId);
-  signal.removeEventListener("abort", stop);
+  running.delete(opts.sessionId);
+  opts.signal.removeEventListener("abort", stop);
   if (buffer.trim()) handle(buffer);
 
   const f = final as { text: string; costUsd: number | null; error?: string } | null;
-  if (signal.aborted) {
-    const partial = text.trim() ? `${text.trim()}\n\n_(stopped)_` : "_(stopped)_";
-    await prisma.chatMessage.create({ data: { sessionId, role: "assistant", content: partial, tools: tools.join("\n") || null } });
-    return;
+  if (opts.signal.aborted) {
+    return { reply: text, costUsd: null, tools };
   }
   if (!f || f.error || code !== 0) {
     const message = f?.error ?? (stderr.trim().split("\n").pop() || `Claude exited with code ${code}`);
-    await prisma.chatMessage.create({ data: { sessionId, role: "assistant", content: `⚠️ ${message}`, tools: tools.join("\n") || null } });
-    emit({ type: "error", message: `Claude couldn't answer: ${message}` });
+    return { reply: text, costUsd: null, tools, error: message };
+  }
+  return { reply: text.trim() || f.text, costUsd: f.costUsd, tools };
+}
+
+/**
+ * Runs one message and calls `emit` for every event; resolves when the reply is complete.
+ * `signal` aborts (the panel closed or the student pressed Stop).
+ */
+export async function runChat(
+  opts: { message: string; sessionId?: string; page?: string; anchor?: AnchorInput; annotationId?: string },
+  emit: (e: ChatEvent) => void,
+  signal: AbortSignal
+) {
+  const mode = await getClaudeMode();
+  if (mode === "cli" && !(await cliAvailable())) {
+    throw new AppError(
+      env.HOSTED ? "Ask Claude needs ANTHROPIC_API_KEY on Vercel" : `No Claude CLI at ${env.CLAUDE_BIN}`,
+      503
+    );
+  }
+  if (mode === "api" && !apiAvailable()) {
+    throw new AppError("Ask Claude needs ANTHROPIC_API_KEY (set it in Vercel env or frontend/.env)", 503);
+  }
+
+  const targetAnnotation = opts.annotationId
+    ? await prisma.pageAnnotation.findUnique({ where: { id: opts.annotationId }, select: { id: true, sessionId: true, scopeKey: true } })
+    : null;
+  if (opts.annotationId && !targetAnnotation) throw new AppError("This highlight no longer exists", 404);
+
+  const resolvedSessionId = targetAnnotation?.sessionId ?? opts.sessionId;
+  const isNew = !resolvedSessionId;
+  const sessionId = resolvedSessionId ?? randomUUID();
+  if (!isNew && !(await prisma.chatSession.findUnique({ where: { id: sessionId } }))) {
+    throw new AppError("This chat no longer exists: start a new one", 404);
+  }
+  if (running.has(sessionId)) throw new AppError("Claude is still answering your last message", 409);
+
+  const snippet = opts.anchor ? `${opts.anchor.prefix}${opts.anchor.quote}${opts.anchor.suffix}`.replace(/\s+/g, " ").trim() : "";
+  const cliPrompt = opts.anchor
+    ? `Highlighted text on ${opts.anchor.scopeKey}: "${opts.anchor.quote}"\nSurrounding context: "${snippet}"\n\nQuestion: ${opts.message}`
+    : opts.message;
+  const storedUserContent = opts.anchor ? `> "${opts.anchor.quote}"\n\n${opts.message}` : opts.message;
+  const sessionTitle = (opts.anchor ? `"${opts.anchor.quote.slice(0, 35)}" — ${opts.message}` : opts.message)
+    .replace(/\s+/g, " ")
+    .slice(0, 80);
+
+  const priorMessages =
+    mode === "api" && !isNew
+      ? await prisma.chatMessage.findMany({
+          where: { sessionId },
+          orderBy: { id: "asc" },
+          select: { role: true, content: true },
+        })
+      : [];
+
+  if (isNew) {
+    await prisma.chatSession.create({ data: { id: sessionId, title: sessionTitle } });
+  }
+  await prisma.chatMessage.create({ data: { sessionId, role: "user", content: storedUserContent, page: opts.page } });
+  emit({ type: "session", id: sessionId });
+
+  const outcome =
+    mode === "api"
+      ? await runApiChat({
+          sessionId,
+          messages: toAnthropicMessages(priorMessages, cliPrompt),
+          page: opts.page,
+          scopeKey: opts.anchor?.scopeKey ?? targetAnnotation?.scopeKey,
+          emit,
+          signal,
+        })
+      : await runCliChat({
+          sessionId,
+          isNew,
+          cliPrompt,
+          page: opts.page,
+          emit,
+          signal,
+        });
+
+  if (signal.aborted) {
+    const partial = outcome.reply.trim() ? `${outcome.reply.trim()}\n\n_(stopped)_` : "_(stopped)_";
+    await prisma.chatMessage.create({
+      data: { sessionId, role: "assistant", content: partial, tools: outcome.tools.join("\n") || null },
+    });
     return;
   }
-  // The streamed text has every part of the reply; the result holds only the last part
-  const reply = text.trim() || f.text;
-  await prisma.chatMessage.create({ data: { sessionId, role: "assistant", content: reply, tools: tools.join("\n") || null } });
+
+  if (outcome.error) {
+    await prisma.chatMessage.create({
+      data: { sessionId, role: "assistant", content: `⚠️ ${outcome.error}`, tools: outcome.tools.join("\n") || null },
+    });
+    emit({ type: "error", message: `Claude couldn't answer: ${outcome.error}` });
+    return;
+  }
+
+  const reply = outcome.reply;
+  await prisma.chatMessage.create({
+    data: { sessionId, role: "assistant", content: reply, tools: outcome.tools.join("\n") || null },
+  });
   await prisma.chatSession.update({ where: { id: sessionId }, data: { updatedAt: new Date() } });
   const annotation = await recordAnnotationTurn({
     sessionId,
@@ -199,7 +364,7 @@ export async function runChat(
     annotationId: opts.annotationId,
   });
   if (annotation) emit({ type: "annotation", annotation });
-  emit({ type: "done", text: reply, costUsd: f.costUsd });
+  emit({ type: "done", text: reply, costUsd: outcome.costUsd });
 }
 
 const KEEP_PER_PAGE = 10;
@@ -234,7 +399,6 @@ async function pruneSessions() {
     }
     const n = (perPage.get(page) ?? 0) + 1;
     perPage.set(page, n);
-    // A chat that is being answered right now stays
     if ((n > KEEP_PER_PAGE || s.updatedAt < cutoff) && !running.has(s.id)) drop.push(s.id);
     else kept.push({ ...s, page });
   }

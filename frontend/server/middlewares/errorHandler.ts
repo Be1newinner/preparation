@@ -1,4 +1,5 @@
 import { type Request, type Response, type NextFunction } from "express";
+import { canExposeErrors } from "@/lib/auth";
 import { logger } from "@server/lib/logger";
 
 // ─── AppError ─────────────────────────────────────────────────────────────────
@@ -57,11 +58,11 @@ export class ValidationError extends AppError {
  */
 export const errorHandler = (
   err: Error | AppError,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction
 ): void => {
-  const isDev = process.env.NODE_ENV === "development";
+  const explain = canExposeErrors(req.headers.authorization);
 
   // Operational errors: expected, user-facing (validation, not found, unauthorized, etc.)
   if (err instanceof AppError) {
@@ -69,7 +70,7 @@ export const errorHandler = (
       success: false,
       message: err.message,
       ...(err instanceof ValidationError && { errors: err.issues }),
-      ...(isDev && { stack: err.stack }),
+      ...(explain && { stack: err.stack }),
     });
     return;
   }
@@ -82,14 +83,12 @@ export const errorHandler = (
   }
 
   // Programmer errors / unhandled exceptions
-  logger.error({ err, path: _req.originalUrl }, "💥 Unhandled error");
+  logger.error({ err, path: req.originalUrl }, "💥 Unhandled error");
 
-  // Internals stay hidden on an open production server. When PREP_TOKEN locks the app (Vercel),
-  // only its owner gets this far, so say what broke: the dashboard shows it on the error page.
-  const explain = isDev || Boolean(process.env.PREP_TOKEN);
+  // Internals stay hidden unless running locally in dev or the caller authenticated with PREP_TOKEN.
   res.status(500).json({
     success: false,
-    message: explain ? `${_req.method} ${_req.originalUrl.split("?")[0]}: ${err.name}: ${err.message}` : "Internal Server Error",
-    ...(isDev && { stack: err.stack }),
+    message: explain ? `${req.method} ${req.originalUrl.split("?")[0]}: ${err.name}: ${err.message}` : "Internal Server Error",
+    ...(explain && { stack: err.stack }),
   });
 };

@@ -27,6 +27,7 @@ const sections: Record<string, { prefix: string; tabs: Tab[] }> = {
     tabs: [
       { href: "/hld/check", title: "Stories" },
       { href: "/hld/guides", title: "Guides" },
+      { href: "/hld/boards", title: "Boards" },
       { href: "/hld/learnings", title: "Mistakes" },
     ],
   },
@@ -35,6 +36,7 @@ const sections: Record<string, { prefix: string; tabs: Tab[] }> = {
     tabs: [
       { href: "/fsd/check", title: "Stories" },
       { href: "/fsd/guides", title: "Guides" },
+      { href: "/fsd/boards", title: "Boards" },
       { href: "/fsd/learnings", title: "Mistakes" },
     ],
   },

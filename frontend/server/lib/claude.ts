@@ -46,19 +46,22 @@ export async function setClaudeMode(mode: ClaudeMode) {
 }
 
 // ─── Which Claude login the dashboard uses (CLI mode) ────────────────────────
-// Two CLI logins live on this machine: "main" (the CLI's default folder, ~/.claude) and "gsb"
-// (CLAUDE_CONFIG_DIR, ~/.gsb/config, what `claude-gsb` uses). The header's Claude menu picks one; every CLI call the
+// Three CLI logins live on this machine: "main" (the CLI's default folder, ~/.claude), "gsb"
+// (CLAUDE_CONFIG_DIR, ~/.gsb/config, what `claude-gsb` uses) and "tsd" (CLAUDE_TSD_CONFIG_DIR, ~/.tsd/config,
+// what `claude-tsd` uses). The header's Claude menu picks one; every CLI call the
 // dashboard makes (Ask Claude, the graders in CLI mode) then runs under it. The nightly scripts are not affected.
 
-export const CLAUDE_ACCOUNTS = ["main", "gsb"] as const;
+export const CLAUDE_ACCOUNTS = ["main", "gsb", "tsd"] as const;
 export type ClaudeAccount = (typeof CLAUDE_ACCOUNTS)[number];
 const ACCOUNT_KEY = "claude.account";
 const DEFAULT_ACCOUNT: ClaudeAccount = "gsb";
 
 /** The folder that holds the account's sessions and settings. */
-const configDir = (account: ClaudeAccount) => (account === "main" ? path.join(os.homedir(), ".claude") : env.CLAUDE_CONFIG_DIR);
+const configDir = (account: ClaudeAccount) =>
+  account === "main" ? path.join(os.homedir(), ".claude") : account === "tsd" ? env.CLAUDE_TSD_CONFIG_DIR : env.CLAUDE_CONFIG_DIR;
 /** The file with the account's login details (the default login keeps it next to its folder). */
-const profileFile = (account: ClaudeAccount) => (account === "main" ? path.join(os.homedir(), ".claude.json") : path.join(env.CLAUDE_CONFIG_DIR, ".claude.json"));
+const profileFile = (account: ClaudeAccount) =>
+  account === "main" ? path.join(os.homedir(), ".claude.json") : path.join(configDir(account), ".claude.json");
 
 export async function getClaudeAccount(): Promise<ClaudeAccount> {
   const row = await prisma.appState.findUnique({ where: { key: ACCOUNT_KEY } });
@@ -74,7 +77,7 @@ export function claudeEnv(account: ClaudeAccount): NodeJS.ProcessEnv {
   const vars = { ...process.env };
   // The default login must run with the variable unset: pointing it at ~/.claude is not the same
   if (account === "main") delete vars.CLAUDE_CONFIG_DIR;
-  else vars.CLAUDE_CONFIG_DIR = env.CLAUDE_CONFIG_DIR;
+  else vars.CLAUDE_CONFIG_DIR = configDir(account);
   // A CLI run must use its own login, never the dashboard's API key
   delete vars.ANTHROPIC_API_KEY;
   return vars;

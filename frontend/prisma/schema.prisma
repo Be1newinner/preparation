@@ -492,3 +492,20 @@ model DesignLearning {
 
   @@id([kind, number])
 }
+
+/// An Excalidraw whiteboard: an HLD / frontend SD diagram drawn or practised in the dashboard.
+/// Made blank, or from a ```mermaid diagram in a page (a copy to edit, or a recall drill where the
+/// diagram stays hidden as the answer until revealed).
+model Board {
+  id        String   @id @default(cuid())
+  title     String
+  track     String   @default("hld") // hld (backend) | fsd (frontend system design)
+  mode      String   @default("free") // free (blank) | copy (seeded from the diagram) | recall (blank, diagram is the answer)
+  sourceKey String? // page the diagram came from, e.g. /doc/source/system-design/hld/whatsapp.md
+  reference String? // Mermaid source the board was made from
+  scene     Json // { elements, appState, files } as Excalidraw saves them
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([track, updatedAt])
+}

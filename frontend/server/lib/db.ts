@@ -17,12 +17,22 @@ const globalForPrisma = globalThis as unknown as { prepPrisma?: PrismaClient };
 // In `next dev`, `prisma generate` can run while the dev server is already up; replace a
 // cached client if its generated delegates are older than the current schema.
 const cached = globalForPrisma.prepPrisma;
-const isCurrent = Boolean(cached && "pageAnnotation" in cached && "annotationEntry" in cached);
+const isCurrent = Boolean(
+  cached && "pageAnnotation" in cached && "annotationEntry" in cached && "board" in cached
+);
 if (cached && !isCurrent) void cached.$disconnect().catch(() => {});
 
 export const prisma = isCurrent
   ? cached!
-  : new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
+  : new PrismaClient({
+      adapter: new PrismaPg({
+        connectionString: env.DATABASE_URL,
+        // Fail fast instead of hanging until serverless function timeouts, and keep per-lambda pool small.
+        connectionTimeoutMillis: 10_000,
+        idleTimeoutMillis: env.HOSTED ? 10_000 : 30_000,
+        max: env.HOSTED ? 3 : 10,
+      }),
+    });
 
 globalForPrisma.prepPrisma = prisma;
 

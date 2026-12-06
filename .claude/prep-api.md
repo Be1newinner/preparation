@@ -17,6 +17,7 @@ don't recreate them.
 | Evening check-ins | `/api/v1/check-ins/*` | the "🌙 Tonight's check-in" section of a lesson |
 | Daily lessons | `/api/v1/documents/lessons/*` (see Documents) | `interviews/days/*.md`, `today.md` |
 | Team: inbox, decisions, rejected proposals, needs-you, meetings, memory, nightly diffs | `/api/v1/team/*` (see Team) | `interviews/team/**` |
+| Whiteboards (Excalidraw boards for HLD / frontend SD diagrams; Mermaid blocks in any page open onto one) | `/api/v1/boards` (see Boards) | — |
 | Program files: lesson / check-in rules, lesson template, teaching method (`program/*`), 12-week plan, weeks, learner profile, weekly self-check (`plan/*`) | `/api/v1/program/*`, versioned (see Program files) | `interviews/program/**`, `interviews/plan/**` |
 | Job search: resume checklist, referral outreach, applications, behavioral prep (the student's own) | `/api/v1/program/files/job-search/*`, versioned, outside the team's zone (see Program files) | `job-search/**` |
 | System design study material (README, resources, HLD/LLD guides, differentiator build) | `/api/v1/program/files/system-design/*`, versioned, in the team's zone | `interviews/system-design/**` (except stories: `/stories`) |
@@ -257,6 +258,18 @@ A file is its path under the old `interviews/` folder: `program/daily-lesson.md`
 **Areas (roots):** `program`, `plan`, `system-design` = the team's zone (snapshot, 500-line cap, revert; the default for lists) · `research` = the team's notes (`?roots=research`; recorded in the nightly diff, never capped or reverted) · `job-search` = the student's own (`?roots=job-search`; the team can't write it). Stories keep their old `interviews/system-design/stories/…` paths but are never program files: they're written only through `/stories`.
 
 Who writes: the team (`scripts/prep-api/team-write.sh PATCH|PUT /program/files/…`, program/plan only, signed `team`), the lesson job (only `plan/learner-profile.md`, via `lesson-write.sh`, signed `lesson-job`), `/day-review` (the learner profile, `?author=day-review`), you or an interactive session (`?author=student` / `setup`).
+
+## Boards (`/api/v1/boards`, Excalidraw whiteboards)
+
+Dashboard: **HLD → Boards** (`/hld/boards`) and **Frontend SD → Boards** (`/fsd/boards`). Every ```mermaid block the dashboard renders has **Edit on a board** (mode `copy`: the diagram converted to editable shapes, reference shown beside it) and **Draw from memory** (mode `recall`: blank board, the diagram hidden as the answer until "Show answer"). Boards save themselves while drawing. Write diagrams in stories, lessons and guides as Mermaid (see CLAUDE.md), never ASCII box art.
+
+| Need | Call |
+|---|---|
+| List (no scenes), newest first | `GET /boards?track=hld\|fsd&sourceKey=<page path>` |
+| One board with its scene | `GET /boards/<id>` |
+| Make one | `POST /boards` `{ "title", "track": "hld"\|"fsd", "mode": "free"\|"copy"\|"recall", "sourceKey"?, "reference"? (Mermaid source), "scene"? }` |
+| Rename / save the drawing | `PATCH /boards/<id>` `{ "title"?, "scene"? }` (scene = Excalidraw's `{ elements, appState, files }`, up to 10 MB) |
+| Delete | `DELETE /boards/<id>` |
 
 ## AI chat (`/api/v1/chat`, the dashboard's "Ask Claude" panel)
 
