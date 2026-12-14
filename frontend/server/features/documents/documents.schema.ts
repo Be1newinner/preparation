@@ -12,18 +12,30 @@ export const lessonProblem = z.object({
   optional: z.boolean().default(false),
 });
 
+const lessonColumns = {
+  weekday: z.string(),
+  week: z.number().int().positive().nullable(),
+  day: z.number().int().positive().nullable(),
+  topic: z.string(),
+  tasksTotal: z.number().int().nonnegative(),
+  tasksDone: z.number().int().nonnegative(),
+  checkInDone: z.boolean(),
+  problems: z.array(lessonProblem), // in lesson order; replaces the list on update
+};
+
 export const lessonFields = z
   .object({
-    weekday: z.string(),
-    week: z.number().int().positive().nullable(),
-    day: z.number().int().positive().nullable(),
-    topic: z.string(),
-    tasksTotal: z.number().int().nonnegative().default(0),
-    tasksDone: z.number().int().nonnegative().default(0),
-    checkInDone: z.boolean().default(false),
-    problems: z.array(lessonProblem).default([]), // in lesson order; replaces the list on update
+    ...lessonColumns,
+    tasksTotal: lessonColumns.tasksTotal.default(0),
+    tasksDone: lessonColumns.tasksDone.default(0),
+    checkInDone: lessonColumns.checkInDone.default(false),
+    problems: lessonColumns.problems.default([]),
   })
   .openapi("LessonFields");
+
+// Updates send only the fields that change. Built without defaults: Zod 4 fills a default even
+// inside .partial(), which would reset the counts and the problem list on every update.
+const lessonUpdate = z.object(lessonColumns).partial();
 
 export const storyFields = z
   .object({
@@ -78,7 +90,7 @@ export const updateDocumentBody = z
     summary: z.string().nullable(),
     date: date.nullable(),
     content: z.union([z.string(), z.record(z.string(), z.unknown()), z.array(z.unknown())]),
-    lesson: lessonFields.partial(),
+    lesson: lessonUpdate,
     story: storyFields,
     teamMeeting: teamMeetingFields,
   })
