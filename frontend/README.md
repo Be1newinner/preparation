@@ -46,7 +46,8 @@ always needs the CLI, so it is hidden on Vercel.
    - `DATABASE_URL`: the same hosted Postgres.
    - `PREP_TOKEN`: **required**. A long random secret. It locks the whole app (`proxy.ts`): the
      browser asks for a password (any user name, the token as the password); scripts send
-     `Authorization: Bearer <token>`.
+     `Authorization: Bearer <token>`. If it is missing on Vercel, every request gets a 503
+     until it is set: the app fails closed, never open.
    - `ANTHROPIC_API_KEY` for the graders, and optionally `ANTHROPIC_MODEL`.
 3. Scripts can talk to the hosted app with
    `PREP_API_URL=https://<app>.vercel.app/api/v1 PREP_API_TOKEN=<token> scripts/prep-api/get.sh /dsa/stats`.

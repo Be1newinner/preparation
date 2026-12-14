@@ -1,7 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
-import { canExposeErrors, hasValidPrepToken } from "@/lib/auth";
+import { canExposeErrors, hasValidPrepToken, lockMissing } from "@/lib/auth";
 import { dispatchApiRequest } from "@server/dispatch";
 import { errorHandler } from "@server/middlewares/errorHandler";
 
@@ -18,6 +18,13 @@ describe("auth & production error visibility", () => {
     expect(hasValidPrepToken("Bearer wrong", "secret-123")).toBe(false);
     expect(hasValidPrepToken(null, "secret-123")).toBe(false);
     expect(hasValidPrepToken("Bearer secret-123", undefined)).toBe(false);
+  });
+
+  it("keeps the hosted app locked when PREP_TOKEN is missing", () => {
+    expect(lockMissing({ VERCEL: "1" })).toBe(true);
+    expect(lockMissing({ VERCEL: "1", PREP_TOKEN: "" })).toBe(true);
+    expect(lockMissing({ VERCEL: "1", PREP_TOKEN: "secret-123" })).toBe(false);
+    expect(lockMissing({})).toBe(false);
   });
 
   it("exposes errors in production only when authenticated with PREP_TOKEN", () => {
