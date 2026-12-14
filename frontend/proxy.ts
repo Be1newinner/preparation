@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { hasValidPrepToken } from "@/lib/auth";
+import { hasValidPrepToken, lockMissing } from "@/lib/auth";
 
 /**
  * Locks the whole app (dashboard + /api) when PREP_TOKEN is set, which it must be on Vercel: the
@@ -10,8 +10,12 @@ import { hasValidPrepToken } from "@/lib/auth";
  *   Scripts and the dashboard's own server calls: `Authorization: Bearer <PREP_TOKEN>`.
  *
  * Locally PREP_TOKEN is unset and the dev server listens on 127.0.0.1 only, as before.
+ * On Vercel a missing PREP_TOKEN shuts the app (503) instead of leaving it open.
  */
 export function proxy(request: NextRequest) {
+  if (lockMissing()) {
+    return new NextResponse("PREP_TOKEN is not set: the app stays locked until it is.", { status: 503 });
+  }
   const token = process.env.PREP_TOKEN;
   if (!token) return NextResponse.next();
 

@@ -30,6 +30,14 @@ export function hasValidPrepToken(authHeader: string | null | undefined, token =
 }
 
 /**
+ * True when the app runs on Vercel without PREP_TOKEN. The lock then fails closed: every request
+ * is refused until the token is set, instead of the whole app (data and graders) being open.
+ */
+export function lockMissing(env: Record<string, string | undefined> = process.env): boolean {
+  return Boolean(env.VERCEL) && !env.PREP_TOKEN;
+}
+
+/**
  * Full error details (messages, stacks) are shown in development, or in production
  * only after the caller has authenticated with `PREP_TOKEN`.
  */
