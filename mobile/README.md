@@ -22,8 +22,9 @@ The password is kept in the phone's secure storage (Keychain / Keystore) and is 
 the app or this repo. If you change `PREP_TOKEN` on Vercel, the app notices the next time it talks
 to the server and asks for the new one. **More → Sign out** removes it from the phone.
 
-To skip typing the address, put it in `app.json` under `expo.extra.apiBaseUrl`
-(for example `"https://your-app.vercel.app"`). Only the address goes there, never the password.
+To skip typing the address, set `EXPO_PUBLIC_SITE_URL` in `mobile/.env` (or `expo.extra.apiBaseUrl`
+in `app.json`, for example `"https://your-app.vercel.app"`). When it is set, the sign-in screen only
+asks for the password. Only the address goes there, never the password.
 
 ### Which address to use
 

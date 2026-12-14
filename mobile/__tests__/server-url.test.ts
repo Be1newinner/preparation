@@ -1,4 +1,5 @@
-import { apiBase, normalizeServerUrl } from "@/lib/server-url";
+import Constants from "expo-constants";
+import { apiBase, configuredSiteUrl, normalizeServerUrl } from "@/lib/server-url";
 
 const origin = (input: string) => {
   const r = normalizeServerUrl(input);
@@ -45,4 +46,34 @@ describe("normalizeServerUrl", () => {
 
 test("apiBase", () => {
   expect(apiBase("https://x.vercel.app")).toBe("https://x.vercel.app/api/v1");
+});
+
+describe("configuredSiteUrl", () => {
+  const prevEnv = process.env.EXPO_PUBLIC_SITE_URL;
+  const testConstants = Constants as unknown as { __rawManifest_TEST: unknown };
+  const prevManifest = testConstants.__rawManifest_TEST;
+
+  afterEach(() => {
+    if (prevEnv === undefined) delete process.env.EXPO_PUBLIC_SITE_URL;
+    else process.env.EXPO_PUBLIC_SITE_URL = prevEnv;
+    testConstants.__rawManifest_TEST = prevManifest;
+  });
+
+  it("returns empty string when nothing is configured", () => {
+    delete process.env.EXPO_PUBLIC_SITE_URL;
+    testConstants.__rawManifest_TEST = { extra: { apiBaseUrl: "" } };
+    expect(configuredSiteUrl()).toBe("");
+  });
+
+  it("prefers EXPO_PUBLIC_SITE_URL from .env", () => {
+    process.env.EXPO_PUBLIC_SITE_URL = "  preparation-roan-one.vercel.app  ";
+    testConstants.__rawManifest_TEST = { extra: { apiBaseUrl: "other.vercel.app" } };
+    expect(configuredSiteUrl()).toBe("preparation-roan-one.vercel.app");
+  });
+
+  it("falls back to expoConfig.extra.apiBaseUrl", () => {
+    delete process.env.EXPO_PUBLIC_SITE_URL;
+    testConstants.__rawManifest_TEST = { extra: { apiBaseUrl: "  my-prep.vercel.app " } };
+    expect(configuredSiteUrl()).toBe("my-prep.vercel.app");
+  });
 });

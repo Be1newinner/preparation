@@ -86,6 +86,41 @@ describe("signing in", () => {
     expect(await screen.findByLabelText(/password/i, undefined, { timeout: 4000 })).toBeTruthy();
     expect(log).toHaveLength(0);
   });
+
+  describe("when site URL is given in .env", () => {
+    const prevEnv = process.env.EXPO_PUBLIC_SITE_URL;
+
+    beforeEach(() => {
+      process.env.EXPO_PUBLIC_SITE_URL = "preparation-roan-one.vercel.app";
+    });
+
+    afterEach(() => {
+      if (prevEnv === undefined) delete process.env.EXPO_PUBLIC_SITE_URL;
+      else process.env.EXPO_PUBLIC_SITE_URL = prevEnv;
+    });
+
+    it("does not ask for the site address and signs in against the configured site", async () => {
+      await renderRouter(APP, { initialUrl: "/" });
+      await expectLoaded(/Sign in/i);
+
+      expect(screen.queryByLabelText(/address/i)).toBeNull();
+      await fireEvent.changeText(screen.getByLabelText(/password/i), "test-token");
+      await fireEvent.press(screen.getByRole("button", { name: /sign in/i }));
+      await expectLoaded("Heaps");
+      expect(mockStore.get("prep.token")).toBe("test-token");
+      expect(mockStore.get("prep.origin")).toBe("https://preparation-roan-one.vercel.app");
+      expect(log.every((c) => c.url.startsWith("https://preparation-roan-one.vercel.app/api/v1/"))).toBe(true);
+    });
+
+    it("requires re-signing in if a different site was previously saved", async () => {
+      mockStore.set("prep.origin", "https://old.example.com");
+      mockStore.set("prep.token", "test-token");
+      await renderRouter(APP, { initialUrl: "/" });
+      await expectLoaded(/Sign in/i);
+      expect(screen.queryByLabelText(/address/i)).toBeNull();
+      expect(mockStore.has("prep.token")).toBe(false);
+    });
+  });
 });
 
 describe("every screen loads", () => {

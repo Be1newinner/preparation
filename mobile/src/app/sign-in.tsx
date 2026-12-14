@@ -1,35 +1,34 @@
-import Constants from "expo-constants";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSession } from "@/auth/session";
 import { Body, Button, ErrorText, H1, Input, Notice, Small } from "@/components/ui";
+import { configuredSiteUrl } from "@/lib/server-url";
 import { space, useColors } from "@/theme";
 
-const configuredAddress = (): string => {
-  const v = (Constants.expoConfig?.extra as { apiBaseUrl?: unknown } | undefined)?.apiBaseUrl;
-  return typeof v === "string" ? v : "";
-};
-
 /**
- * Asks for the site's address and its password (the PREP_TOKEN set on Vercel). The password is
- * checked against the site, then kept in the phone's keychain, never in the app's code.
+ * Asks for the site's address (unless configured in .env / app.json) and its password (the
+ * PREP_TOKEN set on Vercel). The password is checked against the site, then kept in the phone's
+ * keychain, never in the app's code.
  */
 export default function SignIn() {
   const c = useColors();
   const { state, signIn } = useSession();
+  const configured = configuredSiteUrl();
   const saved = state.status === "signedOut" ? state.origin : null;
   const notice = state.status === "signedOut" ? state.notice : null;
-  const [address, setAddress] = useState(saved ?? configuredAddress());
+  const [address, setAddress] = useState(saved ?? "");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const effectiveAddress = configured || address;
 
   const submit = async () => {
     if (busy) return;
     setBusy(true);
     setError(null);
-    const result = await signIn(address, token);
+    const result = await signIn(effectiveAddress, token);
     // On success this screen goes away; only touch state when it stays
     if (!result.ok) {
       setError(result.error);
@@ -43,24 +42,30 @@ export default function SignIn() {
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <View style={styles.head}>
             <H1>Prep</H1>
-            <Body muted>Sign in with your Prep site&apos;s address and its password (PREP_TOKEN on Vercel).</Body>
+            <Body muted>
+              {configured
+                ? "Enter your Prep site password (PREP_TOKEN on Vercel)."
+                : "Sign in with your Prep site's address and its password (PREP_TOKEN on Vercel)."}
+            </Body>
           </View>
           {notice ? (
             <Notice tone="warning">
               <Text style={{ color: c.text }}>{notice}</Text>
             </Notice>
           ) : null}
-          <Input
-            label="Site address"
-            value={address}
-            onChangeText={setAddress}
-            placeholder="your-app.vercel.app"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            textContentType="URL"
-            returnKeyType="next"
-          />
+          {!configured ? (
+            <Input
+              label="Site address"
+              value={address}
+              onChangeText={setAddress}
+              placeholder="your-app.vercel.app"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              textContentType="URL"
+              returnKeyType="next"
+            />
+          ) : null}
           <Input
             label="Password"
             value={token}
@@ -77,7 +82,7 @@ export default function SignIn() {
           <Button
             label={busy ? "Checking…" : "Sign in"}
             loading={busy}
-            disabled={!address.trim() || !token.trim()}
+            disabled={!effectiveAddress.trim() || !token.trim()}
             onPress={() => void submit()}
           />
           <Small>The password stays in this phone&apos;s secure storage. Signing out removes it.</Small>

@@ -1,9 +1,22 @@
+import Constants from "expo-constants";
+
 /**
  * The address of the Prep web app the phone talks to, e.g. https://my-prep.vercel.app.
  * The API lives under <origin>/api/v1, exactly as the web dashboard and scripts use it.
  */
 
 export type ServerUrlResult = { ok: true; origin: string } | { ok: false; error: string };
+
+/**
+ * Returns the pre-configured Prep site address from `EXPO_PUBLIC_SITE_URL` in `.env` or
+ * `expo.extra.apiBaseUrl` in `app.json` / `app.config.ts`, or `""` when none is set.
+ */
+export function configuredSiteUrl(): string {
+  const fromEnv = process.env.EXPO_PUBLIC_SITE_URL?.trim();
+  if (fromEnv) return fromEnv;
+  const fromExtra = (Constants.expoConfig?.extra as { apiBaseUrl?: unknown } | undefined)?.apiBaseUrl;
+  return typeof fromExtra === "string" ? fromExtra.trim() : "";
+}
 
 /** Hosts where plain http is allowed: this machine or a phone on the same home network. */
 function isLocalHost(host: string): boolean {

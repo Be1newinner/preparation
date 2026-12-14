@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ApiError, createClient, type ApiClient } from "@/api/client";
 import { paths } from "@/api/endpoints";
 import { clearToken, loadSession, saveSession } from "@/auth/storage";
-import { normalizeServerUrl } from "@/lib/server-url";
+import { configuredSiteUrl, normalizeServerUrl } from "@/lib/server-url";
 
 export type SessionState =
   | { status: "loading" }
@@ -55,17 +55,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    const configured = configuredSiteUrl();
+    const configuredResult = configured ? normalizeServerUrl(configured) : null;
+    const configuredOrigin = configuredResult?.ok ? configuredResult.origin : null;
+
     loadSession()
-      .then(({ origin, token }) => {
+      .then(async ({ origin, token }) => {
         if (cancelled) return;
+        if (configuredOrigin && origin && origin !== configuredOrigin) {
+          await clearToken().catch(() => undefined);
+          if (!cancelled) setState({ status: "signedOut", origin: configuredOrigin, notice: null });
+          return;
+        }
         if (origin && token) {
           setState({ status: "signedIn", origin, client: createClient({ origin, token }) });
         } else {
-          setState({ status: "signedOut", origin, notice: null });
+          setState({ status: "signedOut", origin: configuredOrigin ?? origin, notice: null });
         }
       })
       .catch(() => {
-        if (!cancelled) setState({ status: "signedOut", origin: null, notice: null });
+        if (!cancelled) setState({ status: "signedOut", origin: configuredOrigin ?? null, notice: null });
       });
     return () => {
       cancelled = true;
