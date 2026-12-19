@@ -157,6 +157,9 @@ export interface DsaProblem {
   recallCard: string | null;
   retentionNotes: string | null;
   retroMd: string | null;
+  solutionMd: string | null;
+  solutionDate: string | null;
+  solutionShownAt: string | null;
 }
 
 export interface DsaAttempt {

@@ -1,4 +1,6 @@
-import type { DsaAttempt, DsaProblem } from "@server/generated/prisma/client";
+import type { DsaAttempt, DsaProblem as DsaProblemFull } from "@server/generated/prisma/client";
+
+type DsaProblem = Omit<DsaProblemFull, "solutionMd">;
 import { getStats, listLearnings, listWeeks, planOrder } from "./dsa.service";
 import { prisma } from "@server/lib/db";
 

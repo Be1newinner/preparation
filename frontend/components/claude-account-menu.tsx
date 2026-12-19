@@ -6,6 +6,7 @@ import { KeyRound, UserRound } from "lucide-react";
 import type { ClaudeAccounts } from "@/lib/api";
 import { chooseClaudeAccount, chooseClaudeMode, loadClaudeAccounts } from "@/app/actions";
 import { invalidateSwrTags } from "@/lib/swr";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -28,8 +29,10 @@ const NAMES: Record<ClaudeAccounts["current"], string> = { main: "Main", gsb: "G
 export function ClaudeAccountMenu() {
   const { data, mutate } = useSWR<ClaudeAccounts | null>("claude:account", () => loadClaudeAccounts());
   const [error, setError] = useState<string | null>(null);
+  const hydrated = useHydrated();
 
-  if (!data) return null; // API down: nothing to choose
+  // API down: nothing to choose. Also null while hydrating, to match the server (it has no cached data).
+  if (!data || !hydrated) return null;
 
   const chooseAccount = async (id: ClaudeAccounts["current"]) => {
     const before = data;

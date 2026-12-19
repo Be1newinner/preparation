@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ExternalLink } from "lucide-react";
 import { api, orNotFound, type DsaAttempt } from "@/lib/api";
 import { Markdown } from "@/components/markdown";
+import { SolutionButton } from "@/components/solution-button";
 import { levelTone, PageSkeleton, StatusBadge, verdictTone } from "@/components/dashboard";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -71,10 +72,24 @@ async function Problem({ params }: { params: PageProps<"/dsa/[ref]">["params"] }
             </a>
           )}
         </h1>
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <StatusBadge tone={levelTone(p.level)}>{p.level}</StatusBadge>
           <StatusBadge tone={p.status === "Cleared" ? "success" : "neutral"}>{p.status}</StatusBadge>
           <StatusBadge>{p.pattern}</StatusBadge>
+          {p.solutionMd && p.lcNumber && (
+            <div className="ml-auto">
+              <SolutionButton
+                lcNumber={p.lcNumber}
+                revealed={p.status === "Cleared" || Boolean(p.solutionShownAt)}
+                note={[
+                  `The SDE-2 answer Claude signed off${p.solutionDate ? ` on ${p.solutionDate}` : ""}.`,
+                  p.status === "Cleared" ? "Compare it with yours." : p.solutionShownAt ? `You asked for it on ${p.solutionShownAt}.` : "",
+                ].join(" ")}
+              >
+                <Markdown>{p.solutionMd}</Markdown>
+              </SolutionButton>
+            </div>
+          )}
         </div>
       </div>
 

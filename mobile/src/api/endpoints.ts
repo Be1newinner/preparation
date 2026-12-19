@@ -58,4 +58,6 @@ export const writes = {
     c.post<OwnHldResult>("/stories/own", { title, text, force, track }),
   /** The student's message to the nightly team ("VETO D<n>" undoes a decision tonight). */
   sendToTeam: (c: ApiClient, text: string) => c.post("/team/inbox", { text }),
+  /** The student asked for a problem's approved solution before clearing it (the screen then reveals it). */
+  markSolutionShown: (c: ApiClient, lcNumber: number) => c.post(`/dsa/problems/${lcNumber}/solution/shown`),
 };

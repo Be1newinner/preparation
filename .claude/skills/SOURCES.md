@@ -12,3 +12,10 @@ Copied from upstream after reading them; nothing here runs on its own. Symlinked
 | `impeccable` | github.com/pbakaus/impeccable (`.claude/skills/impeccable`) | 7510e23 | SKILL.md + `reference/` only; `scripts/` (engine launcher that downloads a binary) left out, so the skill uses its "Launcher unavailable" path |
 | `emil-design-eng` | github.com/emilkowalski/skills (`skills/emil-design-eng`) | 64eb3de | none |
 | `find-bugs` | github.com/getsentry/skills (`skills/find-bugs`) | a582c51 | none |
+| `nextjs-ui-ux` | github.com/shipsar/claude_skills (`web/nextjs/ui-ux/nextjs-ui-ux`) | 5d6fead | none (`scripts/screenshot.mjs` is a local Playwright screenshot helper; read, not run automatically) |
+| `react-native-ui-ux` | github.com/shipsar/claude_skills (`react-native/ui-ux/react-native-ui-ux`) | 5d6fead | none |
+| `react-native-humanizer-ui-ux` | github.com/shipsar/claude_skills (`react-native/ui-ux/react-native-humanizer-ui-ux`) | 5d6fead | none |
+| `frontend-nextjs-bug-analyse` | github.com/shipsar/claude_skills (`web/nextjs/debugging/frontend-nextjs-bug-analyse`) | 5d6fead | none |
+| `frontend-expo-bug-analyse` | github.com/shipsar/claude_skills (`react-native/debugging/frontend-expo-bug-analyse`) | 5d6fead | none |
+| `react-native-testing` | github.com/shipsar/claude_skills (`react-native/testing/react-native-testing`) | 5d6fead | none |
+| `accessibility-audit` | github.com/shipsar/claude_skills (`accessibility/audit/accessibility-audit`) | 5d6fead | none |

@@ -11,6 +11,8 @@ import {
   learningParams,
   listProblemsQuery,
   problemRefParams,
+  putSolutionBody,
+  solutionShownBody,
   updateAttemptBody,
   updateLearningBody,
   updateProblemBody,
@@ -32,6 +34,9 @@ export const dsaRouter = Router();
  * POST  /problems                  → add a problem to a week
  * GET   /problems/:ref             → one problem with its attempts (:ref = LC number or id)
  * PATCH /problems/:ref             → update row / retention fields
+ * GET   /problems/:ref/solution    → the approved SDE-2 solution (404 = none yet)
+ * PUT   /problems/:ref/solution    → save / replace the approved solution
+ * POST  /problems/:ref/solution/shown → the student asked for it: reveal it on the problem page
  * POST  /problems/:ref/attempts    → log a trial
  * PATCH /attempts/:id              → fix a logged trial
  * GET   /learnings                 → all learnings sections
@@ -54,6 +59,17 @@ dsaRouter.patch(
   "/problems/:ref",
   validate({ params: problemRefParams, body: updateProblemBody }),
   c.updateProblem
+);
+dsaRouter.get("/problems/:ref/solution", validate({ params: problemRefParams }), c.getSolution);
+dsaRouter.put(
+  "/problems/:ref/solution",
+  validate({ params: problemRefParams, body: putSolutionBody }),
+  c.putSolution
+);
+dsaRouter.post(
+  "/problems/:ref/solution/shown",
+  validate({ params: problemRefParams, body: solutionShownBody }),
+  c.solutionShown
 );
 dsaRouter.post(
   "/problems/:ref/attempts",
@@ -93,6 +109,9 @@ registry.registerPath({ method: "get", path: "/api/v1/dsa/problems", tags, summa
 registry.registerPath({ method: "post", path: "/api/v1/dsa/problems", tags, summary: "Add a problem", request: { body: jsonBody(createProblemBody) }, responses: { 201: successResponse(any, "Created"), 400: errorResponse("Validation failed or week missing") } });
 registry.registerPath({ method: "get", path: "/api/v1/dsa/problems/{ref}", tags, summary: "Problem with attempts (ref = LC number or id)", request: { params: problemRefParams }, responses: { 200: successResponse(any, "Problem"), 404: errorResponse("Not found") } });
 registry.registerPath({ method: "patch", path: "/api/v1/dsa/problems/{ref}", tags, summary: "Update a problem", request: { params: problemRefParams, body: jsonBody(updateProblemBody) }, responses: { 200: successResponse(any, "Updated"), 404: errorResponse("Not found") } });
+registry.registerPath({ method: "get", path: "/api/v1/dsa/problems/{ref}/solution", tags, summary: "The approved SDE-2 solution", request: { params: problemRefParams }, responses: { 200: successResponse(any, "Solution"), 404: errorResponse("No approved solution yet") } });
+registry.registerPath({ method: "put", path: "/api/v1/dsa/problems/{ref}/solution", tags, summary: "Save / replace the approved solution", request: { params: problemRefParams, body: jsonBody(putSolutionBody) }, responses: { 200: successResponse(any, "Saved"), 404: errorResponse("Problem not found") } });
+registry.registerPath({ method: "post", path: "/api/v1/dsa/problems/{ref}/solution/shown", tags, summary: "Mark the solution as shown to the student (the page reveals it)", request: { params: problemRefParams, body: jsonBody(solutionShownBody) }, responses: { 200: successResponse(any, "Marked"), 404: errorResponse("No solution") } });
 registry.registerPath({ method: "post", path: "/api/v1/dsa/problems/{ref}/attempts", tags, summary: "Log a trial", request: { params: problemRefParams, body: jsonBody(createAttemptBody) }, responses: { 201: successResponse(any, "Logged"), 409: errorResponse("Trial number taken") } });
 registry.registerPath({ method: "patch", path: "/api/v1/dsa/attempts/{id}", tags, summary: "Update a trial", request: { params: attemptIdParams, body: jsonBody(updateAttemptBody) }, responses: { 200: successResponse(any, "Updated"), 404: errorResponse("Not found") } });
 registry.registerPath({ method: "get", path: "/api/v1/dsa/learnings", tags, summary: "All learnings", responses: { 200: successResponse(any, "Learnings") } });

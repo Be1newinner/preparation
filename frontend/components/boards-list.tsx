@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { Brain, PencilRuler, Plus, Square, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, StatusBadge } from "@/components/dashboard";
@@ -20,7 +21,9 @@ const fmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", h
 /** Whiteboards for one track: blank ones, copies of a page's diagram, and from-memory drills. */
 export function BoardsList({ track }: { track: BoardTrack }) {
   const router = useRouter();
-  const { data: boards, error: swrError, mutate } = useSWR<BoardSummary[]>(`/api/v1/boards?track=${track}`);
+  const { data: cachedBoards, error: swrError, mutate } = useSWR<BoardSummary[]>(`/api/v1/boards?track=${track}`);
+  // The server has no cached list: show the loading state while hydrating, then the cache (lib/swr.ts)
+  const boards = useHydrated() ? cachedBoards : undefined;
   const [actionError, setActionError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const error = actionError ?? (swrError ? (swrError instanceof Error ? swrError.message : String(swrError)) : null);

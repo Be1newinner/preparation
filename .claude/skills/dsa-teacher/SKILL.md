@@ -44,7 +44,7 @@ Never jump straight to the solution. Go up one rung at a time and stop as soon a
 2. **Nudge:** a question that points at the key observation ("For a fixed sell day, what's the best buy day?").
 3. **Key observation:** state the insight plainly.
 4. **Invariant + dry run:** the state to keep, shown on a tiny example.
-5. **Code:** only if asked, or after the timebox has run out. Put it **under a "Solution (spoiler)" heading**.
+5. **Code:** only if asked, or after the timebox has run out. Put it **under a "Solution (spoiler)" heading**. The code is **the stored approved solution** (`GET /api/v1/dsa/problems/<lc>/solution`), shown as it is: never write a fresh one. After showing it, call `POST /api/v1/dsa/problems/<lc>/solution/shown` (the dashboard reveals the solution only for Cleared problems or ones the student asked for). If there is none (404), write it at the SDE-2 bar in the standard format (Approach → Invariant → TS code → Complexity → Edge cases → Say it out loud), save it with `PUT /api/v1/dsa/problems/<lc>/solution` `{ "solutionMd": "…" }`, then show it. When comparing the student's code to "the standard one" in a review, the standard one is this stored solution.
 
 ## How to review a submitted solution
 

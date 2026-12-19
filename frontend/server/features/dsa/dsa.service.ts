@@ -1,6 +1,9 @@
 import { prisma } from "@server/lib/db";
 import { AppError } from "@server/middlewares/errorHandler";
-import type { DsaProblem } from "@server/generated/prisma/client";
+import type { DsaProblem as DsaProblemFull } from "@server/generated/prisma/client";
+
+/** A problem row as the list endpoints return it: without the (long) approved solution text. */
+type DsaProblem = Omit<DsaProblemFull, "solutionMd">;
 import type {
   CreateAttemptDto,
   CreateLearningDto,
@@ -55,7 +58,9 @@ export function effectiveDue(p: DsaProblem): string | null {
 export async function listWeeks() {
   const weeks = await prisma.dsaWeek.findMany({
     orderBy: { week: "asc" },
-    include: { problems: { include: { _count: { select: { attempts: true } } } } },
+    include: {
+      problems: { omit: { solutionMd: true }, include: { _count: { select: { attempts: true } } } },
+    },
   });
   return weeks.map((w) => ({ ...w, problems: w.problems.sort(planOrder) }));
 }
@@ -64,7 +69,7 @@ export async function listWeeks() {
 export async function getPlan() {
   const weeks = await prisma.dsaWeek.findMany({
     orderBy: { week: "asc" },
-    include: { days: { orderBy: { day: "asc" } }, problems: true },
+    include: { days: { orderBy: { day: "asc" } }, problems: { omit: { solutionMd: true } } },
   });
   return weeks.map(({ problems, ...w }) => ({ ...w, problems: problems.sort(planOrder) }));
 }
@@ -74,7 +79,7 @@ export async function createWeek(week: number, title: string) {
 }
 
 export async function listProblems(filter: { week?: number; status?: string }) {
-  const problems = await prisma.dsaProblem.findMany({ where: filter });
+  const problems = await prisma.dsaProblem.findMany({ where: filter, omit: { solutionMd: true } });
   return problems.sort(planOrder);
 }
 
@@ -88,7 +93,44 @@ export async function createProblem(dto: CreateProblemDto) {
 
 export async function updateProblem(ref: string, dto: UpdateProblemDto) {
   const { id } = await findProblem(ref);
-  return prisma.dsaProblem.update({ where: { id }, data: dto });
+  const data = { ...dto };
+  // A new approved solution is dated today unless a date is sent; clearing it clears the date.
+  if (data.solutionMd && data.solutionDate === undefined) data.solutionDate = todayIso();
+  if (data.solutionMd === null && data.solutionDate === undefined) data.solutionDate = null;
+  return prisma.dsaProblem.update({ where: { id }, data });
+}
+
+/** The approved SDE-2 solution. 404 when none is stored yet (then Claude writes and saves one). */
+export async function getSolution(ref: string) {
+  const p = await findProblem(ref);
+  if (!p.solutionMd) {
+    throw new AppError(
+      `No approved solution for "${ref}" yet. Write one at the SDE-2 bar and save it with PUT /dsa/problems/${ref}/solution.`,
+      404
+    );
+  }
+  return { lcNumber: p.lcNumber, title: p.title, solutionMd: p.solutionMd, solutionDate: p.solutionDate };
+}
+
+/** The student asked for the solution and Claude showed it: the problem page reveals it from now on. */
+export async function markSolutionShown(ref: string, date?: string) {
+  const p = await findProblem(ref);
+  if (!p.solutionMd) throw new AppError(`No approved solution for "${ref}" to show`, 404);
+  if (p.solutionShownAt) return { lcNumber: p.lcNumber, solutionShownAt: p.solutionShownAt };
+  const updated = await prisma.dsaProblem.update({
+    where: { id: p.id },
+    data: { solutionShownAt: date ?? todayIso() },
+  });
+  return { lcNumber: updated.lcNumber, solutionShownAt: updated.solutionShownAt };
+}
+
+export async function setSolution(ref: string, solutionMd: string, date?: string) {
+  const { id } = await findProblem(ref);
+  const p = await prisma.dsaProblem.update({
+    where: { id },
+    data: { solutionMd, solutionDate: date ?? todayIso() },
+  });
+  return { lcNumber: p.lcNumber, title: p.title, solutionMd: p.solutionMd, solutionDate: p.solutionDate };
 }
 
 // ─── Attempts ─────────────────────────────────────────────────────────────────

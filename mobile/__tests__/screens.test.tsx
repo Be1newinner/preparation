@@ -174,6 +174,24 @@ describe("every screen loads", () => {
     }
   });
 
+  it("reveals the approved solution of a cleared problem on tap", async () => {
+    await renderRouter(APP, { initialUrl: "/dsa/215" });
+    await expectLoaded(/Approved solution/);
+    expect(allText()).not.toMatch(/the top is the kth largest/);
+    await fireEvent.press(await screen.findByRole("button", { name: /show solution/i }));
+    await waitFor(() => expect(allText()).toMatch(/the top is the kth largest/));
+  });
+
+  it("records the request before showing a pending problem's solution", async () => {
+    await renderRouter(APP, { initialUrl: "/dsa/704" });
+    await expectLoaded(/haven't cleared this problem/);
+    expect(allText()).not.toMatch(/Halve the closed range/);
+    await fireEvent.press(await screen.findByRole("button", { name: /show the solution/i }));
+    await waitFor(() =>
+      expect(log.some((c) => c.method === "POST" && c.url.endsWith("/dsa/problems/704/solution/shown"))).toBe(true),
+    );
+  });
+
   it("marks today's lesson read", async () => {
     await renderRouter(APP, { initialUrl: "/doc/lesson-41" });
     await fireEvent.press(await screen.findByRole("button", { name: /mark as read/i }, { timeout: 4000 }));

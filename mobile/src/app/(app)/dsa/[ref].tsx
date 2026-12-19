@@ -1,17 +1,18 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useApi } from "@/api/hooks";
-import { paths } from "@/api/endpoints";
+import { useAction, useApi } from "@/api/hooks";
+import { paths, writes } from "@/api/endpoints";
 import type { DsaAttempt, DsaProblem } from "@/api/types";
 import { MarkdownText } from "@/components/markdown/MarkdownText";
-import { Badge, Card, CardTitle, H1, QueryScreen, Row, Small } from "@/components/ui";
+import { Badge, Button, Card, CardTitle, ErrorText, H1, QueryScreen, Row, Small } from "@/components/ui";
 import { attemptMarkdown, bySession } from "@/lib/dsa";
 import { levelTone, verdictTone } from "@/lib/tones";
 import { space, useColors } from "@/theme";
 
-/** One DSA problem (web: /dsa/[ref]): takeaway, retention, retrospective and every trial. */
+/** One DSA problem (web: /dsa/[ref]): takeaway, approved solution, retention, retrospective and every trial. */
 export default function ProblemScreen() {
   const { ref } = useLocalSearchParams<{ ref: string }>();
   const problem = useApi<DsaProblem & { attempts: DsaAttempt[] }>(ref ? paths.problem(String(ref)) : null);
@@ -30,6 +31,66 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <Small>{label}</Small>
       <Text style={{ color: c.text, fontSize: 15 }}>{children}</Text>
     </View>
+  );
+}
+
+/**
+ * The approved SDE-2 solution, behind a tap (spoiler). Before the problem is cleared (and if it was
+ * never asked for), revealing it first records that the student asked for it (web: SolutionButton).
+ */
+function Solution({ p }: { p: DsaProblem }) {
+  const c = useColors();
+  const [open, setOpen] = useState(false);
+  const { run, busy, error } = useAction();
+  if (!p.solutionMd || !p.lcNumber) return null;
+  const lcNumber = p.lcNumber;
+  const revealed = p.status === "Cleared" || !!p.solutionShownAt;
+  const note = p.status === "Cleared" ? "Compare it with yours." : p.solutionShownAt ? `You asked for it on ${p.solutionShownAt}.` : "";
+
+  if (!revealed) {
+    return (
+      <Card>
+        <CardTitle>Approved solution</CardTitle>
+        <Small>
+          You haven&apos;t cleared this problem yet. Try a hint from Ask Claude first? Opening the solution records that
+          you asked for it.
+        </Small>
+        <Button
+          small
+          variant="outline"
+          icon="eye-outline"
+          label={busy ? "Opening…" : "Show the solution"}
+          disabled={busy}
+          onPress={() =>
+            void run((client) => writes.markSolutionShown(client, lcNumber)).then((r) => {
+              if (r.ok) setOpen(true);
+            })
+          }
+        />
+        <ErrorText>{error}</ErrorText>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardTitle>Approved solution</CardTitle>
+      <Small>
+        The SDE-2 answer Claude signed off{p.solutionDate ? ` on ${p.solutionDate}` : ""}. {note}
+      </Small>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((v) => !v)}
+        style={styles.reveal}
+      >
+        <Ionicons name={open ? "eye-off-outline" : "eye-outline"} size={16} color={c.primary} />
+        <Text style={{ color: c.primary, fontSize: 15, fontWeight: "500" }}>
+          {open ? "Hide solution" : "Show solution (spoiler)"}
+        </Text>
+      </Pressable>
+      {open ? <MarkdownText>{p.solutionMd}</MarkdownText> : null}
+    </Card>
   );
 }
 
@@ -70,6 +131,8 @@ function Problem({ p }: { p: DsaProblem & { attempts: DsaAttempt[] } }) {
           <MarkdownText>{p.keyTakeaway}</MarkdownText>
         </Card>
       ) : null}
+
+      <Solution p={p} />
 
       <Card>
         <CardTitle>Retention</CardTitle>
@@ -117,5 +180,6 @@ const styles = StyleSheet.create({
   field: { minWidth: "45%", flexGrow: 1, gap: 2 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
   attempt: { gap: 6, paddingTop: space.md },
+  reveal: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
   leet: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
 });

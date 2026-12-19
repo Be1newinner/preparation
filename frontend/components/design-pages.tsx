@@ -432,7 +432,7 @@ export async function DesignGuides({ kind }: { kind: Exclude<DesignKind, "lld"> 
   const walkthroughs = guides.filter((g) => g.planNumber).sort((a, b) => a.planNumber! - b.planNumber!);
   const concepts = guides.filter((g) => !g.planNumber && !g.about);
   const about = guides.filter((g) => g.about);
-  const covered = walkthroughs.length;
+  const covered = new Set(walkthroughs.map((g) => g.planNumber)).size; // extra guides can share a plan system
 
   return (
     <>

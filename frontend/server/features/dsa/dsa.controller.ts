@@ -9,6 +9,7 @@ import type {
   CreateProblemDto,
   UpdateAttemptDto,
   UpdateLearningDto,
+  PutSolutionDto,
   UpdateProblemDto,
 } from "./dsa.schema";
 
@@ -45,6 +46,20 @@ export const createProblem = asyncHandler(async (req: Request, res: Response): P
 export const updateProblem = asyncHandler(async (req: Request, res: Response): Promise<void> => {
   const problem = await dsaService.updateProblem(ref(req), req.body as UpdateProblemDto);
   sendSuccess(res, problem, "Problem updated");
+});
+
+export const getSolution = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  sendSuccess(res, await dsaService.getSolution(ref(req)), "Solution retrieved");
+});
+
+export const putSolution = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  const { solutionMd, date } = req.body as PutSolutionDto;
+  sendSuccess(res, await dsaService.setSolution(ref(req), solutionMd, date), "Solution saved");
+});
+
+export const solutionShown = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  const { date } = req.body as { date?: string };
+  sendSuccess(res, await dsaService.markSolutionShown(ref(req), date), "Solution marked as shown");
 });
 
 export const createAttempt = asyncHandler(async (req: Request, res: Response): Promise<void> => {

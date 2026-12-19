@@ -25,6 +25,7 @@ Applies whenever I ask for help on a DSA / LeetCode problem and you see **anythi
 - Name the bug and show a **concrete failing input** with a short dry run (a table works well).
 - Explain *why* it fails in terms of the invariant (Initialization / Maintenance / Termination) or the complexity math.
 - Give hints first. If you include a full solution, mark it as a spoiler so I can try it myself first.
+- **Approved solutions come from the app, never freshly generated.** Every DSA problem has one stored SDE-2 solution (`GET /api/v1/dsa/problems/<lc>/solution`; dashboard: the problem page's *Approved solution* spoiler). Whenever you show a full solution or I ask for one, show that stored text as it is (code and all), and record it with `POST …/solution/shown` (the problem page shows the solution only once the problem is Cleared or I've asked for it). If it returns 404, write one at the SDE-2 bar in the standard format (Approach → Invariant → TS code → Complexity → Edge cases → Say it out loud) and save it with `PUT …/solution` first, then show it. Only replace a stored one when it's wrong or below the bar, and tell me what changed.
 - Point out interview polish separately from correctness bugs, so I know which ones would actually cost me.
 
 ### 2. Log it in the DSA tracker (prep app API, see `.claude/prep-api.md`)

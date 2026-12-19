@@ -24,6 +24,11 @@ export interface DsaProblem {
   recallCard: string | null;
   retentionNotes: string | null;
   retroMd: string | null;
+  /** The approved SDE-2 solution; only on the single-problem endpoint (lists leave it out). */
+  solutionMd?: string | null;
+  solutionDate?: string | null;
+  /** First date Claude showed it on request; the screen reveals it once Cleared or shown. */
+  solutionShownAt?: string | null;
 }
 
 export interface DsaAttempt {

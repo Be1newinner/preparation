@@ -106,6 +106,18 @@ The Overall Summary and Up Next are computed: never write them. A problem not in
 yet: `POST /api/v1/dsa/weeks` `{ "week": 3, "title": "…" }`, then `POST /api/v1/dsa/problems`
 `{ "week", "day", "slot", "lcNumber", "title", "url", "level", "pattern" }`.
 
+### Approved solution (one per problem)
+
+Every problem has one stored SDE-2 solution. Show it whenever a full solution is shown or asked for; never generate a fresh one.
+
+| Need | Call |
+|---|---|
+| Read it (404 = none yet) | `GET /api/v1/dsa/problems/<lc>/solution` → `{ lcNumber, title, solutionMd, solutionDate }` |
+| The student asked for it and you showed it (the problem page reveals it; Cleared problems always show it) | `POST /api/v1/dsa/problems/<lc>/solution/shown` `{ "date"? }` |
+| Save / replace it | `PUT /api/v1/dsa/problems/<lc>/solution` `{ "solutionMd": "…", "date": "YYYY-MM-DD" }` (date defaults to today) |
+
+`solutionMd` format: `### Approach` → `### Invariant` → `### Code` (TypeScript block) → `### Complexity` → `### Edge cases` → `### Say it out loud`. It's also on the problem row (`solutionMd`, `solutionDate`, `solutionShownAt`; `PATCH` accepts them; list endpoints leave `solutionMd` out) and on the dashboard's problem page behind a spoiler, once the problem is Cleared or the solution was shown.
+
 ### Learnings (CLAUDE.md "DSA help" step 3)
 
 - **New kind of mistake:** `POST /api/v1/dsa/learnings` `{ "title": "…", "bodyMd": "### The Mistake\n…\n### Why It Happened (inferred)\n…\n### The Rule\n…\n### How I Overcame It\n…", "lcRefs": [16] }`.

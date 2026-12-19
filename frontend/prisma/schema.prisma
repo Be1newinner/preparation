@@ -178,6 +178,11 @@ model DsaProblem {
   retentionNotes String?
   // Retrospective header (time spent, status note, trial count) as markdown
   retroMd        String?
+  // The final SDE-2 solution Claude approved (approach, code, complexity, how to say it).
+  // Claude shows this one, never a freshly generated one, whenever a solution is shown.
+  solutionMd     String?
+  solutionDate   String? // when it was approved (YYYY-MM-DD)
+  solutionShownAt String? // first date Claude gave it to the student on request; the page shows it once solved or shown
   attempts       DsaAttempt[]
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt

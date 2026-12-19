@@ -42,6 +42,9 @@ const problemFields = {
   recallCard: z.string().nullable(),
   retentionNotes: z.string().nullable(),
   retroMd: z.string().nullable(),
+  solutionMd: z.string().min(1).nullable(), // the approved SDE-2 solution (markdown)
+  solutionDate: date.nullable(),
+  solutionShownAt: date.nullable(),
 };
 
 export const createProblemBody = z
@@ -71,6 +74,13 @@ export const updateProblemBody = z
   .partial()
   .refine((b) => Object.keys(b).length > 0, "Send at least one field")
   .openapi("UpdateDsaProblem");
+
+export const putSolutionBody = z
+  .object({
+    solutionMd: z.string().min(1), // approach, code (TS), complexity, invariant, how to say it
+    date: date.optional(), // approval date, default today
+  })
+  .openapi("PutDsaSolution");
 
 const attemptFields = {
   n: z.number().int().nonnegative(),
@@ -130,6 +140,9 @@ export const updateLearningBody = z
 export type CreateProblemDto = z.infer<typeof createProblemBody>;
 export type UpdateProblemDto = z.infer<typeof updateProblemBody>;
 export type CreateAttemptDto = z.infer<typeof createAttemptBody>;
+export const solutionShownBody = z.object({ date: date.optional() }).openapi("DsaSolutionShown");
+
+export type PutSolutionDto = z.infer<typeof putSolutionBody>;
 export type UpdateAttemptDto = z.infer<typeof updateAttemptBody>;
 export type CreateLearningDto = z.infer<typeof createLearningBody>;
 export type UpdateLearningDto = z.infer<typeof updateLearningBody>;
