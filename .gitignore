@@ -4,6 +4,7 @@ node_modules/
 .pnp.*
 
 # build output
+__pycache__/
 .next/
 out/
 dist/

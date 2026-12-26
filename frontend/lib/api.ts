@@ -431,6 +431,8 @@ export const api = {
   dsaPlan: () => get<DsaPlanWeek[]>("/dsa/plan"),
   designStats: (kind: DesignKind) => get<DesignStats>(`/design/${kind}/stats`),
   designProblems: (kind: DesignKind) => get<DesignProblem[]>(`/design/${kind}/problems`),
+  designProblem: (kind: DesignKind, n: number) => get<DesignProblem & { sessions: DesignSession[] }>(`/design/${kind}/problems/${n}`),
+  lldSolution: (n: number) => get<SolutionFile[]>(`/design/lld/problems/${n}/solution`),
   designSessions: (kind: DesignKind) => get<DesignSession[]>(`/design/${kind}/sessions`),
   designLearnings: (kind: DesignKind) => get<DesignLearning[]>(`/design/${kind}/learnings`),
   schedulers: () => get<Scheduler[]>("/scheduler"),
@@ -493,7 +495,7 @@ export type StoryTrack = "hld" | "fsd";
 export interface DesignProblem {
   number: number;
   name: string;
-  track: "backend" | "frontend";
+  track: "backend" | "frontend" | "fde";
   tier: string | null;
   testing: string;
   askedAt: string | null;
@@ -501,6 +503,23 @@ export interface DesignProblem {
   status: "todo" | "in-progress" | "practised" | "interview-ready";
   notes: string | null;
   _count: { sessions: number };
+}
+
+/** One file of an LLD reference solution (llds_sol/). */
+export interface SolutionFile {
+  /** Relative to llds_sol/, e.g. "sde2-backend/05-parking-lot/demo.ts" */
+  path: string;
+  content: string;
+}
+
+export type SolutionLanguage = "typescript" | "python";
+
+/** The result of running a solution's demo. exitCode is null when it was stopped. */
+export interface SolutionRun {
+  command: string;
+  output: string;
+  exitCode: number | null;
+  durationMs: number;
 }
 
 export interface DesignSession {

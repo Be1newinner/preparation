@@ -63,11 +63,12 @@ export function isDateScopedPath(apiPath: string): boolean {
 
 /**
  * Returns the cache tags associated with a GET request, or `null` if the endpoint
- * must bypass caching (live systemd status, SSE streams, or cache version metadata).
+ * must bypass caching (live systemd status, solution files, SSE streams, or cache version metadata).
  */
 export function tagsForGetPath(apiPath: string): CacheTag[] | null {
   const p = normalizeApiPath(apiPath);
   if (p === "/scheduler" || p.startsWith("/cache") || p.startsWith("/chat/stream")) return null;
+  if (/^\/design\/lld\/problems\/\d+\/solution$/.test(p)) return null; // files on disk: no write to invalidate it
   if (p.startsWith("/dsa")) return ["dsa"];
   if (p.startsWith("/documents/lessons")) return ["documents", "lessons"];
   if (p.startsWith("/documents")) return ["documents"];
@@ -95,6 +96,7 @@ export function invalidationTagsForMutation(apiPath: string): CacheTag[] {
   if (p.startsWith("/documents")) return ["documents", "lessons", "scheduler"];
   if (p.startsWith("/review")) return ["review", "dsa"];
   if (p.startsWith("/check-ins")) return ["check-ins", "documents", "scheduler", "review"];
+  if (/^\/design\/lld\/problems\/\d+\/solution\/run$/.test(p)) return []; // changes no data
   if (p.startsWith("/design")) return ["design", "scheduler"];
   if (p.startsWith("/stories")) return ["stories", "documents", "scheduler"];
   if (p.startsWith("/team")) return ["team", "documents", "program"];

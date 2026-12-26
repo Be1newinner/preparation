@@ -256,7 +256,7 @@ export type DesignKind = "lld" | "hld" | "fsd";
 export interface DesignProblem {
   number: number;
   name: string;
-  track: "backend" | "frontend";
+  track: "backend" | "frontend" | "fde";
   tier: string | null;
   testing: string;
   askedAt: string | null;

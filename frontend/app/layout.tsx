@@ -71,7 +71,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                       <WindowControls />
                     </div>
                   </header>
-                  <main id="main-content" className="mx-auto w-full max-w-5xl min-w-0 px-4 py-6 md:px-8">
+                  <main id="main-content" className="mx-auto w-full max-w-5xl min-w-0 has-data-[wide-page]:max-w-none px-4 py-6 md:px-8">
                     <Suspense>
                       <SectionTabs />
                     </Suspense>

@@ -2,6 +2,7 @@ import { prisma } from "@server/lib/db";
 import { AppError } from "@server/middlewares/errorHandler";
 import type {
   CreateLearningDto,
+  CreateProblemDto,
   CreateSessionDto,
   Kind,
   UpdateLearningDto,
@@ -35,6 +36,32 @@ export async function listProblems(kind: Kind) {
     orderBy: { number: "asc" },
     include: { _count: { select: { sessions: true } } },
   });
+}
+
+/** Adds a build / system at the end of the plan (number = next). Names are unique per kind. */
+export async function createProblem(kind: Kind, dto: CreateProblemDto) {
+  const same = await prisma.designProblem.findFirst({
+    where: { kind, name: { equals: dto.name, mode: "insensitive" } },
+  });
+  if (same) throw new AppError(`"${dto.name}" is already #${same.number}`, 409);
+  const last = await prisma.designProblem.findFirst({
+    where: { kind },
+    orderBy: { number: "desc" },
+  });
+  return prisma.designProblem.create({ data: { ...dto, kind, number: (last?.number ?? 0) + 1 } });
+}
+
+/** One build / system with its sessions, newest first. */
+export async function getProblem(kind: Kind, number: number) {
+  const problem = await prisma.designProblem.findUnique({
+    where: { kind_number: { kind, number } },
+    include: {
+      _count: { select: { sessions: true } },
+      sessions: { orderBy: { number: "desc" } },
+    },
+  });
+  if (!problem) throw new AppError(`${kind.toUpperCase()} #${number} is not in the plan`, 404);
+  return problem;
 }
 
 export async function updateProblem(kind: Kind, number: number, dto: UpdateProblemDto) {

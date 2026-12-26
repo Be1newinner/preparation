@@ -39,6 +39,7 @@ const safeDecode = (s: string) => {
 export function dashboardRoute(path: string): string | null {
   const p = path.replace(/\/+$/, "") || "/";
   if (p === "/") return "/";
+  if (p === "/lld") return "/design/lld/plan";
   let m: RegExpMatchArray | null;
   if ((m = p.match(/^\/doc\/source\/(.+)$/))) return `/doc/source/${encodePath(safeDecode(m[1]!))}`;
   if ((m = p.match(/^\/doc\/([^/]+)$/))) return `/doc/${encodeURIComponent(safeDecode(m[1]!))}`;

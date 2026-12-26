@@ -18,6 +18,7 @@ const sections: Record<string, { prefix: string; tabs: Tab[] }> = {
   LLD: {
     prefix: "/lld",
     tabs: [
+      { href: "/lld", title: "Problems" },
       { href: "/lld/tracker", title: "Sessions" },
       { href: "/lld/learnings", title: "Mistakes" },
     ],

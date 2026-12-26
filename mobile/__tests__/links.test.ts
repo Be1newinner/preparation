@@ -14,6 +14,7 @@ describe("dashboardRoute", () => {
     ["/library/story", "/library/story"],
     ["/hld/check/12", "/check/12"],
     ["/fsd/check", "/checks/fsd"],
+    ["/lld", "/design/lld/plan"],
     ["/lld/tracker", "/design/lld/sessions"],
     ["/hld/learnings", "/design/hld/mistakes"],
     ["/fsd/plan", "/design/fsd/plan"],

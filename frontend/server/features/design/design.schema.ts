@@ -6,12 +6,29 @@ const score = z.number().int().min(1).max(5).nullable();
 /** lld = machine coding · hld = backend high-level design · fsd = frontend system design */
 export const kindParams = z.object({ kind: z.enum(["lld", "hld", "fsd"]) });
 export const numberParams = kindParams.extend({ number: z.coerce.number().int().positive() });
+export const runSolutionQuery = z.object({ language: z.enum(["typescript", "python"]).default("typescript") });
 
 export const problemStatus = z.enum(["todo", "in-progress", "practised", "interview-ready"]);
 export const verdict = z.enum(["interview-ready", "works-but", "wrong", "pending", "skipped"]);
 
+export const problemTrack = z.enum(["backend", "frontend", "fde"]); // fde = forward deployed engineer
+export const problemTier = z.enum(["must-do", "common", "warm-up", "stretch", "core", "extend"]);
+
+export const createProblemBody = z
+  .object({
+    name: z.string().trim().min(1),
+    track: problemTrack,
+    testing: z.string().min(1), // what it really tests
+    tier: problemTier.nullable().optional(),
+    askedAt: z.string().nullable().optional(),
+    plannedWeek: z.number().int().positive().nullable().optional(),
+    notes: z.string().nullable().optional(), // "Scope: …"
+  })
+  .openapi("CreateDesignProblem");
+
 export const updateProblemBody = z
   .object({
+    tier: problemTier.nullable(),
     status: problemStatus,
     plannedWeek: z.number().int().positive().nullable(),
     notes: z.string().nullable(),
@@ -66,6 +83,7 @@ export const updateLearningBody = z
   .openapi("UpdateDesignLearning");
 
 export type Kind = z.infer<typeof kindParams>["kind"];
+export type CreateProblemDto = z.infer<typeof createProblemBody>;
 export type UpdateProblemDto = z.infer<typeof updateProblemBody>;
 export type CreateSessionDto = z.infer<typeof createSessionBody>;
 export type UpdateSessionDto = z.infer<typeof updateSessionBody>;

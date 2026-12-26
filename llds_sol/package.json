@@ -1,0 +1,8 @@
+{
+  "name": "llds_sol",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "demo:all": "node run-all.ts"
+  }
+}

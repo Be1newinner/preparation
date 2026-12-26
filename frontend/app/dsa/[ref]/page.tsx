@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ExternalLink } from "lucide-react";
+import { Code, ExternalLink } from "lucide-react";
 import { api, orNotFound, type DsaAttempt } from "@/lib/api";
 import { Markdown } from "@/components/markdown";
-import { SolutionButton } from "@/components/solution-button";
 import { MarkSolvedButton } from "@/components/mark-solved-button";
 import { levelTone, PageSkeleton, StatusBadge, verdictTone } from "@/components/dashboard";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Breadcrumb,
@@ -83,16 +83,9 @@ async function Problem({ params }: { params: PageProps<"/dsa/[ref]">["params"] }
                 <MarkSolvedButton lcNumber={p.lcNumber} helped={Boolean(p.solutionShownAt)} />
               )}
               {p.solutionMd && (
-              <SolutionButton
-                lcNumber={p.lcNumber}
-                revealed={p.status === "Cleared" || Boolean(p.solutionShownAt)}
-                note={[
-                  `The SDE-2 answer Claude signed off${p.solutionDate ? ` on ${p.solutionDate}` : ""}.`,
-                  p.status === "Cleared" ? "Compare it with yours." : p.solutionShownAt ? `You asked for it on ${p.solutionShownAt}.` : "",
-                ].join(" ")}
-              >
-                <Markdown>{p.solutionMd}</Markdown>
-              </SolutionButton>
+                <Link href={`/dsa/${p.lcNumber}/code_editor`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  <Code data-icon="inline-start" aria-hidden="true" /> Solution
+                </Link>
               )}
             </div>
           )}

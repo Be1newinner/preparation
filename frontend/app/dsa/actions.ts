@@ -9,6 +9,7 @@ export async function markSolutionShown(lcNumber: number): Promise<{ ok: true } 
   try {
     await post(`/dsa/problems/${lcNumber}/solution/shown`);
     revalidatePath(`/dsa/${lcNumber}`);
+    revalidatePath(`/dsa/${lcNumber}/code_editor`);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof ApiError ? e.message : "Something went wrong" };

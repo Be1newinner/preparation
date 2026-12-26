@@ -31,7 +31,7 @@ const main: NavItem[] = [
   { href: "/", title: "Today", icon: Sun },
   { href: "/review/practice", title: "Practise recall", icon: Brain },
   { href: "/dsa", title: "DSA", icon: ListChecks },
-  { href: "/lld/tracker", title: "LLD", icon: Code },
+  { href: "/lld", title: "LLD", icon: Code },
   { href: "/hld/check", title: "HLD", icon: Network },
   { href: "/fsd/check", title: "Frontend SD", icon: PanelsTopLeft },
 ];

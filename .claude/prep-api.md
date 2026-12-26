@@ -10,7 +10,7 @@ don't recreate them.
 | DSA tracker: week tables, trials, retention log | `/api/v1/dsa/*` | `interviews/dsa/progress-tracker.md` |
 | DSA learnings | `/api/v1/dsa/learnings` | `interviews/dsa/learnings.md` |
 | DSA plan: weeks, day themes + focus notes, problems | `/api/v1/dsa/plan` | `interviews/dsa/week-*.md` (still the source for new weeks: `pnpm --dir frontend exec tsx scripts/db/import-dsa-plan.mts`) |
-| LLD: plan (22 builds), tracker (sessions), learnings | `/api/v1/design/lld/*` | `lld/progress-tracker.md`, `interviews/system-design/lld/*-builds.md` |
+| LLD: plan (all builds: backend, frontend, FDE), tracker (sessions), learnings | `/api/v1/design/lld/*` | `lld/progress-tracker.md`, `interviews/system-design/lld/*-builds.md` |
 | HLD (backend): plan (14 systems), tracker (sessions), learnings | `/api/v1/design/hld/*` | `interviews/system-design/hld/*.md`, `schedule.md` |
 | Frontend system design: plan (12 systems), tracker (sessions), learnings (a separate round from HLD, since 2026-11-01) | `/api/v1/design/fsd/*` | the frontend rows of the old HLD plan |
 | Spaced review queue (Leitner cards) | `/api/v1/review/*` | `interviews/plan/review-queue.md` |
@@ -125,7 +125,7 @@ Every problem has one stored SDE-2 solution. Show it whenever a full solution is
 
 ## LLD, HLD and frontend SD (`/api/v1/design/<kind>/…`, kind = `lld` | `hld` | `fsd`)
 
-The three tracks have the same three parts: **plan** (problems: LLD builds #1–22, HLD backend systems #1–14, frontend SD systems #1–12),
+The three tracks have the same three parts: **plan** (problems: LLD builds (`track`: `backend` / `frontend` / `fde` = forward deployed engineer; `tier`: `must-do` / `common` / `warm-up` / `stretch`; no planned week = extra practice; dashboard `/lld`), HLD backend systems #1–14, frontend SD systems #1–12),
 **tracker** (sessions, one per practice: an LLD module on a day, an HLD design attempt) and
 **learnings** (recurring mistakes as rows: mistake → seen in → the rule).
 
@@ -133,6 +133,10 @@ The three tracks have the same three parts: **plan** (problems: LLD builds #1–
 |---|---|
 | Counts by status / verdict, what's in progress, next planned | `GET …/lld/stats` |
 | The plan, with status, planned week and session counts | `GET …/lld/problems` |
+| Add a build (number = next; 409 if the name exists) | `POST …/lld/problems` `{ "name", "track", "testing", "tier", "notes": "Scope: …" }` |
+| One build with its sessions | `GET …/lld/problems/<n>` |
+| Its reference solution: every file of `llds_sol/*/<NN>-<name>/` plus `shared/` (`[]` = none yet), read live from the repo; dashboard `/lld/<n>` → Solution → `/lld/<n>/code_editor` | `GET …/lld/problems/<n>/solution` |
+| Run its demo (the editor's Run buttons; 10 s limit). FDE solutions (#70-76) also have a Python version in `python/` | `POST …/lld/problems/<n>/solution/run?language=typescript` (default) or `python` → `{ command, output, exitCode, durationMs }` |
 | Change a build's status (`todo` / `in-progress` / `practised` / `interview-ready`) or week | `PATCH …/lld/problems/<n>` `{ "status": "practised" }` |
 | Session log, newest first | `GET …/lld/sessions` |
 | Log a session (number = next; a `todo` build becomes `in-progress`) | `POST …/lld/sessions` `{ "date", "problemNumber", "project", "projectPath", "task", "mode" }` |

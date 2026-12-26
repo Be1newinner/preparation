@@ -33,14 +33,14 @@ export const TRACK = {
 
 const SHORT: Record<DesignKind, string> = { lld: "LLD", hld: "HLD", fsd: "frontend SD" };
 
-const STATUS: Record<DesignProblem["status"], { tone: Tone; label: string }> = {
+export const STATUS: Record<DesignProblem["status"], { tone: Tone; label: string }> = {
   todo: { tone: "neutral", label: "To do" },
   "in-progress": { tone: "warning", label: "In progress" },
   practised: { tone: "success", label: "Practised" },
   "interview-ready": { tone: "success", label: "Interview-ready" },
 };
 
-const VERDICT: Record<DesignSession["verdict"], { tone: Tone; label: string }> = {
+export const VERDICT: Record<DesignSession["verdict"], { tone: Tone; label: string }> = {
   "interview-ready": { tone: "success", label: "Interview-ready" },
   "works-but": { tone: "warning", label: "Works, but…" },
   wrong: { tone: "danger", label: "Incomplete" },

@@ -5,15 +5,19 @@ import { validate } from "@server/middlewares/validate";
 import { sendSuccess } from "@server/utils/response";
 import { errorResponse, jsonBody, registry, successResponse } from "@server/docs/openapi";
 import * as service from "./design.service";
+import { readSolution, runSolution } from "./lld-solutions.service";
 import {
   createLearningBody,
+  createProblemBody,
   createSessionBody,
   kindParams,
   numberParams,
+  runSolutionQuery,
   updateLearningBody,
   updateProblemBody,
   updateSessionBody,
   type CreateLearningDto,
+  type CreateProblemDto,
   type CreateSessionDto,
   type Kind,
   type UpdateLearningDto,
@@ -28,7 +32,11 @@ export const designRouter = Router();
  *
  * GET   /:kind/stats                 → counts by status / verdict, current focus, next planned
  * GET   /:kind/problems              → the plan: builds (LLD) or systems (HLD)
- * PATCH /:kind/problems/:number      → status, planned week, notes
+ * POST  /:kind/problems              → add a build / system (number = next)
+ * GET   /:kind/problems/:number      → one build / system with its sessions
+ * GET   /lld/problems/:number/solution → its reference solution's files (llds_sol/), read live
+ * POST  /lld/problems/:number/solution/run → runs its demo (?language=typescript|python) and returns the output
+ * PATCH /:kind/problems/:number      → status, tier, planned week, notes
  * GET   /:kind/sessions              → the tracker: practice sessions, newest first
  * POST  /:kind/sessions              → log a session (number = next)
  * PATCH /:kind/sessions/:number      → fill in verdict, time, scores, main issue
@@ -53,6 +61,41 @@ designRouter.get(
   validate({ params: kindParams }),
   asyncHandler(async (req: Request, res: Response): Promise<void> => {
     sendSuccess(res, await service.listProblems(kind(req)), "Plan");
+  })
+);
+designRouter.post(
+  "/:kind/problems",
+  validate({ params: kindParams, body: createProblemBody }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    sendSuccess(
+      res,
+      await service.createProblem(kind(req), req.body as CreateProblemDto),
+      "Added to the plan",
+      201
+    );
+  })
+);
+designRouter.get(
+  "/lld/problems/:number/solution",
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const { number } = numberParams.parse({ kind: "lld", number: req.params.number });
+    sendSuccess(res, await readSolution(number), "Solution");
+  })
+);
+designRouter.post(
+  "/lld/problems/:number/solution/run",
+  validate({ query: runSolutionQuery }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const { number } = numberParams.parse({ kind: "lld", number: req.params.number });
+    const { language } = runSolutionQuery.parse(req.query);
+    sendSuccess(res, await runSolution(number, language), "Ran");
+  })
+);
+designRouter.get(
+  "/:kind/problems/:number",
+  validate({ params: numberParams }),
+  asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    sendSuccess(res, await service.getProblem(kind(req), num(req)), "Plan item");
   })
 );
 designRouter.patch(
@@ -154,6 +197,38 @@ registry.registerPath({
   summary: "The plan",
   request: { params: kindParams },
   responses: { 200: successResponse(any, "Plan") },
+});
+registry.registerPath({
+  method: "post",
+  path: `${p}/problems`,
+  tags,
+  summary: "Add a plan item",
+  request: { params: kindParams, body: jsonBody(createProblemBody) },
+  responses: { 201: successResponse(any, "Added"), 409: errorResponse("Already in the plan") },
+});
+registry.registerPath({
+  method: "get",
+  path: `${p}/problems/{number}`,
+  tags,
+  summary: "One plan item with its sessions",
+  request: { params: numberParams },
+  responses: { 200: successResponse(any, "Plan item"), 404: errorResponse("Not in the plan") },
+});
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/design/lld/problems/{number}/solution",
+  tags,
+  summary: "Files of an LLD reference solution (empty when there is none)",
+  request: { params: numberParams.pick({ number: true }) },
+  responses: { 200: successResponse(any, "Solution") },
+});
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/design/lld/problems/{number}/solution/run",
+  tags,
+  summary: "Run an LLD reference solution's demo (stopped after 10 s)",
+  request: { params: numberParams.pick({ number: true }), query: runSolutionQuery },
+  responses: { 200: successResponse(any, "Output and exit code"), 404: errorResponse("No solution") },
 });
 registry.registerPath({
   method: "patch",
