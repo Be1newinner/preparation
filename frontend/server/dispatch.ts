@@ -14,7 +14,7 @@ export interface DispatchResult {
  * Avoids Vercel Deployment Protection blocks, loopback cold starts, and port mismatches.
  */
 export function dispatchApiRequest(opts: {
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "PATCH";
   path: string;
   headers?: Record<string, string>;
   body?: unknown;

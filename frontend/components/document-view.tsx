@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import type { CheckIn, DocumentRow } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,11 +27,14 @@ export function DocumentView({
   checkIn,
   prev,
   next,
+  toolbar,
 }: {
   doc: DocumentRow & { content: string };
   checkIn?: CheckIn | null;
   prev?: Neighbour;
   next?: Neighbour;
+  /** Shown under the badges, above the body (e.g. the Read / Interactive switch on walkthroughs) */
+  toolbar?: ReactNode;
 }) {
   const toc = doc.format === "md" ? headingsOf(doc.content) : [];
   return (
@@ -80,6 +84,8 @@ export function DocumentView({
           {doc.teamMeeting?.present && <StatusBadge>Present: {doc.teamMeeting.present}</StatusBadge>}
           <StatusBadge>updated {doc.updatedAt.slice(0, 10)}</StatusBadge>
         </div>
+
+        {toolbar}
 
         {checkIn && <CheckInCard checkIn={checkIn} />}
 

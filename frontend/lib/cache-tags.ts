@@ -91,7 +91,7 @@ export function tagsForGetPath(apiPath: string): CacheTag[] | null {
  */
 export function invalidationTagsForMutation(apiPath: string): CacheTag[] {
   const p = normalizeApiPath(apiPath);
-  if (p.startsWith("/dsa")) return ["dsa", "scheduler", "review"];
+  if (p.startsWith("/dsa")) return ["dsa", "scheduler", "review", "lessons", "documents"];
   if (p.startsWith("/documents")) return ["documents", "lessons", "scheduler"];
   if (p.startsWith("/review")) return ["review", "dsa"];
   if (p.startsWith("/check-ins")) return ["check-ins", "documents", "scheduler", "review"];
@@ -104,4 +104,23 @@ export function invalidationTagsForMutation(apiPath: string): CacheTag[] {
   if (p.startsWith("/chat")) return ["chat", "annotations"];
   if (p.startsWith("/reminders")) return ["reminders"];
   return [];
+}
+
+/**
+ * The cache tags a dashboard page reads, by URL, so the "page updated" pill
+ * (components/freshness-pill.tsx) only appears for changes that affect what you're looking at.
+ */
+export function tagsForPage(pathname: string): CacheTag[] {
+  const p = pathname.replace(/\/+$/, "") || "/";
+  if (p === "/") return ["dsa", "documents", "lessons", "review", "scheduler", "design", "stories", "check-ins"];
+  if (p.startsWith("/dsa")) return ["dsa", "program"];
+  if (p.startsWith("/hld") || p.startsWith("/fsd")) return ["stories", "design", "documents", "boards", "program"];
+  if (p.startsWith("/lld")) return ["design", "documents", "program"];
+  if (p.startsWith("/review")) return ["review", "dsa", "reminders"];
+  if (p.startsWith("/lessons")) return ["lessons", "documents", "check-ins"];
+  if (p.startsWith("/doc")) return ["documents", "lessons", "stories", "check-ins"];
+  if (p.startsWith("/library")) return ["documents", "program"];
+  if (p.startsWith("/team")) return ["team", "program"];
+  if (p.startsWith("/scheduler")) return ["scheduler", "lessons", "documents"];
+  return [...ALL_CACHE_TAGS];
 }

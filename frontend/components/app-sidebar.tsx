@@ -52,11 +52,14 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link href="/" />}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                <BookOpen className="size-4" aria-hidden="true" />
+              <div
+                aria-hidden="true"
+                className="flex aspect-square size-8 items-center justify-center rounded-md border border-sidebar-border bg-card font-heading text-lg leading-none font-semibold text-primary italic shadow-paper"
+              >
+                P
               </div>
               <div className="grid flex-1 text-left leading-tight">
-                <span className="font-semibold">Prep</span>
+                <span className="font-heading text-[1.05rem] font-semibold tracking-[-0.01em]">Prep</span>
                 <span className="text-xs text-muted-foreground">SDE-2 · Apr 2027</span>
               </div>
             </SidebarMenuButton>
@@ -85,7 +88,7 @@ function NavBody({ active }: { active?: string }) {
               <SidebarMenuItem key={item.href}>
                 <SidebarMenuButton isActive={item.href === active} tooltip={item.title} render={<Link href={item.href} />}>
                   <item.icon aria-hidden="true" />
-                  <span>{item.title}</span>
+                  <span className={item.href === active ? "hl" : undefined}>{item.title}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ))}

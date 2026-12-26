@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleDetection": "force",
+    "types": ["node"]
+  },
+  "allowImportingTsExtensions": true,
+  "noEmit": true
+}

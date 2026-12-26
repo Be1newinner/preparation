@@ -6,89 +6,102 @@
 /* Dark mode follows the .dark class that next-themes sets on <html> */
 @custom-variant dark (&:is(.dark *));
 
-/* shadcn theme (neutral). Edit these to retheme the whole dashboard. */
+/* "Study desk" theme: paper, fountain-pen ink, one highlighter. Edit these to retheme the app.
+   Light = a notebook page in daylight; dark = the same desk at night under a lamp.
+   --highlight is the signature: it marks what is current (nav item, interview step, new diagram box). */
 :root {
   color-scheme: light;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --radius: 0.5rem;
+  --background: oklch(0.972 0.007 88);
+  --foreground: oklch(0.24 0.018 262);
+  --card: oklch(0.988 0.005 88);
+  --card-foreground: oklch(0.24 0.018 262);
+  --popover: oklch(0.99 0.004 88);
+  --popover-foreground: oklch(0.24 0.018 262);
+  --primary: oklch(0.47 0.125 258);
+  --primary-foreground: oklch(0.985 0.005 88);
+  --secondary: oklch(0.94 0.01 88);
+  --secondary-foreground: oklch(0.24 0.018 262);
+  --muted: oklch(0.945 0.009 88);
+  --muted-foreground: oklch(0.49 0.017 262);
+  --accent: oklch(0.935 0.013 88);
+  --accent-foreground: oklch(0.24 0.018 262);
+  --destructive: oklch(0.55 0.19 28);
+  --border: oklch(0.895 0.011 88);
+  --input: oklch(0.875 0.012 88);
+  --ring: oklch(0.47 0.125 258);
+  --chart-1: oklch(0.52 0.13 258);
+  --chart-2: oklch(0.6 0.09 190);
+  --chart-3: oklch(0.68 0.13 115);
+  --chart-4: oklch(0.72 0.14 70);
+  --chart-5: oklch(0.52 0.12 330);
+  --sidebar: oklch(0.955 0.009 88);
+  --sidebar-foreground: oklch(0.24 0.018 262);
+  --sidebar-primary: oklch(0.47 0.125 258);
+  --sidebar-primary-foreground: oklch(0.985 0.005 88);
+  --sidebar-accent: oklch(0.925 0.013 88);
+  --sidebar-accent-foreground: oklch(0.24 0.018 262);
+  --sidebar-border: oklch(0.895 0.011 88);
+  --sidebar-ring: oklch(0.47 0.125 258);
   /* Status colours for verdicts, levels and due dates (not part of shadcn) */
-  --success: oklch(0.527 0.154 150.069);
-  --warning: oklch(0.555 0.163 48.998);
+  --success: oklch(0.52 0.12 155);
+  --warning: oklch(0.56 0.14 60);
+  /* The highlighter, and the ink drawn over it */
+  --highlight: oklch(0.92 0.15 108);
+  --highlight-foreground: oklch(0.25 0.03 110);
+  /* Graph-paper dots behind diagrams */
+  --grid-dot: oklch(0.83 0.014 88);
+  --shadow-paper: 0 1px 0 oklch(0.24 0.018 262 / 4%), 0 2px 8px -2px oklch(0.24 0.018 262 / 8%);
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-  --success: oklch(0.792 0.209 151.711);
-  --warning: oklch(0.828 0.189 84.429);
+  --background: oklch(0.195 0.01 262);
+  --foreground: oklch(0.925 0.01 88);
+  --card: oklch(0.228 0.011 262);
+  --card-foreground: oklch(0.925 0.01 88);
+  --popover: oklch(0.245 0.012 262);
+  --popover-foreground: oklch(0.925 0.01 88);
+  --primary: oklch(0.76 0.1 252);
+  --primary-foreground: oklch(0.2 0.02 262);
+  --secondary: oklch(0.27 0.012 262);
+  --secondary-foreground: oklch(0.925 0.01 88);
+  --muted: oklch(0.26 0.011 262);
+  --muted-foreground: oklch(0.7 0.012 88);
+  --accent: oklch(0.285 0.014 262);
+  --accent-foreground: oklch(0.925 0.01 88);
+  --destructive: oklch(0.68 0.17 25);
+  --border: oklch(0.93 0.01 88 / 9%);
+  --input: oklch(0.93 0.01 88 / 14%);
+  --ring: oklch(0.76 0.1 252);
+  --chart-1: oklch(0.72 0.11 255);
+  --chart-2: oklch(0.72 0.09 190);
+  --chart-3: oklch(0.8 0.13 115);
+  --chart-4: oklch(0.8 0.13 70);
+  --chart-5: oklch(0.7 0.12 330);
+  --sidebar: oklch(0.172 0.01 262);
+  --sidebar-foreground: oklch(0.925 0.01 88);
+  --sidebar-primary: oklch(0.76 0.1 252);
+  --sidebar-primary-foreground: oklch(0.2 0.02 262);
+  --sidebar-accent: oklch(0.255 0.012 262);
+  --sidebar-accent-foreground: oklch(0.925 0.01 88);
+  --sidebar-border: oklch(0.93 0.01 88 / 8%);
+  --sidebar-ring: oklch(0.76 0.1 252);
+  --success: oklch(0.75 0.14 155);
+  --warning: oklch(0.8 0.13 75);
+  --highlight: oklch(0.89 0.18 104);
+  --highlight-foreground: oklch(0.2 0.03 110);
+  --grid-dot: oklch(0.93 0.01 88 / 12%);
+  --shadow-paper: 0 1px 0 oklch(0 0 0 / 20%), 0 4px 14px -4px oklch(0 0 0 / 35%);
 }
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
+  --font-heading: var(--font-newsreader);
+  --font-serif: var(--font-newsreader);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -122,6 +135,9 @@
   --color-sidebar-ring: var(--sidebar-ring);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --shadow-paper: var(--shadow-paper);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -145,6 +161,11 @@
   h1, h2, h3 {
     text-wrap: balance;
   }
+  /* Serif for page and section titles: the "notebook" voice. UI labels stay in Geist. */
+  h1, .font-heading {
+    font-family: var(--font-heading);
+    font-optical-sizing: auto;
+  }
   ::selection {
     background: color-mix(in oklch, var(--primary) 16%, transparent);
     color: var(--foreground);
@@ -158,6 +179,93 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* The signature: a highlighter swipe behind text (lower 60%, slightly ragged ends) */
+.hl {
+  background-image: linear-gradient(
+    100deg,
+    transparent 0.2em,
+    color-mix(in oklch, var(--highlight) 75%, transparent) 0.35em,
+    color-mix(in oklch, var(--highlight) 60%, transparent) calc(100% - 0.4em),
+    transparent calc(100% - 0.15em)
+  );
+  background-size: 100% 62%;
+  background-position: 0 85%;
+  background-repeat: no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding-inline: 0.15em;
+  margin-inline: -0.15em;
+}
+.dark .hl {
+  color: var(--foreground);
+  background-image: linear-gradient(
+    100deg,
+    transparent 0.2em,
+    color-mix(in oklch, var(--highlight) 34%, transparent) 0.35em,
+    color-mix(in oklch, var(--highlight) 27%, transparent) calc(100% - 0.4em),
+    transparent calc(100% - 0.15em)
+  );
+}
+
+/* Graph paper: dot grid for diagram canvases */
+.graph-paper {
+  background-color: var(--card);
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+  background-position: 9px 9px;
+}
+
+/* Long-form reading: tie the typography plugin to the theme, serif section titles */
+.markdown {
+  --tw-prose-body: color-mix(in oklch, var(--foreground) 88%, var(--background));
+  --tw-prose-headings: var(--foreground);
+  --tw-prose-bold: var(--foreground);
+  --tw-prose-links: var(--primary);
+  --tw-prose-counters: var(--muted-foreground);
+  --tw-prose-bullets: var(--muted-foreground);
+  --tw-prose-hr: var(--border);
+  --tw-prose-quotes: var(--foreground);
+  --tw-prose-quote-borders: var(--highlight);
+  --tw-prose-th-borders: var(--border);
+  --tw-prose-td-borders: var(--border);
+  --tw-prose-code: var(--foreground);
+  --tw-prose-captions: var(--muted-foreground);
+  --tw-prose-invert-body: color-mix(in oklch, var(--foreground) 88%, var(--background));
+  --tw-prose-invert-headings: var(--foreground);
+  --tw-prose-invert-bold: var(--foreground);
+  --tw-prose-invert-links: var(--primary);
+  --tw-prose-invert-counters: var(--muted-foreground);
+  --tw-prose-invert-bullets: var(--muted-foreground);
+  --tw-prose-invert-hr: var(--border);
+  --tw-prose-invert-quotes: var(--foreground);
+  --tw-prose-invert-quote-borders: var(--highlight);
+  --tw-prose-invert-th-borders: var(--border);
+  --tw-prose-invert-td-borders: var(--border);
+  --tw-prose-invert-code: var(--foreground);
+  font-size: 1.0625rem;
+  line-height: 1.72;
+}
+.markdown :is(h1, h2, h3) {
+  font-family: var(--font-heading);
+  font-optical-sizing: auto;
+  font-weight: 560;
+  letter-spacing: -0.012em;
+}
+.markdown h1 {
+  font-size: 2.5rem;
+  line-height: 1.08;
+  font-weight: 520;
+}
+.markdown h2 {
+  font-size: 1.65rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+.markdown a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 /* Wide markdown tables scroll inside the article instead of the page */
@@ -214,4 +322,65 @@
 .markdown blockquote p:first-of-type::before,
 .markdown blockquote p:last-of-type::after {
   content: none;
+}
+
+/* Frameless desktop app (electron/main.cjs): the header is the title bar. Dragging its empty
+   space moves the window; anything you can click inside it stays clickable. Browsers ignore it. */
+.app-drag-region {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.app-drag-region :is(button, a, input, select, textarea, [role="button"], [role="menuitem"]) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* Sidebar drag-to-resize (components/ui/sidebar.tsx → SidebarRail): follow the pointer
+   with no width animation, and don't select text while dragging. */
+[data-slot="sidebar-wrapper"][data-resizing] :is([data-slot="sidebar-gap"], [data-slot="sidebar-container"]) {
+  transition: none;
+}
+[data-slot="sidebar-wrapper"][data-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* Interactive guide diagram (components/walkthrough/diagram-stage.tsx).
+   hidden = not drawn yet (a faint pencil ghost) · new = added by this step (highlighter) · selected = ink */
+.diagram-stage :is(g.node, path[data-id], g.edgeLabel) {
+  transition: opacity 260ms var(--ease-out);
+}
+.diagram-stage g.node[data-state="hidden"] {
+  opacity: 0.1;
+}
+.diagram-stage :is(path[data-id], g.edgeLabel)[data-state="hidden"] {
+  opacity: 0;
+}
+.diagram-stage g.node[data-state="new"] :is(rect, polygon, path, circle, ellipse) {
+  fill: color-mix(in oklch, var(--highlight) 70%, var(--card)) !important;
+  stroke: color-mix(in oklch, var(--highlight-foreground) 55%, transparent) !important;
+}
+.dark .diagram-stage g.node[data-state="new"] :is(rect, polygon, path, circle, ellipse) {
+  fill: color-mix(in oklch, var(--highlight) 30%, var(--card)) !important;
+  stroke: var(--highlight) !important;
+}
+.diagram-stage path[data-id][data-state="new"] {
+  stroke: var(--foreground) !important;
+}
+.diagram-stage[data-interactive="true"] g.node:not([data-state="hidden"]) {
+  cursor: pointer;
+}
+.diagram-stage[data-interactive="true"] g.node:not([data-state="hidden"]):hover :is(rect, polygon, path, circle, ellipse) {
+  stroke: var(--primary) !important;
+}
+.diagram-stage g.node[data-selected="true"] :is(rect, polygon, path, circle, ellipse) {
+  stroke: var(--primary) !important;
+  stroke-width: 2.5px !important;
+}
+.diagram-stage g.node:focus-visible {
+  outline: none;
+}
+.diagram-stage g.node:focus-visible :is(rect, polygon, path, circle, ellipse) {
+  stroke: var(--ring) !important;
+  stroke-width: 3px !important;
 }

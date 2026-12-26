@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { api, orNotFound, type DsaAttempt } from "@/lib/api";
 import { Markdown } from "@/components/markdown";
 import { SolutionButton } from "@/components/solution-button";
+import { MarkSolvedButton } from "@/components/mark-solved-button";
 import { levelTone, PageSkeleton, StatusBadge, verdictTone } from "@/components/dashboard";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -76,8 +77,12 @@ async function Problem({ params }: { params: PageProps<"/dsa/[ref]">["params"] }
           <StatusBadge tone={levelTone(p.level)}>{p.level}</StatusBadge>
           <StatusBadge tone={p.status === "Cleared" ? "success" : "neutral"}>{p.status}</StatusBadge>
           <StatusBadge>{p.pattern}</StatusBadge>
-          {p.solutionMd && p.lcNumber && (
-            <div className="ml-auto">
+          {p.lcNumber && (p.status !== "Cleared" || p.solutionMd) && (
+            <div className="ml-auto flex items-center gap-2">
+              {p.status !== "Cleared" && (
+                <MarkSolvedButton lcNumber={p.lcNumber} helped={Boolean(p.solutionShownAt)} />
+              )}
+              {p.solutionMd && (
               <SolutionButton
                 lcNumber={p.lcNumber}
                 revealed={p.status === "Cleared" || Boolean(p.solutionShownAt)}
@@ -88,6 +93,7 @@ async function Problem({ params }: { params: PageProps<"/dsa/[ref]">["params"] }
               >
                 <Markdown>{p.solutionMd}</Markdown>
               </SolutionButton>
+              )}
             </div>
           )}
         </div>

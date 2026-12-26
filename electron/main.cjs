@@ -1,5 +1,5 @@
 // electron/main.cjs
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const http = require('http');
@@ -66,9 +66,15 @@ function setupDatabaseEnv() {
 const extraPath = resolveNodePath();
 const dbOverrides = setupDatabaseEnv();
 
+// The server keeps its cache here between launches (frontend/server/lib/disk-cache.ts): the OS's
+// per-user app-data folder, fixed to "Preparation" so dev, packaged and any repo location share it.
+// Linux ~/.config/Preparation · macOS ~/Library/Application Support/Preparation · Windows %APPDATA%\Preparation
+const cacheDir = path.join(app.getPath('appData'), 'Preparation', 'cache');
+
 const serviceEnv = {
   ...process.env,
   ...dbOverrides,
+  PREP_CACHE_DIR: cacheDir,
   PATH: extraPath ? `${extraPath}:${process.env.PATH || ''}` : process.env.PATH,
   PORT: '9121',
 };
@@ -199,12 +205,36 @@ function createMainWindow() {
     title: 'Preparation — Full Stack SDE-2 Workspace',
     icon: path.join(__dirname, 'icon.png'),
     backgroundColor: '#09090b', // Matches dark mode zinc/slate
+    // No OS title bar or menu bar: the app header is the title bar (drag region + window buttons)
+    frame: false,
+    autoHideMenuBar: true,
+    show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
       contextIsolation: true,
     },
   });
+
+  // Open maximized for the most visible height
+  mainWindow.maximize();
+  mainWindow.show();
+
+  // The menu is gone (Menu.setApplicationMenu(null)), and its reload shortcuts with it: add them back.
+  // Ctrl+R / F5 = reload, Ctrl+Shift+R / Ctrl+F5 = force reload (ignore the HTTP cache).
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    const key = input.key.toLowerCase();
+    const isReload = (input.control && key === 'r') || key === 'f5';
+    if (!isReload) return;
+    event.preventDefault();
+    if (input.shift || (input.control && key === 'f5')) mainWindow.webContents.reloadIgnoringCache();
+    else mainWindow.webContents.reload();
+  });
+
+  const sendMaximized = () => mainWindow?.webContents.send('window:maximized-change', mainWindow.isMaximized());
+  mainWindow.on('maximize', sendMaximized);
+  mainWindow.on('unmaximize', sendMaximized);
 
   // Display initial loading state while servers spin up
   const loadingHtml = `
@@ -269,7 +299,21 @@ function createMainWindow() {
   });
 }
 
+// Window buttons drawn in the app header (electron/preload.cjs → windowControls)
+const senderWindow = (event) => BrowserWindow.fromWebContents(event.sender);
+ipcMain.on('window:minimize', (event) => senderWindow(event)?.minimize());
+ipcMain.on('window:toggle-maximize', (event) => {
+  const win = senderWindow(event);
+  if (!win) return;
+  if (win.isMaximized()) win.unmaximize();
+  else win.maximize();
+});
+ipcMain.on('window:close', (event) => senderWindow(event)?.close());
+ipcMain.on('window:force-reload', (event) => event.sender.reloadIgnoringCache());
+ipcMain.handle('window:is-maximized', (event) => Boolean(senderWindow(event)?.isMaximized()));
+
 app.whenReady().then(async () => {
+  Menu.setApplicationMenu(null);
   createMainWindow();
 
   // Start background services

@@ -223,7 +223,16 @@ const OPEN_VERDICTS = ["pending", "skipped"];
  *   SD:  the same for frontend system design (stories with track fsd, sessions of kind fsd).
  */
 export async function lessonGate(date: string): Promise<LessonGate> {
-  const lessons = (await listLessons()).filter((l) => l.date && l.date < date);
+  // Independent reads: run them together (the DB is remote, so sequential awaits add up)
+  const [allLessons, lldSessions, hldSessions, fsdSessions, stories] = await Promise.all([
+    listLessons(),
+    listSessions("lld"),
+    listSessions("hld"),
+    listSessions("fsd"),
+    prisma.story.findMany({ include: { document: { select: { title: true } } } }),
+  ]);
+  const sessionsByKind = { lld: lldSessions, hld: hldSessions, fsd: fsdSessions };
+  const lessons = allLessons.filter((l) => l.date && l.date < date);
   const previous = lessons[0];
   if (!previous?.date) {
     return { date, ready: true, reason: "No earlier lesson", previousLesson: null, tracks: [] };
@@ -240,14 +249,14 @@ export async function lessonGate(date: string): Promise<LessonGate> {
     done: newProblems.filter((p) => p.done).map(lcLabel),
   };
 
-  const sessionGate = async (kind: "lld" | "hld" | "fsd", isOver = (verdict: string) => !OPEN_VERDICTS.includes(verdict)) => {
-    const latest = (await listSessions(kind))[0];
+  const sessionGate = (kind: "lld" | "hld" | "fsd", isOver = (verdict: string) => !OPEN_VERDICTS.includes(verdict)) => {
+    const latest = sessionsByKind[kind][0];
     if (!latest) return null;
     const label = `${latest.project ? `${latest.project} · ` : ""}${latest.task}`.slice(0, 120);
     return { over: isOver(latest.verdict), label };
   };
 
-  const lldSession = await sessionGate("lld");
+  const lldSession = sessionGate("lld");
   const lld: TrackGate = {
     track: "LLD",
     over: lldSession ? lldSession.over : null,
@@ -255,14 +264,13 @@ export async function lessonGate(date: string): Promise<LessonGate> {
     done: lldSession?.over ? [lldSession.label] : [],
   };
 
-  const stories = await prisma.story.findMany({ include: { document: { select: { title: true } } } });
   const storyLabel = (s: (typeof stories)[number]) => `Story #${s.number} ${s.document.title}`;
   // Backend HLD and frontend system design are separate rounds, so separate classes
-  const designGate = async (track: "hld" | "fsd", name: "HLD" | "SD"): Promise<TrackGate> => {
+  const designGate = (track: "hld" | "fsd", name: "HLD" | "SD"): TrackGate => {
     const own = stories.filter((s) => s.track === track);
     const passed = own.filter((s) => s.passedAt && s.passedAt >= since);
     const shown = own.filter((s) => s.status !== "passed" && s.lastShown && s.lastShown >= since);
-    const session = await sessionGate(track, (verdict) => verdict === "interview-ready");
+    const session = sessionGate(track, (verdict) => verdict === "interview-ready");
     return {
       track: name,
       over: passed.length > 0 || session?.over ? true : shown.length || session ? false : null,
@@ -270,8 +278,8 @@ export async function lessonGate(date: string): Promise<LessonGate> {
       done: [...passed.map(storyLabel), ...(session?.over ? [session.label] : [])],
     };
   };
-  const hld = await designGate("hld", "HLD");
-  const sd = await designGate("fsd", "SD");
+  const hld = designGate("hld", "HLD");
+  const sd = designGate("fsd", "SD");
 
   const tracks = [dsa, lld, hld, sd];
   const over = tracks.filter((t) => t.over === true).map((t) => t.track);

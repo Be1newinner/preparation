@@ -1,5 +1,6 @@
 import { prisma } from "@server/lib/db";
 import { ALL_CACHE_TAGS, CACHE_TTL_MS, type CacheTag } from "@/lib/cache-tags";
+import { loadDiskCache, scheduleDiskSave } from "@server/lib/disk-cache";
 
 const VERSIONS_KEY = "cache.versions";
 const MAX_ENTRIES = 500;
@@ -33,9 +34,32 @@ const state = (globalForCache.prepServerCache ??= {
   versions: initialVersions(),
 });
 
-/** Reads tag versions from Postgres (`AppState`) with a safe fallback to in-memory versions. */
-export async function getTagVersions(): Promise<TagVersions> {
-  if (process.env.NODE_ENV === "test") return { ...state.versions };
+const globalForSync = globalThis as unknown as {
+  prepVersionSync?: { inflight: Promise<TagVersions> | null; lastAt: number; synced: boolean };
+};
+const sync = (globalForSync.prepVersionSync ??= { inflight: null, lastAt: 0, synced: false });
+
+// Desktop app: start from the cache saved on this computer (server/lib/disk-cache.ts), once per
+// process. Its versions count as known, so even the first page after a launch renders without
+// waiting on the database; the background check and the "page updated" pill catch anything newer.
+const globalForDisk = globalThis as unknown as { prepDiskCacheLoaded?: boolean };
+if (!globalForDisk.prepDiskCacheLoaded) {
+  globalForDisk.prepDiskCacheLoaded = true;
+  const saved = loadDiskCache<CacheEntry>();
+  if (saved) {
+    for (const t of ALL_CACHE_TAGS) {
+      const v = saved.versions[t];
+      if (typeof v === "number" && v > state.versions[t]) state.versions[t] = v;
+    }
+    for (const [key, entry] of saved.entries) if (!state.entries.has(key)) state.entries.set(key, entry);
+    sync.synced = true;
+  }
+}
+
+const persist = () =>
+  scheduleDiskSave(() => ({ versions: { ...state.versions }, entries: [...state.entries.entries()] }));
+
+async function readTagVersions(): Promise<TagVersions> {
   try {
     const row = await prisma.appState.findUnique({ where: { key: VERSIONS_KEY } });
     if (row?.value) {
@@ -48,11 +72,43 @@ export async function getTagVersions(): Promise<TagVersions> {
           changed = true;
         }
       }
-      if (changed) pruneStaleEntries();
+      if (changed) {
+        pruneStaleEntries();
+        persist();
+      }
     }
+    sync.synced = true;
   } catch {
     // Keep serving from in-memory versions if AppState isn't available yet
   }
+  sync.lastAt = Date.now();
+  return { ...state.versions };
+}
+
+/**
+ * Reads tag versions from Postgres (`AppState`) with a safe fallback to in-memory versions.
+ * Concurrent callers share one query. Writes made elsewhere (CLI scripts, the nightly job,
+ * another instance) show up here.
+ */
+export async function getTagVersions(): Promise<TagVersions> {
+  if (process.env.NODE_ENV === "test") return { ...state.versions };
+  sync.inflight ??= readTagVersions().finally(() => {
+    sync.inflight = null;
+  });
+  return sync.inflight;
+}
+
+/**
+ * Versions for a page render, without waiting on the database (stale-while-revalidate):
+ * returns what this process already knows and refreshes it in the background (at most once a
+ * second). Only the process's very first render waits, so a cold start never serves stale data.
+ * A page rendered from older versions is caught after it loads: components/freshness-pill.tsx
+ * compares them with `/api/v1/cache/versions` and offers the newer page.
+ */
+export async function renderTagVersions(): Promise<TagVersions> {
+  if (process.env.NODE_ENV === "test") return { ...state.versions };
+  if (!sync.synced) return getTagVersions();
+  if (!sync.inflight && Date.now() - sync.lastAt > 1000) void getTagVersions();
   return { ...state.versions };
 }
 
@@ -73,6 +129,7 @@ export function bumpLocalTags(tags: CacheTag[]): TagVersions {
     state.versions[tag] = Math.max(state.versions[tag] + 1, now);
   }
   pruneStaleEntries();
+  persist();
   return { ...state.versions };
 }
 
@@ -97,6 +154,7 @@ export function clearServerCache(): void {
   state.entries.clear();
   state.inflight.clear();
   state.versions = initialVersions();
+  persist();
 }
 
 /**
@@ -137,6 +195,7 @@ export async function getCached<T>(
         versions: snapshot,
         expiresAt: Date.now() + CACHE_TTL_MS,
       });
+      persist();
       return value;
     })
     .finally(() => {

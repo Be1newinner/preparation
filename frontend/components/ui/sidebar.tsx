@@ -31,6 +31,12 @@ const SIDEBAR_WIDTH = "16rem"
 const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
+// Drag-to-resize (SidebarRail): width limits in px, remembered per browser
+const SIDEBAR_WIDTH_STORAGE_KEY = "sidebar_width"
+const SIDEBAR_MIN_WIDTH = 192 // 12rem
+const SIDEBAR_MAX_WIDTH = 448 // 28rem
+const clampSidebarWidth = (px: number) =>
+  Math.round(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, px)))
 
 type SidebarContextProps = {
   state: "expanded" | "collapsed"
@@ -109,6 +115,23 @@ function SidebarProvider({
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [toggleSidebar])
 
+  // Restore the width the user dragged to (SidebarRail). Applied without the width animation.
+  const wrapperRef = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    const wrapper = wrapperRef.current
+    let saved: number | null = null
+    try {
+      saved = Number(localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY)) || null
+    } catch {
+      // storage blocked: keep the default width
+    }
+    if (!wrapper || !saved) return
+    wrapper.dataset.resizing = "true"
+    wrapper.style.setProperty("--sidebar-width", `${clampSidebarWidth(saved)}px`)
+    const frame = requestAnimationFrame(() => delete wrapper.dataset.resizing)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
   // We add a state so that we can do data-state="expanded" or "collapsed".
   // This makes it easier to style the sidebar with Tailwind classes.
   const state = open ? "expanded" : "collapsed"
@@ -129,6 +152,7 @@ function SidebarProvider({
   return (
     <SidebarContext.Provider value={contextValue}>
       <div
+        ref={wrapperRef}
         data-slot="sidebar-wrapper"
         style={
           {
@@ -277,8 +301,57 @@ function SidebarTrigger({
   )
 }
 
-function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
-  const { toggleSidebar } = useSidebar()
+/**
+ * The sidebar's edge: drag it to resize the open sidebar (width saved in localStorage),
+ * click it to collapse / expand.
+ */
+function SidebarRail({ className, onPointerDown, onClick, ...props }: React.ComponentProps<"button">) {
+  const { toggleSidebar, open } = useSidebar()
+  // A drag ends with a click event on the rail; this swallows it so a resize doesn't also collapse
+  const justResized = React.useRef(false)
+
+  const startResize = (event: React.PointerEvent<HTMLButtonElement>) => {
+    onPointerDown?.(event)
+    if (event.button !== 0 || !open) return // collapsed: a plain click expands it
+    const rail = event.currentTarget
+    const wrapper = rail.closest<HTMLElement>('[data-slot="sidebar-wrapper"]')
+    const container = rail.closest<HTMLElement>('[data-slot="sidebar-container"]')
+    if (!wrapper || !container) return
+
+    const direction = container.dataset.side === "right" ? -1 : 1
+    const startX = event.clientX
+    const startWidth = container.getBoundingClientRect().width
+    let width = startWidth
+    let moved = false
+    rail.setPointerCapture(event.pointerId)
+
+    const onMove = (e: PointerEvent) => {
+      const dx = (e.clientX - startX) * direction
+      if (!moved && Math.abs(dx) < 3) return // tiny jitter on a click isn't a drag
+      if (!moved) {
+        moved = true
+        wrapper.dataset.resizing = "true" // no width animation while following the pointer
+      }
+      width = clampSidebarWidth(startWidth + dx)
+      wrapper.style.setProperty("--sidebar-width", `${width}px`)
+    }
+    const onEnd = () => {
+      rail.removeEventListener("pointermove", onMove)
+      rail.removeEventListener("pointerup", onEnd)
+      rail.removeEventListener("pointercancel", onEnd)
+      if (!moved) return
+      delete wrapper.dataset.resizing
+      justResized.current = true
+      try {
+        localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(width))
+      } catch {
+        // storage blocked: the width lasts until reload
+      }
+    }
+    rail.addEventListener("pointermove", onMove)
+    rail.addEventListener("pointerup", onEnd)
+    rail.addEventListener("pointercancel", onEnd)
+  }
 
   return (
     <button
@@ -286,11 +359,19 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
       data-slot="sidebar-rail"
       aria-label="Toggle Sidebar"
       tabIndex={-1}
-      onClick={toggleSidebar}
-      title="Toggle Sidebar"
+      onPointerDown={startResize}
+      onClick={(event) => {
+        if (justResized.current) {
+          justResized.current = false
+          return
+        }
+        onClick?.(event)
+        toggleSidebar()
+      }}
+      title={open ? "Drag to resize · click to collapse" : "Expand sidebar"}
       className={cn(
         "absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
-        "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",
+        "touch-none in-data-[side=left]:cursor-col-resize in-data-[side=right]:cursor-col-resize",
         "[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
         "group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar",
         "[[data-side=left][data-collapsible=offcanvas]_&]:-right-2",

@@ -22,7 +22,7 @@ describe("cache tags & 1-week TTL", () => {
     expect(tagsForGetPath("/scheduler")).toBeNull();
     expect(tagsForGetPath("/cache/versions")).toBeNull();
 
-    expect(invalidationTagsForMutation("/dsa/problems/121/attempts")).toEqual(["dsa", "scheduler", "review"]);
+    expect(invalidationTagsForMutation("/dsa/problems/121/attempts")).toEqual(["dsa", "scheduler", "review", "lessons", "documents"]);
     expect(invalidationTagsForMutation("/boards/abc")).toEqual(["boards"]);
     expect(isDateScopedPath("/review/cards")).toBe(true);
     expect(isDateScopedPath("/dsa/weeks")).toBe(false);

@@ -17,8 +17,51 @@ function loadMermaid(): Promise<Mermaid> {
   return loading;
 }
 
+/** A CSS colour token (any syntax, e.g. oklch) as #rrggbb: Mermaid's colour maths only reads hex/rgb. */
+function tokenHex(name: string): string {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#888";
+  const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  if (!ctx) return "#888888";
+  ctx.fillStyle = value;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Diagrams drawn in the app's own ink and paper (globals.css tokens), light or dark. */
+function themeVariables(dark: boolean) {
+  const card = tokenHex("--card");
+  const ink = tokenHex("--foreground");
+  const muted = tokenHex("--muted");
+  const line = tokenHex("--muted-foreground");
+  return {
+    darkMode: dark,
+    background: card,
+    fontFamily: "var(--font-geist-sans), ui-sans-serif, system-ui",
+    fontSize: "14px",
+    primaryColor: card,
+    primaryTextColor: ink,
+    primaryBorderColor: line,
+    secondaryColor: muted,
+    tertiaryColor: muted,
+    lineColor: line,
+    textColor: ink,
+    mainBkg: card,
+    nodeBorder: line,
+    clusterBkg: muted,
+    clusterBorder: tokenHex("--border"),
+    edgeLabelBackground: card,
+    titleColor: ink,
+    actorBkg: card,
+    actorBorder: line,
+    signalColor: ink,
+    noteBkgColor: tokenHex("--highlight"),
+    noteTextColor: tokenHex("--highlight-foreground"),
+  };
+}
+
 /** Mermaid source → sanitized SVG markup. Re-renders when the theme flips. */
-function useMermaid(code: string): { svg: string | null; error: string | null } {
+export function useMermaid(code: string): { svg: string | null; error: string | null } {
   const id = `mermaid-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const { resolvedTheme } = useTheme();
   const [svg, setSvg] = useState<string | null>(null);
@@ -32,7 +75,8 @@ function useMermaid(code: string): { svg: string | null; error: string | null } 
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: "strict",
-          theme: resolvedTheme === "dark" ? "dark" : "default",
+          theme: "base",
+          themeVariables: themeVariables(resolvedTheme === "dark"),
           fontFamily: "inherit",
           flowchart: { htmlLabels: true, curve: "basis" },
         });

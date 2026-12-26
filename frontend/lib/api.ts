@@ -11,9 +11,10 @@ import { canExposeErrors } from "@/lib/auth";
 import { isDateScopedPath, invalidationTagsForMutation, tagsForGetPath } from "@/lib/cache-tags";
 import { todayIso } from "@/lib/dates";
 import { dispatchApiRequest } from "@server/dispatch";
-import { getCached, getTagVersions, invalidateTags } from "@server/lib/cache";
+import { getCached, invalidateTags, renderTagVersions } from "@server/lib/cache";
 
-const getRequestTagVersions = cache(() => getTagVersions());
+/** One snapshot of cache versions per request, taken without waiting on the DB (see renderTagVersions). */
+export const getRequestTagVersions = cache(() => renderTagVersions());
 
 export class ApiError extends Error {
   public digest?: string;
@@ -52,7 +53,7 @@ function withExposedDigest(err: ApiError, expose: boolean, stack?: string): ApiE
   return err;
 }
 
-async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+async function request<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<T> {
   const callerAuth = await incomingAuthHeader();
   const expose = canExposeErrors(callerAuth);
 
@@ -120,6 +121,13 @@ async function get<T>(path: string): Promise<T> {
 /** Writes, for Server Actions (app/hld/check/actions.ts). */
 export async function post<T>(path: string, body: unknown = {}): Promise<T> {
   const data = await request<T>("POST", path, body);
+  await invalidateTags(invalidationTagsForMutation(path));
+  return data;
+}
+
+/** Partial updates, for Server Actions (app/dsa/actions.ts). */
+export async function patch<T>(path: string, body: unknown): Promise<T> {
+  const data = await request<T>("PATCH", path, body);
   await invalidateTags(invalidationTagsForMutation(path));
   return data;
 }

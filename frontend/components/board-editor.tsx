@@ -50,9 +50,12 @@ export function BoardEditor({ id, track }: { id: string; track: BoardTrack }) {
     setShowAnswer(board.mode === "copy");
   }, [board]);
 
-  const flush = useCallback(async () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
+  // The save in flight, if any. Saves never overlap: a slow PATCH (e.g. a stalled connection)
+  // finishing after a newer one would otherwise overwrite the newer scene with the older one.
+  const saving = useRef<Promise<void> | null>(null);
+
+  /** Saves whatever scene is newest at the moment it runs (nothing if it's already saved). */
+  const saveLatest = useCallback(async () => {
     const scene = pending.current;
     if (!scene) return;
     pending.current = null;
@@ -68,6 +71,17 @@ export function BoardEditor({ id, track }: { id: string; track: BoardTrack }) {
       setSave("error");
     }
   }, [globalMutate, id, mutate, track]);
+
+  /** Queues a save after the one in flight, so saves reach the server in the order they were made. */
+  const flush = useCallback((): Promise<void> => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const next: Promise<void> = (saving.current ?? Promise.resolve()).then(saveLatest).finally(() => {
+      if (saving.current === next) saving.current = null;
+    });
+    saving.current = next;
+    return next;
+  }, [saveLatest]);
 
   const onChange = useCallback(
     ({ scene }: CanvasChange) => {
