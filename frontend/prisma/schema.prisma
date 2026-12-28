@@ -519,7 +519,7 @@ model Board {
 /// One chapter of a track's Concepts section: a pattern or idea to know at the SDE-2 level.
 model Concept {
   id        Int               @id @default(autoincrement())
-  track     String // dsa | lld | hld | fsd
+  track     String // dsa | lld | hld | fsd | python | node | databases | sql | postgresql | mongodb | redis
   slug      String // in the URL: /lld/concepts/<slug>
   position  Int // reading order within the track
   group     String // "Behavioral patterns", "Caching", …

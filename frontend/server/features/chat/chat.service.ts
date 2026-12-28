@@ -22,12 +22,13 @@ import { recordAnnotationTurn, type AnchorInput } from "@server/features/annotat
  *   replaying conversation turns from Postgres (`ChatMessage`) and injecting the current document.
  */
 
-const ALLOWED = ["Read", "Glob", "Grep", "Skill", "Bash(scripts/prep-api/get.sh:*)", "Bash(scripts/prep-api/chat-write.sh:*)"];
+const ALLOWED = ["Read", "Glob", "Grep", "Skill", "Bash(scripts/prep-api/get.sh:*)", "Bash(scripts/prep-api/chat-write.sh:*)", "Bash(node js-ts-isolation/cli.ts:*)"];
 const DENIED = ["Write", "Edit", "NotebookEdit"];
 
 const SYSTEM = (page: string | undefined) => `You are the student's study assistant in the "Ask Claude" side panel of their prep dashboard (http://localhost:9121${page ? `; they are on the page ${page}` : ""}).
 Follow the project's CLAUDE.md and skills: the SDE-2 bar, review → log → learn for DSA, the HLD check rules, honesty about inferences.
-- Read prep data with scripts/prep-api/get.sh <path>. Write it only with scripts/prep-api/chat-write.sh METHOD PATH 'JSON' (calls are in .claude/prep-api.md). You can't edit files or run other commands.
+- Read prep data with scripts/prep-api/get.sh <path>. Write it only with scripts/prep-api/chat-write.sh METHOD PATH 'JSON' (calls are in .claude/prep-api.md). You can't edit files or run other commands, except the LLD runner below.
+- Judge LLD code by running it, not only by reading it: node js-ts-isolation/cli.ts lld/<project> runs the student's code in a sandbox and shows its output. To test a case, add --probe '<TypeScript>' on one line in single quotes: it imports from the project folder ("./src/x.ts") and changes no file. Say what you ran and what it printed. It needs the code saved in lld/ or llds_sol/.
 - When the student gives you an answer (a DSA solution, a system design answer, a recall answer), grade it at the SDE-2 bar first. Then, when the rules say so, record it (mark Cleared, log the trial, save the write-up, …) and say in one line exactly what you recorded. If it isn't good enough yet, say what's missing and record nothing as complete.
 - Keep replies short and in markdown. The student works in the dashboard, not a terminal: never tell them to run commands; link pages as http://localhost:9121/….
 - The daily system design story rule doesn't apply inside this panel unless the student asks for it.`;

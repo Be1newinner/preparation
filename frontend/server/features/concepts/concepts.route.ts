@@ -8,7 +8,8 @@ import * as service from "./concepts.service";
 import { conceptParams, saveConceptBody, trackParams, type SaveConceptDto, type Track } from "./concepts.schema";
 
 /**
- * Concept chapters — mounted at /api/v1/concepts   (track = dsa | lld | hld | fsd)
+ * Concept chapters — mounted at /api/v1/concepts   (track = dsa | lld | hld | fsd | python | node |
+ *   databases | sql | postgresql | mongodb | redis)
  *
  * GET /:track        → the chapters in reading order, without bodies
  * GET /:track/:slug  → one chapter with its questions, and its neighbours

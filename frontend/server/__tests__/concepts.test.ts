@@ -11,8 +11,8 @@ const chapter = {
 };
 
 describe("concepts schema", () => {
-  it("accepts the four tracks only", () => {
-    for (const track of ["dsa", "lld", "hld", "fsd"]) expect(trackParams.safeParse({ track }).success).toBe(true);
+  it("accepts the known tracks only", () => {
+    for (const track of ["dsa", "lld", "hld", "fsd", "python", "node", "databases", "sql", "postgresql", "mongodb", "redis"]) expect(trackParams.safeParse({ track }).success).toBe(true);
     expect(trackParams.safeParse({ track: "behavioral" }).success).toBe(false);
   });
 

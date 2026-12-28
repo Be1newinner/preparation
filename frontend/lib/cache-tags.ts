@@ -119,7 +119,7 @@ export function invalidationTagsForMutation(apiPath: string): CacheTag[] {
 export function tagsForPage(pathname: string): CacheTag[] {
   const p = pathname.replace(/\/+$/, "") || "/";
   if (p === "/") return ["dsa", "documents", "lessons", "review", "scheduler", "design", "stories", "check-ins"];
-  if (/^\/(dsa|lld|hld|fsd)\/concepts(\/|$)/.test(p)) return ["concepts"];
+  if (/^\/((dsa|lld|hld|fsd|python|node)\/concepts|databases)(\/|$)/.test(p)) return ["concepts"];
   if (p.startsWith("/dsa")) return ["dsa", "program"];
   if (p.startsWith("/hld") || p.startsWith("/fsd")) return ["stories", "design", "documents", "boards", "program"];
   if (p.startsWith("/lld")) return ["design", "documents", "program"];

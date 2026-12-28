@@ -1,0 +1,10 @@
+{
+  "name": "js-ts-isolation",
+  "private": true,
+  "type": "module",
+  "description": "Runs the LLD JavaScript / TypeScript code in an isolated sandbox and streams its output",
+  "scripts": {
+    "run": "node cli.ts",
+    "test": "node --test test/*.test.ts"
+  }
+}

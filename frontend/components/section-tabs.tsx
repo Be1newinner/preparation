@@ -45,6 +45,18 @@ const sections: Record<string, { prefix: string; tabs: Tab[] }> = {
       { href: "/fsd/learnings", title: "Mistakes" },
     ],
   },
+  Python: { prefix: "/python", tabs: [{ href: "/python/concepts", title: "Concepts" }] },
+  "Node.js": { prefix: "/node", tabs: [{ href: "/node/concepts", title: "Concepts" }] },
+  Databases: {
+    prefix: "/databases",
+    tabs: [
+      { href: "/databases/fundamentals", title: "Fundamentals" },
+      { href: "/databases/sql", title: "SQL" },
+      { href: "/databases/postgresql", title: "PostgreSQL" },
+      { href: "/databases/mongodb", title: "MongoDB" },
+      { href: "/databases/redis", title: "Redis" },
+    ],
+  },
 };
 
 const matches = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);

@@ -458,7 +458,9 @@ export interface StoryIdea {
 
 // ─── Concepts ─────────────────────────────────────────────────────────────────
 
-export type ConceptTrack = "dsa" | "lld" | "hld" | "fsd";
+export type ConceptTrack =
+  | "dsa" | "lld" | "hld" | "fsd" | "python" | "node"
+  | "databases" | "sql" | "postgresql" | "mongodb" | "redis";
 
 /** A chapter in the list, without its body */
 export interface ConceptRow {

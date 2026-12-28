@@ -17,7 +17,7 @@ don't recreate them.
 | Evening check-ins | `/api/v1/check-ins/*` | the "🌙 Tonight's check-in" section of a lesson |
 | Daily lessons | `/api/v1/documents/lessons/*` (see Documents) | `interviews/days/*.md`, `today.md` |
 | Team: inbox, decisions, rejected proposals, needs-you, meetings, memory, nightly diffs | `/api/v1/team/*` (see Team) | `interviews/team/**` |
-| Concept chapters with questions and answers (Concepts tab of DSA, LLD, HLD, Frontend SD) | `/api/v1/concepts/*` (see Concepts) | — |
+| Concept chapters with questions and answers (Concepts tab of DSA, LLD, HLD, Frontend SD, Python, Node.js; Databases) | `/api/v1/concepts/*` (see Concepts) | — |
 | Whiteboards (Excalidraw boards for HLD / frontend SD diagrams; Mermaid blocks in any page open onto one) | `/api/v1/boards` (see Boards) | — |
 | Program files: lesson / check-in rules, lesson template, teaching method (`program/*`), 12-week plan, weeks, learner profile, weekly self-check (`plan/*`) | `/api/v1/program/*`, versioned (see Program files) | `interviews/program/**`, `interviews/plan/**` |
 | Job search: resume checklist, referral outreach, applications, behavioral prep (the student's own) | `/api/v1/program/files/job-search/*`, versioned, outside the team's zone (see Program files) | `job-search/**` |
@@ -139,6 +139,7 @@ The three tracks have the same three parts: **plan** (problems: LLD builds (`tra
 | Write or fix its question | `PATCH …/lld/problems/<n>` `{ "questionMd": "…" }` |
 | Its reference solution: every file of `llds_sol/*/<NN>-<name>/` plus `shared/` (`[]` = none yet), read live from the repo; dashboard `/lld/<n>` → Solution → `/lld/<n>/code_editor` | `GET …/lld/problems/<n>/solution` |
 | Run its demo (the editor's Run buttons; 10 s limit). FDE solutions (#70-76) also have a Python version in `python/` | `POST …/lld/problems/<n>/solution/run?language=typescript` (default) or `python` → `{ command, output, exitCode, durationMs }` |
+| Run the student's **own** LLD code (or a solution) isolated, with live output: not an API call but `node js-ts-isolation/cli.ts lld/<project>`; add `--probe '<TypeScript>'` to test a case without touching a file (see `js-ts-isolation/README.md`) | — |
 | Change a build's status (`todo` / `in-progress` / `practised` / `interview-ready`) or week | `PATCH …/lld/problems/<n>` `{ "status": "practised" }` |
 | Session log, newest first | `GET …/lld/sessions` |
 | Log a session (number = next; a `todo` build becomes `in-progress`) | `POST …/lld/sessions` `{ "date", "problemNumber", "project", "projectPath", "task", "mode" }` |
@@ -281,15 +282,15 @@ Who writes: the team (`scripts/prep-api/team-write.sh PATCH|PUT /program/files/�
 
 ## Concepts (`/api/v1/concepts`, chapters per track)
 
-Dashboard: the **Concepts** tab of each track (`/dsa/concepts`, `/lld/concepts`, `/hld/concepts`, `/fsd/concepts`), one page per chapter (`/lld/concepts/strategy`).
+Dashboard: the **Concepts** tab of each track (`/dsa/concepts`, `/lld/concepts`, `/hld/concepts`, `/fsd/concepts`, `/python/concepts`, `/node/concepts`; Python and Node.js are their own sidebar entries), one page per chapter (`/lld/concepts/strategy`). **Databases** is one sidebar entry with five tabs, each its own track: `databases` (page `/databases/fundamentals`), `sql`, `postgresql`, `mongodb`, `redis` (pages `/databases/<track>`).
 
 | Need | Call |
 |---|---|
-| List in reading order (no bodies) | `GET /concepts/<dsa\|lld\|hld\|fsd>` |
+| List in reading order (no bodies) | `GET /concepts/<dsa\|lld\|hld\|fsd\|python\|node\|databases\|sql\|postgresql\|mongodb\|redis>` |
 | One chapter with its questions, previous and next | `GET /concepts/<track>/<slug>` |
 | Add or replace a chapter (replaces all its questions, so send every one) | `PUT /concepts/<track>/<slug>` `{ "position", "group", "title", "summary", "bodyMd", "questions": [{ "question", "answerMd" }] }` |
 
-Link chapters as `/lld/concepts/<slug>`. Code is Python in DSA and TypeScript elsewhere, diagrams are Mermaid, and `$` in text starts maths, so write ₹ or "dollars".
+Link chapters as `/lld/concepts/<slug>`, or `/databases/<fundamentals|sql|postgresql|mongodb|redis>/<slug>` for databases. Code is Python in DSA and Python, and TypeScript elsewhere, diagrams are Mermaid, and `$` in text starts maths, so write ₹ or "dollars".
 
 ## Boards (`/api/v1/boards`, Excalidraw whiteboards)
 

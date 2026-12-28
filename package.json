@@ -19,7 +19,8 @@
     "build": "pnpm --dir frontend build",
     "build:electron": "node scripts/bump-patch.js && node scripts/write-repo-root.js && pnpm build && electron-builder",
     "build:electron:dir": "node scripts/bump-patch.js && node scripts/write-repo-root.js && pnpm build && electron-builder --dir",
-    "test": "pnpm --dir frontend test"
+    "test": "pnpm --dir frontend test",
+    "test:isolation": "pnpm --dir js-ts-isolation test"
   },
   "build": {
     "appId": "com.preparation.app",

@@ -1,6 +1,12 @@
 import { z } from "@server/lib/zod";
 
-export const trackParams = z.object({ track: z.enum(["dsa", "lld", "hld", "fsd"]) });
+/** "databases" is the shared fundamentals; the other database tracks each have their own tab. */
+export const TRACKS = [
+  "dsa", "lld", "hld", "fsd", "python", "node",
+  "databases", "sql", "postgresql", "mongodb", "redis",
+] as const;
+
+export const trackParams = z.object({ track: z.enum(TRACKS) });
 export const conceptParams = trackParams.extend({
   slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use lowercase words joined by hyphens").max(80),
 });

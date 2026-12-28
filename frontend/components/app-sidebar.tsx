@@ -7,10 +7,13 @@ import {
   BookOpen,
   Brain,
   Code,
+  Database,
+  Hexagon,
   ListChecks,
   Network,
   PanelsTopLeft,
   Sun,
+  Terminal,
 } from "lucide-react";
 import {
   Sidebar,
@@ -34,6 +37,9 @@ const main: NavItem[] = [
   { href: "/lld", title: "LLD", icon: Code },
   { href: "/hld/check", title: "HLD", icon: Network },
   { href: "/fsd/check", title: "Frontend SD", icon: PanelsTopLeft },
+  { href: "/python/concepts", title: "Python", icon: Terminal },
+  { href: "/node/concepts", title: "Node.js", icon: Hexagon },
+  { href: "/databases/fundamentals", title: "Databases", icon: Database },
 ];
 
 function activeHref(pathname: string): string | undefined {
