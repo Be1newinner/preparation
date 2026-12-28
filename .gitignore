@@ -36,4 +36,4 @@ electron/repo-root.json
 .vercel
 .claude/worktrees/
 
-/lld
+lld/**/*
