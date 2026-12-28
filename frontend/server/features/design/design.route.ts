@@ -33,10 +33,10 @@ export const designRouter = Router();
  * GET   /:kind/stats                 → counts by status / verdict, current focus, next planned
  * GET   /:kind/problems              → the plan: builds (LLD) or systems (HLD)
  * POST  /:kind/problems              → add a build / system (number = next)
- * GET   /:kind/problems/:number      → one build / system with its sessions
+ * GET   /:kind/problems/:number      → one build / system with its question and sessions
  * GET   /lld/problems/:number/solution → its reference solution's files (llds_sol/), read live
  * POST  /lld/problems/:number/solution/run → runs its demo (?language=typescript|python) and returns the output
- * PATCH /:kind/problems/:number      → status, tier, planned week, notes
+ * PATCH /:kind/problems/:number      → status, tier, planned week, notes, question
  * GET   /:kind/sessions              → the tracker: practice sessions, newest first
  * POST  /:kind/sessions              → log a session (number = next)
  * PATCH /:kind/sessions/:number      → fill in verdict, time, scores, main issue

@@ -1,6 +1,8 @@
+export type Clock = () => number;
+
 interface InMemoryCache {
     store: Map<string, number[]>;
-    pushRequest(clientId: string): void;
+    pushRequest(clientId: string, nowMs: Clock): void;
     lPopRequest(clientId: string): void;
     requestsLength(clientId: string): number;
     getRequests(clientId: string): number[]
@@ -13,10 +15,9 @@ class RateLimitInMemoryCache implements InMemoryCache {
     }
 
     // Add request in the end of array
-    pushRequest(clientId: string): void {
-        const currentTimeMs = Date.now();
+    pushRequest(clientId: string, nowMs: Clock): void {
         const request = this.store.get(clientId) ?? [];
-        request.push(currentTimeMs);
+        request.push(nowMs());
         this.store.set(clientId, request)
     }
 

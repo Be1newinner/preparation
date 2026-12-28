@@ -456,6 +456,7 @@ model DesignProblem {
   plannedWeek Int? // week of the 12-week plan
   status      String          @default("todo") // todo | in-progress | practised | interview-ready
   notes       String?
+  questionMd  String? // the full question as an interviewer would give it (markdown)
   sessions    DesignSession[]
 
   @@unique([kind, number])
@@ -513,4 +514,34 @@ model Board {
   updatedAt DateTime @updatedAt
 
   @@index([track, updatedAt])
+}
+
+/// One chapter of a track's Concepts section: a pattern or idea to know at the SDE-2 level.
+model Concept {
+  id        Int               @id @default(autoincrement())
+  track     String // dsa | lld | hld | fsd
+  slug      String // in the URL: /lld/concepts/<slug>
+  position  Int // reading order within the track
+  group     String // "Behavioral patterns", "Caching", …
+  title     String
+  summary   String // one line, for the list
+  bodyMd    String // the chapter (markdown)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  questions ConceptQuestion[]
+
+  @@unique([track, slug])
+  @@index([track, position])
+}
+
+/// An interview question on a concept, with its full answer.
+model ConceptQuestion {
+  id        Int     @id @default(autoincrement())
+  conceptId Int
+  concept   Concept @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  position  Int
+  question  String
+  answerMd  String
+
+  @@unique([conceptId, position])
 }

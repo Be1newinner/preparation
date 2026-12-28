@@ -12,6 +12,7 @@ import { chatRouter } from "@server/features/chat/chat.route";
 import { remindersRouter } from "@server/features/reminders/reminders.route";
 import { annotationsRouter } from "@server/features/annotations/annotations.route";
 import { boardsRouter } from "@server/features/boards/boards.route";
+import { conceptsRouter } from "@server/features/concepts/concepts.route";
 import { cacheRouter } from "@server/routes/cache.route";
 
 /**
@@ -39,4 +40,5 @@ apiRouter.use("/chat", chatRouter);
 apiRouter.use("/reminders", remindersRouter);
 apiRouter.use("/annotations", annotationsRouter);
 apiRouter.use("/boards", boardsRouter);
+apiRouter.use("/concepts", conceptsRouter);
 apiRouter.use("/cache", cacheRouter);

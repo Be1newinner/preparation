@@ -431,10 +431,12 @@ export const api = {
   dsaPlan: () => get<DsaPlanWeek[]>("/dsa/plan"),
   designStats: (kind: DesignKind) => get<DesignStats>(`/design/${kind}/stats`),
   designProblems: (kind: DesignKind) => get<DesignProblem[]>(`/design/${kind}/problems`),
-  designProblem: (kind: DesignKind, n: number) => get<DesignProblem & { sessions: DesignSession[] }>(`/design/${kind}/problems/${n}`),
+  designProblem: (kind: DesignKind, n: number) => get<DesignProblem & { questionMd: string | null; sessions: DesignSession[] }>(`/design/${kind}/problems/${n}`),
   lldSolution: (n: number) => get<SolutionFile[]>(`/design/lld/problems/${n}/solution`),
   designSessions: (kind: DesignKind) => get<DesignSession[]>(`/design/${kind}/sessions`),
   designLearnings: (kind: DesignKind) => get<DesignLearning[]>(`/design/${kind}/learnings`),
+  concepts: (track: ConceptTrack) => get<ConceptRow[]>(`/concepts/${track}`),
+  concept: (track: ConceptTrack, slug: string) => get<Concept>(`/concepts/${track}/${encodeURIComponent(slug)}`),
   schedulers: () => get<Scheduler[]>("/scheduler"),
   lessonGate: (date: string) => get<LessonGate>(`/scheduler/gate?date=${date}`),
   ownHlds: (track: StoryTrack) =>
@@ -452,6 +454,28 @@ export interface StoryIdea {
   usedOn: string | null;
   storyId: string | null;
   track: StoryTrack;
+}
+
+// ─── Concepts ─────────────────────────────────────────────────────────────────
+
+export type ConceptTrack = "dsa" | "lld" | "hld" | "fsd";
+
+/** A chapter in the list, without its body */
+export interface ConceptRow {
+  slug: string;
+  position: number;
+  group: string;
+  title: string;
+  summary: string;
+  _count: { questions: number };
+}
+
+export interface Concept extends Omit<ConceptRow, "_count"> {
+  track: ConceptTrack;
+  bodyMd: string;
+  questions: { id: number; position: number; question: string; answerMd: string }[];
+  prev: { slug: string; title: string } | null;
+  next: { slug: string; title: string } | null;
 }
 
 // ─── Schedulers (read live from systemd / crontab, not the database) ─────────

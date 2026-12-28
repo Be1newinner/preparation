@@ -18,6 +18,7 @@ export type CacheTag =
   | "team"
   | "program"
   | "boards"
+  | "concepts"
   | "annotations"
   | "chat"
   | "reminders";
@@ -34,6 +35,7 @@ export const ALL_CACHE_TAGS: readonly CacheTag[] = [
   "team",
   "program",
   "boards",
+  "concepts",
   "annotations",
   "chat",
   "reminders",
@@ -80,6 +82,7 @@ export function tagsForGetPath(apiPath: string): CacheTag[] | null {
   if (p.startsWith("/team")) return ["team"];
   if (p.startsWith("/program")) return ["program"];
   if (p.startsWith("/boards")) return ["boards"];
+  if (p.startsWith("/concepts")) return ["concepts"];
   if (p.startsWith("/annotations")) return ["annotations"];
   if (p.startsWith("/chat")) return ["chat"];
   if (p.startsWith("/reminders")) return ["reminders"];
@@ -102,6 +105,7 @@ export function invalidationTagsForMutation(apiPath: string): CacheTag[] {
   if (p.startsWith("/team")) return ["team", "documents", "program"];
   if (p.startsWith("/program")) return ["program", "documents", "dsa"];
   if (p.startsWith("/boards")) return ["boards"];
+  if (p.startsWith("/concepts")) return ["concepts"];
   if (p.startsWith("/annotations")) return ["annotations", "chat"];
   if (p.startsWith("/chat")) return ["chat", "annotations"];
   if (p.startsWith("/reminders")) return ["reminders"];
@@ -115,6 +119,7 @@ export function invalidationTagsForMutation(apiPath: string): CacheTag[] {
 export function tagsForPage(pathname: string): CacheTag[] {
   const p = pathname.replace(/\/+$/, "") || "/";
   if (p === "/") return ["dsa", "documents", "lessons", "review", "scheduler", "design", "stories", "check-ins"];
+  if (/^\/(dsa|lld|hld|fsd)\/concepts(\/|$)/.test(p)) return ["concepts"];
   if (p.startsWith("/dsa")) return ["dsa", "program"];
   if (p.startsWith("/hld") || p.startsWith("/fsd")) return ["stories", "design", "documents", "boards", "program"];
   if (p.startsWith("/lld")) return ["design", "documents", "program"];

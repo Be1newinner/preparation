@@ -22,6 +22,10 @@ type Props = { params: Promise<{ number: string }> };
 
 const TRACK_LABEL = { backend: "SDE-2 backend", frontend: "SDE-2 frontend", fde: "Forward deployed engineer" };
 
+/** How the round usually runs, shown under the question. */
+const formatOf = (tier: string | null) =>
+  `${tier === "warm-up" ? "30 to 45" : "60 to 90"} minutes. Ask your clarifying questions first, get the main flow working, then handle the rules. Finish with a short demo or tests that show it works.`;
+
 export const metadata: Metadata = { title: "LLD problem" };
 
 export default function LldProblemPage({ params }: Props) {
@@ -77,19 +81,37 @@ async function Problem({ params }: Props) {
 
       <Card>
         <CardHeader>
-          <CardTitle>The problem</CardTitle>
+          <CardTitle>The question</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {problem.questionMd ? (
+            <>
+              <Markdown>{problem.questionMd}</Markdown>
+              <p className="mt-4 border-t pt-4 text-sm text-muted-foreground">{formatOf(problem.tier)}</p>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No question written yet.{problem.notes && ` Scope: ${problem.notes.replace(/^Scope: /, "")}`}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>About this question</CardTitle>
         </CardHeader>
         <CardContent>
           <dl className="grid gap-4 text-sm md:grid-cols-2">
-            {problem.notes && (
-              <div>
-                <dt className="text-xs text-muted-foreground">Scope</dt>
-                <dd className="mt-0.5">{problem.notes.replace(/^Scope: /, "")}</dd>
-              </div>
-            )}
             <div>
               <dt className="text-xs text-muted-foreground">What it tests</dt>
-              <dd className="mt-0.5">{problem.testing}</dd>
+              <dd className="mt-0.5">
+                {/* Folded: an interviewer wouldn't name the pattern for you */}
+                <details>
+                  <summary className="cursor-pointer text-muted-foreground">Show (gives away the approach)</summary>
+                  <p className="mt-1">{problem.testing}</p>
+                </details>
+              </dd>
             </div>
             {problem.askedAt && (
               <div>

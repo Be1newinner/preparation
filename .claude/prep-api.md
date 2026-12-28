@@ -17,6 +17,7 @@ don't recreate them.
 | Evening check-ins | `/api/v1/check-ins/*` | the "🌙 Tonight's check-in" section of a lesson |
 | Daily lessons | `/api/v1/documents/lessons/*` (see Documents) | `interviews/days/*.md`, `today.md` |
 | Team: inbox, decisions, rejected proposals, needs-you, meetings, memory, nightly diffs | `/api/v1/team/*` (see Team) | `interviews/team/**` |
+| Concept chapters with questions and answers (Concepts tab of DSA, LLD, HLD, Frontend SD) | `/api/v1/concepts/*` (see Concepts) | — |
 | Whiteboards (Excalidraw boards for HLD / frontend SD diagrams; Mermaid blocks in any page open onto one) | `/api/v1/boards` (see Boards) | — |
 | Program files: lesson / check-in rules, lesson template, teaching method (`program/*`), 12-week plan, weeks, learner profile, weekly self-check (`plan/*`) | `/api/v1/program/*`, versioned (see Program files) | `interviews/program/**`, `interviews/plan/**` |
 | Job search: resume checklist, referral outreach, applications, behavioral prep (the student's own) | `/api/v1/program/files/job-search/*`, versioned, outside the team's zone (see Program files) | `job-search/**` |
@@ -133,8 +134,9 @@ The three tracks have the same three parts: **plan** (problems: LLD builds (`tra
 |---|---|
 | Counts by status / verdict, what's in progress, next planned | `GET …/lld/stats` |
 | The plan, with status, planned week and session counts | `GET …/lld/problems` |
-| Add a build (number = next; 409 if the name exists) | `POST …/lld/problems` `{ "name", "track", "testing", "tier", "notes": "Scope: …" }` |
-| One build with its sessions | `GET …/lld/problems/<n>` |
+| Add a build (number = next; 409 if the name exists) | `POST …/lld/problems` `{ "name", "track", "testing", "tier", "notes": "Scope: …", "questionMd": "…" }`. Always send `questionMd` (see *LLD questions* below) |
+| One build with its question (`questionMd`) and sessions | `GET …/lld/problems/<n>` |
+| Write or fix its question | `PATCH …/lld/problems/<n>` `{ "questionMd": "…" }` |
 | Its reference solution: every file of `llds_sol/*/<NN>-<name>/` plus `shared/` (`[]` = none yet), read live from the repo; dashboard `/lld/<n>` → Solution → `/lld/<n>/code_editor` | `GET …/lld/problems/<n>/solution` |
 | Run its demo (the editor's Run buttons; 10 s limit). FDE solutions (#70-76) also have a Python version in `python/` | `POST …/lld/problems/<n>/solution/run?language=typescript` (default) or `python` → `{ command, output, exitCode, durationMs }` |
 | Change a build's status (`todo` / `in-progress` / `practised` / `interview-ready`) or week | `PATCH …/lld/problems/<n>` `{ "status": "practised" }` |
@@ -145,6 +147,8 @@ The three tracks have the same three parts: **plan** (problems: LLD builds (`tra
 | New kind of mistake | `POST …/lld/learnings` `{ "mistake", "seenIn", "rule" }` |
 | It happened again | `PATCH …/lld/learnings/<n>` `{ "repeated": true, "appendSeenIn": "02 Notification · m2 (2nd time)" }` |
 | All three as markdown | `GET …/lld/export.md` |
+
+**LLD questions:** `questionMd` is what `/lld/<n>` shows, written the way an interviewer gives it: a short spoken prompt → **Requirements** (numbered) → **Example** (concrete input and output) → **Rules** (edge cases and limits) → **Out of scope** → a folded `<details>` with 2–3 follow-ups. Never name the pattern or the design in it. Use the stored question when assigning or mocking a build; don't invent another one. The list endpoint leaves it out.
 
 Verdicts: `interview-ready` (✅ works, edge cases, extensible, clean names) · `works-but` (🟡 say what)
 · `wrong` (❌) · `pending` (⬜ assigned) · `skipped` (⬜ not attempted, carried over).
@@ -274,6 +278,18 @@ A file is its path under the old `interviews/` folder: `program/daily-lesson.md`
 **Areas (roots):** `program`, `plan`, `system-design` = the team's zone (snapshot, 500-line cap, revert; the default for lists) · `research` = the team's notes (`?roots=research`; recorded in the nightly diff, never capped or reverted) · `job-search` = the student's own (`?roots=job-search`; the team can't write it). Stories keep their old `interviews/system-design/stories/…` paths but are never program files: they're written only through `/stories`.
 
 Who writes: the team (`scripts/prep-api/team-write.sh PATCH|PUT /program/files/…`, program/plan only, signed `team`), the lesson job (only `plan/learner-profile.md`, via `lesson-write.sh`, signed `lesson-job`), `/day-review` (the learner profile, `?author=day-review`), you or an interactive session (`?author=student` / `setup`).
+
+## Concepts (`/api/v1/concepts`, chapters per track)
+
+Dashboard: the **Concepts** tab of each track (`/dsa/concepts`, `/lld/concepts`, `/hld/concepts`, `/fsd/concepts`), one page per chapter (`/lld/concepts/strategy`).
+
+| Need | Call |
+|---|---|
+| List in reading order (no bodies) | `GET /concepts/<dsa\|lld\|hld\|fsd>` |
+| One chapter with its questions, previous and next | `GET /concepts/<track>/<slug>` |
+| Add or replace a chapter (replaces all its questions, so send every one) | `PUT /concepts/<track>/<slug>` `{ "position", "group", "title", "summary", "bodyMd", "questions": [{ "question", "answerMd" }] }` |
+
+Link chapters as `/lld/concepts/<slug>`. Code is Python in DSA and TypeScript elsewhere, diagrams are Mermaid, and `$` in text starts maths, so write ₹ or "dollars".
 
 ## Boards (`/api/v1/boards`, Excalidraw whiteboards)
 

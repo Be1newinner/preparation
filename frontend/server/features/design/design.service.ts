@@ -30,9 +30,11 @@ async function problemId(kind: Kind, number: number | null | undefined) {
 
 // ─── Plan ─────────────────────────────────────────────────────────────────────
 
+/** The plan, without the long question text (GET one problem for that). */
 export async function listProblems(kind: Kind) {
   return prisma.designProblem.findMany({
     where: { kind },
+    omit: { questionMd: true },
     orderBy: { number: "asc" },
     include: { _count: { select: { sessions: true } } },
   });

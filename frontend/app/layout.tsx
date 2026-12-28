@@ -56,7 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <TooltipProvider>
               <SidebarProvider>
                 <AppSidebar />
-                <SidebarInset>
+                <SidebarInset className="min-w-0">
                   {/* In the frameless desktop app this header is the title bar: drag it to move the window */}
                   <header className="app-drag-region sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur">
                     <SidebarTrigger className="-ml-1" />

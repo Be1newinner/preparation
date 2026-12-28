@@ -6,12 +6,13 @@ import { cn } from "@/lib/utils";
 
 type Tab = { href: string; title: string };
 
-/** Each track keeps only its core work tab and mistakes log (system design rounds add their guides). */
+/** Each track keeps only its core work tab, concepts and mistakes log (system design rounds add their guides). */
 const sections: Record<string, { prefix: string; tabs: Tab[] }> = {
   DSA: {
     prefix: "/dsa",
     tabs: [
       { href: "/dsa", title: "Problems" },
+      { href: "/dsa/concepts", title: "Concepts" },
       { href: "/dsa/learnings", title: "Mistakes" },
     ],
   },
@@ -19,6 +20,7 @@ const sections: Record<string, { prefix: string; tabs: Tab[] }> = {
     prefix: "/lld",
     tabs: [
       { href: "/lld", title: "Problems" },
+      { href: "/lld/concepts", title: "Concepts" },
       { href: "/lld/tracker", title: "Sessions" },
       { href: "/lld/learnings", title: "Mistakes" },
     ],
@@ -27,6 +29,7 @@ const sections: Record<string, { prefix: string; tabs: Tab[] }> = {
     prefix: "/hld",
     tabs: [
       { href: "/hld/check", title: "Stories" },
+      { href: "/hld/concepts", title: "Concepts" },
       { href: "/hld/guides", title: "Guides" },
       { href: "/hld/boards", title: "Boards" },
       { href: "/hld/learnings", title: "Mistakes" },
@@ -36,6 +39,7 @@ const sections: Record<string, { prefix: string; tabs: Tab[] }> = {
     prefix: "/fsd",
     tabs: [
       { href: "/fsd/check", title: "Stories" },
+      { href: "/fsd/concepts", title: "Concepts" },
       { href: "/fsd/guides", title: "Guides" },
       { href: "/fsd/boards", title: "Boards" },
       { href: "/fsd/learnings", title: "Mistakes" },

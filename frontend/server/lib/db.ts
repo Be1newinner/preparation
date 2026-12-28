@@ -53,7 +53,7 @@ const globalForPrisma = globalThis as unknown as { prepPrisma?: PrismaClient };
 // cached client if its generated delegates are older than the current schema.
 const cached = globalForPrisma.prepPrisma;
 const isCurrent = Boolean(
-  cached && "pageAnnotation" in cached && "annotationEntry" in cached && "board" in cached
+  cached && "pageAnnotation" in cached && "annotationEntry" in cached && "board" in cached && "concept" in cached
 );
 if (cached && !isCurrent) void cached.$disconnect().catch(() => {});
 

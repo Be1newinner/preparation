@@ -1,19 +1,34 @@
+import type { Clock } from './src/inMemCache.ts';
 import { SlidingLogLimiter } from './src/service.ts';
-import type { SlidingLogLimiterConfig } from "./src/service.ts"
+import type { SlidingLogLimiterConfig, RateLimitResult } from "./src/service.ts"
 
 const config: SlidingLogLimiterConfig = {
     maxRequests: 5,
-    windowMs: 500
+    windowMs: 500,
 }
 
-const nowMs = Date.now();
+let t = 0;
+const limiter = new SlidingLogLimiter(config, () => t);
 
-const limiter = new SlidingLogLimiter(config, nowMs);
-
-function api(clientID: string): string {
-    const rateLimit = limiter.allow(clientID);
-    if (rateLimit.allow) return "API IS EXECUTED";
-    else return `Please retry after ${rateLimit.retryAfterMs}`
+function api(clientID: string): RateLimitResult {
+    return limiter.allow(clientID);
 }
 
+console.log(api("dwsd4894d98234d9"));
+console.log(api("dwsd4894d98234d91"));
+t = 100
+console.log(api("dwsd4894d98234d9"));
+console.log(api("dwsd4894d98234d91"));
+t = 200
+console.log(api("dwsd4894d98234d9"));
+t = 300
+console.log(api("dwsd4894d98234d9"));
+console.log(api("dwsd4894d98234d91"));
+t = 400
+console.log(api("dwsd4894d98234d9"));
+t = 450
+console.log(api("dwsd4894d98234d9"));
+t = 490
+console.log(api("dwsd4894d98234d9"));
+t = 550
 console.log(api("dwsd4894d98234d9"));

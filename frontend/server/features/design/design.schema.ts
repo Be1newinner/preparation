@@ -23,6 +23,7 @@ export const createProblemBody = z
     askedAt: z.string().nullable().optional(),
     plannedWeek: z.number().int().positive().nullable().optional(),
     notes: z.string().nullable().optional(), // "Scope: …"
+    questionMd: z.string().trim().min(1).nullable().optional(), // the question as an interviewer would give it
   })
   .openapi("CreateDesignProblem");
 
@@ -32,6 +33,7 @@ export const updateProblemBody = z
     status: problemStatus,
     plannedWeek: z.number().int().positive().nullable(),
     notes: z.string().nullable(),
+    questionMd: z.string().trim().min(1).nullable(),
   })
   .partial()
   .refine((b) => Object.keys(b).length > 0, "Send at least one field")
