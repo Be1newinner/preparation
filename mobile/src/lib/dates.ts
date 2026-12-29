@@ -56,3 +56,7 @@ export function relative(iso: string | null, now = Date.now()): string {
   const span = abs < 60 ? `${abs} min` : abs < 48 * 60 ? `${Math.round(abs / 60)} h` : `${Math.round(abs / 1440)} days`;
   return min >= 0 ? `in ${span}` : `${span} ago`;
 }
+
+/** "26-12-28 21:05": an ISO timestamp in Indian time (UTC+5:30, no DST), whatever the server's or device's zone. */
+export const istStamp = (iso: string) =>
+  new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(2, 16).replace("T", " ");

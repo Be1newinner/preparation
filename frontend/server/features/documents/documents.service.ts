@@ -93,7 +93,7 @@ export async function listLessons() {
   const lcs = [...new Set(lessons.flatMap((l) => l.problems.map((p) => p.lcNumber)))];
   const dsa = await prisma.dsaProblem.findMany({
     where: { lcNumber: { in: lcs } },
-    include: { attempts: { where: { session: { not: null } }, select: { date: true } } },
+    include: { attempts: { select: { date: true, session: true, createdAt: true } } },
   });
   const byLc = new Map(dsa.map((p) => [p.lcNumber, p]));
 
@@ -110,8 +110,12 @@ export async function listLessons() {
       const done =
         p.role === "new"
           ? Boolean(d?.dateSolved)
-          : Boolean(d?.attempts.some((a) => a.date && a.date >= lessonDate));
-      return { lcNumber: p.lcNumber, role: p.role, optional: p.optional, batch: p.batch, title: d?.title ?? null, done };
+          : Boolean(d?.attempts.some((a) => a.session !== null && a.date && a.date >= lessonDate));
+      // The latest logged trial. The row's own updatedAt also moves on bulk edits (e.g. saving solutions),
+      // so it's only the fallback for a problem marked solved without a trial.
+      const lastTrial = d?.attempts.length ? new Date(Math.max(...d.attempts.map((a) => a.createdAt.getTime()))) : null;
+      const lastUpdated = lastTrial ?? (done && d ? d.updatedAt : null);
+      return { lcNumber: p.lcNumber, role: p.role, optional: p.optional, batch: p.batch, title: d?.title ?? null, done, lastUpdated };
     }),
   }));
 }

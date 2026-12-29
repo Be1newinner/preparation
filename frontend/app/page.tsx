@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ArrowRight, Check, Circle } from "lucide-react";
-import { api, type DocumentRow, type StoryTrack } from "@/lib/api";
+import { api, type DocumentRow, type LessonRow, type StoryTrack } from "@/lib/api";
 import { ROUND, roundOf } from "@/lib/rounds";
-import { addDays, daysBetween, INTERVIEW_TARGET, shortDate, todayIso } from "@/lib/dates";
+import { addDays, daysBetween, INTERVIEW_TARGET, istStamp, shortDate, todayIso } from "@/lib/dates";
 import { PageSkeleton, StatusBadge } from "@/components/dashboard";
 import { MarkReadButton } from "@/components/mark-read-button";
 import { NextProblemsButton } from "@/components/next-problems-button";
@@ -232,7 +232,7 @@ function lldStep(lld: DesignStats): Step {
   };
 }
 
-function ProblemChips({ problems }: { problems: { lcNumber: number; role: string; title: string | null; done: boolean }[] }) {
+function ProblemChips({ problems }: { problems: LessonRow["problems"] }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {problems.map((p) => (
@@ -241,6 +241,11 @@ function ProblemChips({ problems }: { problems: { lcNumber: number; role: string
             {p.done ? <Check className="size-3.5" aria-hidden="true" /> : <Circle className="size-3.5" aria-hidden="true" />}
             {p.role === "resolve" ? "Re-solve " : ""}LC {p.lcNumber}
             {p.title && <span className="hidden font-normal text-muted-foreground sm:inline"> {p.title}</span>}
+            {p.lastUpdated && (
+              <time dateTime={p.lastUpdated} className="text-xs font-normal text-muted-foreground tabular-nums">
+                {istStamp(p.lastUpdated)}
+              </time>
+            )}
           </StatusBadge>
         </Link>
       ))}

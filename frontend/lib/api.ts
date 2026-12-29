@@ -251,7 +251,15 @@ export interface LessonRow {
   readAt: string | null; // YYYY-MM-DD marked read on the dashboard
   checkIn: { energy: number | null; load: string | null; quizScore: string | null } | null;
   /** batch: 1 = the lesson's own set; 2+ = the next plan day's, pulled in from the Today page */
-  problems: { lcNumber: number; role: "new" | "resolve"; optional: boolean; batch: number; title: string | null; done: boolean }[];
+  problems: {
+    lcNumber: number;
+    role: "new" | "resolve";
+    optional: boolean;
+    batch: number;
+    title: string | null;
+    done: boolean;
+    lastUpdated: string | null; // ISO time of the latest logged trial; null = not tried yet
+  }[];
 }
 
 export interface ReviewCard {

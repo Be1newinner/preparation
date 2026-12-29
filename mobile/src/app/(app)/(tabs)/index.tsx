@@ -16,7 +16,7 @@ import type {
 } from "@/api/types";
 import { MarkReadButton, NextProblemsButton } from "@/components/lesson-actions";
 import { Badge, Body, Button, Card, H1, QueryScreen, Row, Small } from "@/components/ui";
-import { addDays, daysBetween, INTERVIEW_TARGET, shortDate, todayIso } from "@/lib/dates";
+import { addDays, daysBetween, INTERVIEW_TARGET, istStamp, shortDate, todayIso } from "@/lib/dates";
 import { buildToday, type Step, type TodayModel } from "@/lib/today";
 import { space, useColors } from "@/theme";
 
@@ -171,6 +171,7 @@ function Chips({ problems }: { problems: LessonProblem[] }) {
             <Badge tone={p.done ? "success" : "neutral"}>
               {p.done ? "✓ " : ""}
               {p.role === "resolve" ? "Re-solve " : ""}LC {p.lcNumber}
+              {p.lastUpdated ? ` ${istStamp(p.lastUpdated)}` : ""}
             </Badge>
           </Pressable>
         </Link>

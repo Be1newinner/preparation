@@ -122,6 +122,8 @@ export interface LessonProblem {
   batch: number;
   title: string | null;
   done: boolean;
+  /** ISO time of the latest logged trial; null = not tried yet (missing from an older server) */
+  lastUpdated?: string | null;
 }
 
 export interface LessonRow {

@@ -25,3 +25,7 @@ export const INTERVIEW_TARGET = "2027-04-01";
 /** "2026-10-28" + 1 → "2026-10-29" */
 export const addDays = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** "26-12-28 21:05": an ISO timestamp in Indian time (UTC+5:30, no DST), whatever the server's or device's zone. */
+export const istStamp = (iso: string) =>
+  new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(2, 16).replace("T", " ");
