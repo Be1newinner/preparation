@@ -15,7 +15,7 @@ const run = promisify(execFile);
 // "cli": the Claude Code CLI on this machine, under the chosen login (subscription, no API bill).
 // "api": the Anthropic API with ANTHROPIC_API_KEY (billed per token).
 // Locally the header's Claude menu picks one (default CLI). On Vercel there is no CLI, so it is
-// always "api". Ask Claude (the chat panel) always needs the CLI: it works in the repo.
+// always "api". Ask Lara (the chat panel) always needs the CLI: it works in the repo.
 
 export const CLAUDE_MODES = ["cli", "api"] as const;
 export type ClaudeMode = (typeof CLAUDE_MODES)[number];
@@ -49,7 +49,7 @@ export async function setClaudeMode(mode: ClaudeMode) {
 // Three CLI logins live on this machine: "main" (the CLI's default folder, ~/.claude), "gsb"
 // (CLAUDE_CONFIG_DIR, ~/.gsb/config, what `claude-gsb` uses) and "tsd" (CLAUDE_TSD_CONFIG_DIR, ~/.tsd/config,
 // what `claude-tsd` uses). The header's Claude menu picks one; every CLI call the
-// dashboard makes (Ask Claude, the graders in CLI mode) then runs under it. The nightly scripts are not affected.
+// dashboard makes (Ask Lara, the graders in CLI mode) then runs under it. The nightly scripts are not affected.
 
 export const CLAUDE_ACCOUNTS = ["main", "gsb", "tsd"] as const;
 export type ClaudeAccount = (typeof CLAUDE_ACCOUNTS)[number];

@@ -13,9 +13,9 @@
     "predev": "pnpm --dir frontend db:deploy",
     "dev": "pnpm --dir frontend dev",
     "dev:all": "pnpm predev && concurrently --names web,studio --prefix-colors magenta,green --kill-others-on-fail \"pnpm --dir frontend dev\" \"pnpm --dir frontend db:studio --browser none\"",
-    "desktop": "electron . --no-sandbox",
-    "desktop:dev": "NODE_ENV=development electron .",
-    "desktop:start": "pnpm build && NODE_ENV=production electron .",
+    "desktop": "electron . --no-sandbox --ozone-platform=x11",
+    "desktop:dev": "NODE_ENV=development electron . --ozone-platform=x11",
+    "desktop:start": "pnpm build && NODE_ENV=production electron . --ozone-platform=x11",
     "build": "pnpm --dir frontend build",
     "build:electron": "node scripts/bump-patch.js && node scripts/write-repo-root.js && pnpm build && electron-builder",
     "build:electron:dir": "node scripts/bump-patch.js && node scripts/write-repo-root.js && pnpm build && electron-builder --dir",
@@ -35,11 +35,15 @@
       "frontend/.env",
       "frontend/.next/**/*",
       "frontend/public/**/*",
+      "frontend/voice-worker/**/*",
       "frontend/node_modules/**/*",
       "frontend/package.json",
       "package.json"
     ],
     "linux": {
+      "executableArgs": [
+        "--ozone-platform=x11"
+      ],
       "target": [
         "AppImage",
         "deb"

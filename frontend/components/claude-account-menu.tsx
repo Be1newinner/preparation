@@ -108,7 +108,7 @@ export function ClaudeAccountMenu() {
         {data.accounts.length > 0 && (
           <>
             <DropdownMenuSeparator />
-            <p className="px-1.5 py-1 text-xs font-medium text-muted-foreground">CLI account{api ? " (Ask Claude)" : ""}</p>
+            <p className="px-1.5 py-1 text-xs font-medium text-muted-foreground">CLI account{api ? " (Ask Lara)" : ""}</p>
             <DropdownMenuRadioGroup value={data.current} onValueChange={(v) => void chooseAccount(v as ClaudeAccounts["current"])}>
               {data.accounts.map((a) => (
                 <DropdownMenuRadioItem key={a.id} value={a.id} disabled={!a.email}>
@@ -124,7 +124,7 @@ export function ClaudeAccountMenu() {
 
         <DropdownMenuSeparator />
         <p className="px-1.5 py-1 text-xs text-muted-foreground">
-          {data.hosted ? "Ask Claude needs the CLI: it works only in the local app." : "Ask Claude always uses the CLI: it works in the repo."}
+          {data.hosted ? "Ask Lara needs the CLI: it works only in the local app." : "Ask Lara always uses the CLI: it works in the repo."}
         </p>
         {error && <p className="px-1.5 py-1 text-xs text-destructive">{error}</p>}
       </DropdownMenuContent>

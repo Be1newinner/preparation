@@ -6,6 +6,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
   platform: process.platform,
+  /** The clipboard's text, for Ask Lara (frontend/lib/clipboard.ts); null when it isn't the app asking. */
+  readClipboard: () => ipcRenderer.invoke('clipboard:read'),
   windowControls: {
     minimize: () => ipcRenderer.send('window:minimize'),
     toggleMaximize: () => ipcRenderer.send('window:toggle-maximize'),

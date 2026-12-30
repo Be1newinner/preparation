@@ -304,11 +304,11 @@ Dashboard: **HLD → Boards** (`/hld/boards`) and **Frontend SD → Boards** (`/
 | Rename / save the drawing | `PATCH /boards/<id>` `{ "title"?, "scene"? }` (scene = Excalidraw's `{ elements, appState, files }`, up to 10 MB) |
 | Delete | `DELETE /boards/<id>` |
 
-## AI chat (`/api/v1/chat`, the dashboard's "Ask Claude" panel)
+## AI chat (`/api/v1/chat`, the dashboard's "Ask Lara" panel)
 
-The header's **Ask Claude** button opens a right-side panel that runs the Claude Code CLI in this project (`claude -p`, resumed per conversation, `--strict-mcp-config`), so it follows `CLAUDE.md` and the skills. It can **read** any file and the prep data (`scripts/prep-api/get.sh`) and **write prep data only** through `scripts/prep-api/chat-write.sh METHOD PATH 'JSON'` (POST/PATCH/PUT to the local API; program-file writes are signed `chat`). It has no Write/Edit tools and no other shell commands. Conversations are stored in `ChatSession` / `ChatMessage`.
+The header's **Ask Lara** button opens a right-side panel that runs the Claude Code CLI in this project (`claude -p`, resumed per conversation, `--strict-mcp-config`), so it follows `CLAUDE.md` and the skills. It can **read** any file and the prep data (`scripts/prep-api/get.sh`) and **write prep data only** through `scripts/prep-api/chat-write.sh METHOD PATH 'JSON'` (POST/PATCH/PUT to the local API; program-file writes are signed `chat`). It can create and edit files **in `lld/` only**, when asked (`--permission-mode dontAsk` refuses everything else), and has no other shell commands. Conversations are stored in `ChatSession` / `ChatMessage`.
 
 | Need | Call |
 |---|---|
-| Send a message (server-sent events: `session`, `text`, `tool`, `done` \| `error`) | `POST /chat/stream` `{ "message", "sessionId"?, "page"? }` |
+| Send a message (server-sent events: `session`, `text`, `tool`, `done` \| `error`) | `POST /chat/stream` `{ "message", "sessionId"?, "page"?, "voice"?, "cutOffAt"? }` (`voice: true` = the reply will be read aloud: short conversational turns, code and output in fenced blocks; `cutOffAt` = the sentence of the last reply at which the student interrupted) |
 | Recent chats (`?page=/dsa/543` = started on that page; the call also deletes chats unused for 3 months or past a page's 10 newest) / one chat | `GET /chat/sessions` / `GET /chat/sessions/<id>` |

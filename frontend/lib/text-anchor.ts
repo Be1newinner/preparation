@@ -224,7 +224,7 @@ export function applyHighlights(root: HTMLElement, items: HighlightItem[]): void
       const badge = document.createElement("button");
       badge.type = "button";
       badge.dataset.annotationBadge = item.id;
-      badge.setAttribute("aria-label", `${item.count} saved Claude ${item.count === 1 ? "answer" : "answers"}`);
+      badge.setAttribute("aria-label", `${item.count} saved Lara ${item.count === 1 ? "answer" : "answers"}`);
       badge.textContent = `(${item.count})`;
       badge.className =
         "ml-0.5 inline-flex cursor-pointer items-center rounded px-1 py-0 align-baseline text-[0.75em] font-semibold text-amber-700 transition-colors hover:bg-amber-200/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-amber-300 dark:hover:bg-amber-400/30";

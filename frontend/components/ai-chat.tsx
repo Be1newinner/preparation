@@ -1,9 +1,9 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import useSWR from "swr";
-import { ArrowUp, History, Loader2, Plus, Sparkles, Square, Wrench, X } from "lucide-react";
+import { ArrowUp, AudioLines, History, Loader2, Plus, Sparkles, Square, Wrench, X } from "lucide-react";
 import type { ChatSummary, PageAnnotation } from "@/lib/api";
 import { loadChat, refreshPages } from "@/app/actions";
 import { invalidateSwrTags, syncSwrVersions } from "@/lib/swr";
@@ -18,6 +18,8 @@ import {
 } from "@/lib/annotation-events";
 import type { TextAnchor } from "@/lib/text-anchor";
 import { Markdown } from "@/components/markdown";
+import { VoiceChat } from "@/components/voice-chat";
+import { WakeWord } from "@/components/wake-word";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -28,6 +30,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import type { AskEvents, AskResult, Opening } from "@/lib/voice/engine";
+import { ASSISTANT_NAME, greetingFor } from "@/lib/voice/lara";
+import { findDestination, type ProblemRef } from "@/lib/voice/navigate";
+import { readBrowserTab, tabIntent, tabNote } from "@/lib/browser-tab";
+import { clipboardIntent, clipboardNote, readClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 
 type Turn = { role: "user" | "assistant"; content: string; tools: string[] };
@@ -70,6 +77,12 @@ function pageLabel(pathname: string): string | null {
   return parts.join(" · ") || pathname;
 }
 
+async function loadProblems(): Promise<ProblemRef[]> {
+  const res = await fetch("/api/v1/dsa/problems");
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()).data;
+}
+
 const STARTERS = [
   "Here's my solution for today's DSA problem: ",
   "Check my answer to the HLD question: ",
@@ -77,13 +90,17 @@ const STARTERS = [
 ];
 
 /**
- * "Ask Claude": a right-side panel that talks to the Claude Code CLI running in this project.
+ * "Ask Lara": a right-side panel that talks to the Claude Code CLI running in this project.
  * It can read the prep data and record results (mark a problem cleared, log a trial…), but
- * can't edit files. One conversation = one CLI session, remembered across reloads.
+ * can only edit files in lld/. One conversation = one CLI session, remembered across reloads.
+ * "Voice chat" next to it is the same conversation, spoken: each turn goes through send() too.
  */
 export function AiChat({ hosted = false }: { hosted?: boolean }) {
   const pathname = usePathname() ?? "/"; // null only on Pages Router pages; this app has only API routes there
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [opening, setOpening] = useState<Opening>();
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
@@ -101,11 +118,14 @@ export function AiChat({ hosted = false }: { hosted?: boolean }) {
     busyRef.current = busy;
   }, [busy]);
   const abortRef = useRef<AbortController | null>(null);
+  /** The clipboard text this chat was last given, so it isn't sent twice */
+  const sharedClipRef = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const openChat = useCallback(async (id: string | null) => {
     setError(null);
+    sharedClipRef.current = null;
     setSessionId(id);
     storage.set(id);
     setPendingAnchor(null);
@@ -132,6 +152,10 @@ export function AiChat({ hosted = false }: { hosted?: boolean }) {
   const onOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) return;
+    resume();
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
+  const resume = () => {
     setContext(pageLabel(pathname));
     // First open (or retry if an earlier load failed): the last conversation comes back
     const savedId = storage.get();
@@ -139,7 +163,6 @@ export function AiChat({ hosted = false }: { hosted?: boolean }) {
       loadedRef.current = true;
       void openChat(savedId);
     }
-    setTimeout(() => inputRef.current?.focus(), 50);
   };
 
   useEffect(() => {
@@ -194,22 +217,55 @@ export function AiChat({ hosted = false }: { hosted?: boolean }) {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [turns]);
 
-  const send = async (typed: string) => {
-    if (!typed.trim() || busy) return;
+  /** Sends one message, typed or (with `voice`) spoken, and follows the reply as it is written. */
+  const send = async (typed: string, voice?: AskEvents, cutOffAt?: string): Promise<AskResult> => {
+    if (!typed.trim()) return { text: "" };
+    // The ref, not `busy`: a spoken question may follow a cancelled one before the next render
+    if (abortRef.current) return { text: "", error: "Lara is still answering your last message." };
+    const abort = new AbortController();
+    abortRef.current = abort;
+    setBusy(true);
+    // "Navigate to LC 875": no need to ask Claude
+    const place = await findDestination(typed, pathname, loadProblems).catch(() => null);
+    if (place) {
+      if (!voice) setInput("");
+      setTurns((t) => [...t, { role: "user", content: typed, tools: [] }, { role: "assistant", content: place.say, tools: [] }]);
+      if (place.href) {
+        router.push(place.href);
+        setContext(null); // it named the page they were on before
+        window.focus(); // asked for from the floating window
+      }
+      setBusy(false);
+      abortRef.current = null;
+      return { text: place.say };
+    }
+    // "Look at my LeetCode tab": add that page
+    const tab = hosted ? null : tabIntent(typed);
+    if (tab) {
+      voice?.tool("Looking at your browser tab");
+      typed = `${typed}\n\n${tabNote(tab.site, await readBrowserTab(tab.site))}`;
+    }
+    // "How is my code?" without the code: add what they copied
+    const intent = tab ? null : clipboardIntent(typed);
+    const clip = intent && clipboardNote(intent, await readClipboard(), sharedClipRef.current);
+    if (clip) typed = `${typed}\n\n${clip.note}`;
+    if (clip?.shared) voice?.tool("Looking at what you copied");
     const anchorToSend = pendingAnchor;
     const annotationToSend = activeAnnotation;
     const isAnchored = Boolean(anchorToSend || annotationToSend);
-    const text = turns.length === 0 && context && !isAnchored ? `Page: ${context}\n\n${typed}` : typed;
+    const text = !sessionId && context && !isAnchored ? `Page: ${context}\n\n${typed}` : typed;
     const bubbleText = anchorToSend ? `> "${anchorToSend.quote}"\n\n${typed}` : text;
     setError(null);
-    setInput("");
-    setBusy(true);
+    if (!voice) setInput("");
     setTurns((t) => [...t, { role: "user", content: bubbleText, tools: [] }, { role: "assistant", content: "", tools: [] }]);
     // Update only the reply being written (the last turn)
     const patch = (fn: (t: Turn) => Turn) => setTurns((all) => [...all.slice(0, -1), fn(all[all.length - 1])]);
-    const abort = new AbortController();
-    abortRef.current = abort;
     let recorded = false;
+    const result: AskResult = { text: "" };
+    const failed = (message: string) => {
+      result.error = message;
+      setError(message);
+    };
     try {
       // Same origin: the API is served by this app (pages/api/v1), so no relay is needed
       const res = await fetch("/api/v1/chat/stream", {
@@ -219,6 +275,7 @@ export function AiChat({ hosted = false }: { hosted?: boolean }) {
           message: text,
           sessionId: sessionId ?? undefined,
           page: pathname,
+          ...(voice ? { voice: true, cutOffAt: cutOffAt?.slice(0, 600) } : {}),
           ...(anchorToSend ? { anchor: anchorToSend } : {}),
           ...(annotationToSend ? { annotationId: annotationToSend.id } : {}),
         }),
@@ -245,20 +302,26 @@ export function AiChat({ hosted = false }: { hosted?: boolean }) {
           if (e.type === "session") {
             setSessionId(e.id);
             storage.set(e.id);
-          } else if (e.type === "text") patch((t) => ({ ...t, content: t.content + e.delta }));
-          else if (e.type === "tool") {
+          } else if (e.type === "text") {
+            voice?.delta(e.delta);
+            patch((t) => ({ ...t, content: t.content + e.delta }));
+          } else if (e.type === "tool") {
             if (/^chat-write\.sh/.test(e.summary)) recorded = true;
+            voice?.tool(e.summary);
             patch((t) => ({ ...t, tools: [...t.tools, e.summary] }));
           } else if (e.type === "annotation") {
             setPendingAnchor(null);
             setActiveAnnotation({ id: e.annotation.id, scopeKey: e.annotation.scopeKey, quote: e.annotation.quote });
             dispatchAnnotationsChanged({ annotation: e.annotation });
-          } else if (e.type === "done") patch((t) => ({ ...t, content: e.text }));
-          else if (e.type === "error") setError(e.message);
+          } else if (e.type === "done") {
+            result.text = e.text;
+            if (clip?.shared) sharedClipRef.current = clip.shared;
+            patch((t) => ({ ...t, content: e.text }));
+          } else if (e.type === "error") failed(e.message);
         }
       }
     } catch (e) {
-      if (!abort.signal.aborted) setError(e instanceof Error ? e.message : "Something went wrong");
+      if (!abort.signal.aborted) failed(e instanceof Error ? e.message : "Something went wrong");
       else patch((t) => ({ ...t, content: `${t.content}\n\n_(stopped)_`.trim() }));
     } finally {
       setBusy(false);
@@ -269,19 +332,49 @@ export function AiChat({ hosted = false }: { hosted?: boolean }) {
         await syncSwrVersions();
         await refreshPages();
       }
-      setTimeout(() => inputRef.current?.focus(), 0);
+      if (!voice) setTimeout(() => inputRef.current?.focus(), 0);
     }
+    return result;
   };
 
   return (
+    <>
+    {/* Needs the speech helper on this machine, so not on Vercel */}
+    {!hosted && (
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-pressed={voiceOn}
+        title={`Talk to ${ASSISTANT_NAME}`}
+        disabled={busy && !voiceOn}
+        onClick={() => {
+          if (!voiceOn) resume();
+          setOpening(undefined);
+          setVoiceOn(!voiceOn);
+        }}
+      >
+        <AudioLines data-icon="inline-start" aria-hidden="true" /> Voice chat
+      </Button>
+    )}
+    {!hosted && (
+      <WakeWord
+        paused={voiceOn || busy}
+        onWake={(question) => {
+          resume();
+          setOpening({ greeting: greetingFor(), question });
+          setVoiceOn(true);
+        }}
+      />
+    )}
+    {voiceOn && <VoiceChat opening={opening} ask={send} cancelAsk={() => abortRef.current?.abort()} onClose={() => setVoiceOn(false)} />}
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetTrigger render={<Button variant="ghost" size="sm" />}>
-        <Sparkles data-icon="inline-start" aria-hidden="true" /> Ask Claude
+        <Sparkles data-icon="inline-start" aria-hidden="true" /> Ask Lara
       </SheetTrigger>
       <SheetContent side="right" className="gap-0 overscroll-contain p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
         <SheetHeader className="border-b pr-12">
           <div className="flex items-center justify-between gap-2">
-            <SheetTitle>Ask Claude</SheetTitle>
+            <SheetTitle>Ask Lara</SheetTitle>
             <div className="flex gap-1">
               <DropdownMenu
                 onOpenChange={(o) => {
@@ -315,8 +408,8 @@ export function AiChat({ hosted = false }: { hosted?: boolean }) {
           </div>
           <SheetDescription>
             {hosted
-              ? "Ask questions about the current page or highlighted text using Claude."
-              : "Claude Code in this project. Give it your answer and it grades it and records the result. It can\u0027t edit files."}
+              ? "Ask questions about the current page or highlighted text."
+              : "Your study assistant, running Claude Code in this project. Give her your answer: she grades it and records the result. She can edit files only in lld/."}
           </SheetDescription>
         </SheetHeader>
 
@@ -379,7 +472,7 @@ export function AiChat({ hosted = false }: { hosted?: boolean }) {
           }}
         >
           <label htmlFor="ai-chat-input" className="sr-only">
-            Message Claude
+            Message Lara
           </label>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             {pendingAnchor ? (
@@ -467,5 +560,6 @@ export function AiChat({ hosted = false }: { hosted?: boolean }) {
         </form>
       </SheetContent>
     </Sheet>
+    </>
   );
 }

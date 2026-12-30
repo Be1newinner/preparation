@@ -15,7 +15,7 @@ interface WindowControlsApi {
 
 declare global {
   interface Window {
-    electronAPI?: { isElectron: boolean; platform: string; windowControls?: WindowControlsApi };
+    electronAPI?: { isElectron: boolean; platform: string; windowControls?: WindowControlsApi; readClipboard?: () => Promise<string | null> };
   }
 }
 

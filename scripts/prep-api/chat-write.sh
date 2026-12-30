@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The writes the dashboard's AI chat (the "Ask Claude" panel) may make: any POST / PATCH / PUT to
+# The writes the dashboard's AI chat (the "Ask Lara" panel) may make: any POST / PATCH / PUT to
 # the local prep app's API, nothing else. This is how it records what the student just did:
 # mark a problem Cleared, log a trial, save a write-up, record a recall answer, edit the learner
 # profile… (see .claude/prep-api.md). It can't delete, can't reach any other host, and the chat

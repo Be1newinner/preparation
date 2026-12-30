@@ -27,7 +27,7 @@ interface SelectionPill {
 
 /**
  * Wraps `#main-content` children to:
- * 1. Show a floating "Ask Claude" pill when text is selected.
+ * 1. Show a floating "Ask Lara" pill when text is selected.
  * 2. Highlight text that already has saved Claude Q&As with a clickable `(N)` badge.
  * 3. Open a Q&A popup on click with history and a "Ask follow-up in chat" action.
  */
@@ -62,7 +62,7 @@ export function PageAnnotations({
     annotationsRef.current = annotations;
   }, [annotations]);
 
-  // Sync live updates emitted when Ask Claude saves an answer or removes an annotation
+  // Sync live updates emitted when Ask Lara saves an answer or removes an annotation
   useEffect(() => {
     const onChange = (ev: Event) => {
       const detail = (ev as CustomEvent<AnnotationsChangedDetail>).detail;
@@ -146,7 +146,7 @@ export function PageAnnotations({
     };
   }, [paintHighlights, pathname, resolveScopeKey, scopeKey]);
 
-  // Selection listener for floating "Ask Claude" pill
+  // Selection listener for floating "Ask Lara" pill
   useEffect(() => {
     if (!canAskClaude) return;
     const updateSelection = () => {
@@ -253,7 +253,7 @@ export function PageAnnotations({
             className="shadow-md"
           >
             <Sparkles data-icon="inline-start" aria-hidden="true" />
-            Ask Claude
+            Ask Lara
           </Button>
         </div>
       )}

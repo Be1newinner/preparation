@@ -22,7 +22,7 @@ export function RevealSolution({ lcNumber }: { lcNumber: number }) {
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="text-sm text-muted-foreground">
-        You haven&apos;t cleared this problem yet. Try a hint from Ask Claude first? Opening the solution records that you
+        You haven&apos;t cleared this problem yet. Try a hint from Ask Lara first? Opening the solution records that you
         asked for it, and it stays visible here afterwards.
       </p>
       <Button onClick={reveal} disabled={pending}>

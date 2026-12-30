@@ -13,9 +13,9 @@ import * as service from "./chat.service";
 export const chatRouter = Router();
 
 /**
- * Chat Routes — mounted at /api/v1/chat (the dashboard's "Ask Claude" panel)
+ * Chat Routes — mounted at /api/v1/chat (the dashboard's "Ask Lara" panel)
  *
- * POST /stream          → { message, sessionId?, page? }: runs the Claude CLI in the project and
+ * POST /stream          → { message, sessionId?, page?, voice? }: runs the Claude CLI in the project and
  *                         streams server-sent events: session · text · tool · done | error
  * GET  /sessions        → recent chats; ?page=/dsa/543 = only the chats started on that page.
  *                         Also deletes chats unused for 3 months or past a page's 10 newest
@@ -39,6 +39,8 @@ const sendBody = z
     message: z.string().trim().min(1).max(20_000),
     sessionId: z.string().uuid().optional(),
     page: z.string().max(200).optional(), // the dashboard path the student is on
+    voice: z.boolean().optional(), // voice chat: the reply is read aloud
+    cutOffAt: z.string().max(600).optional(), // voice chat: the last sentence of the previous reply the student heard before interrupting
     anchor: anchorBody.optional(),
     annotationId: z.string().trim().min(1).max(100).optional(),
   })
