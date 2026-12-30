@@ -121,7 +121,7 @@ export async function listLessons() {
 }
 
 /**
- * The Today page's "Next day's problems" button. Once every required problem of the lesson's
+ * Called by the Today page by itself when a set is finished. Once every required problem of the lesson's
  * newest set is done, adds the next plan day's problems as a new set: up to 2 due re-solves first,
  * then the Pending problems of the plan day that holds the first Pending one (warm-ups optional).
  * Refused while a problem of the current set is open (one class at a time: nothing stacks).
@@ -154,7 +154,7 @@ export async function pullNextDayProblems(id: string) {
     ...resolves.map((p) => ({ lcNumber: p.lcNumber, role: "resolve", optional: false })),
     ...fresh.map((p) => ({ lcNumber: p.lcNumber, role: "new", optional: p.slot === "W" })),
   ].map((p, i) => ({ ...p, lessonId: id, position: start + i, batch: batch + 1 }));
-  await prisma.lessonProblem.createMany({ data: rows });
+  await prisma.lessonProblem.createMany({ data: rows, skipDuplicates: true }); // two open tabs may both ask
   return (await listLessons()).find((l) => l.id === id)!;
 }
 

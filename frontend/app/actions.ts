@@ -59,8 +59,9 @@ export async function pullNextDayProblems(lessonId: string): Promise<{ error?: s
   try {
     await post(`/documents/${encodeURIComponent(lessonId)}/next-problems`);
   } catch (e) {
-    if (e instanceof ApiError) return { error: e.message };
-    throw e;
+    if (!(e instanceof ApiError)) throw e;
+    revalidatePath("/"); // refused because another tab already added the set: show it
+    return { error: e.message };
   }
   revalidatePath("/");
   return {};

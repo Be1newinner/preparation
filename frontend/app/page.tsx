@@ -5,8 +5,8 @@ import { api, type DocumentRow, type LessonRow, type StoryTrack } from "@/lib/ap
 import { ROUND, roundOf } from "@/lib/rounds";
 import { addDays, daysBetween, INTERVIEW_TARGET, istStamp, shortDate, todayIso } from "@/lib/dates";
 import { PageSkeleton, StatusBadge } from "@/components/dashboard";
+import { AutoNextProblems } from "@/components/auto-next-problems";
 import { MarkReadButton } from "@/components/mark-read-button";
-import { NextProblemsButton } from "@/components/next-problems-button";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { DesignStats } from "@/lib/api";
@@ -107,7 +107,7 @@ async function Today() {
       ),
       done: dsaDone,
       action: nextProblem && { label: `Open LC ${nextProblem.lcNumber}`, href: `/dsa/${nextProblem.lcNumber}` },
-      extra: lesson && dsaDone && <NextProblemsButton lessonId={lesson.id} />,
+      extra: lesson && dsaDone && <AutoNextProblems key={batch} lessonId={lesson.id} />,
     },
     lldStep(lld),
     {
