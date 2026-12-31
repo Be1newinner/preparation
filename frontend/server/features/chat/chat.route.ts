@@ -8,6 +8,7 @@ import { errorResponse, jsonBody, registry, successResponse } from "@server/docs
 import { canExposeErrors } from "@/lib/auth";
 import { CLAUDE_ACCOUNTS, CLAUDE_MODES, claudeSettings, setClaudeAccount, setClaudeMode } from "@server/lib/claude";
 import { logger } from "@server/lib/logger";
+import { refreshDashboards } from "@server/features/lara/lara.service";
 import * as service from "./chat.service";
 
 export const chatRouter = Router();
@@ -62,14 +63,24 @@ chatRouter.post(
     res.on("close", () => {
       if (!res.writableFinished) abort.abort();
     });
+    const body = req.body as z.infer<typeof sendBody>;
+    let recorded = false;
     try {
-      await service.runChat(req.body as z.infer<typeof sendBody>, send, abort.signal);
+      await service.runChat(
+        body,
+        (e) => {
+          if (e.type === "tool" && e.summary.startsWith("chat-write.sh")) recorded = true;
+          send(e);
+        },
+        abort.signal
+      );
     } catch (e) {
       logger.error({ err: e }, "💥 Chat stream error");
       const explain = canExposeErrors(req.headers.authorization);
       const message = e instanceof AppError ? e.message : explain && e instanceof Error ? e.message : "Something went wrong";
       send({ type: "error", message });
     }
+    if (recorded && body.voice) refreshDashboards(); // Lara's app sent it: the panel, which reloads by itself, didn't
     res.end();
   }
 );

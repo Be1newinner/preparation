@@ -53,4 +53,4 @@ if needs_build; then
     fi
 fi
 
-NODE_ENV=production exec "$PNPM" exec electron . --no-sandbox --ozone-platform=x11 # x11: Lara's floating window can stay on top (not possible on Wayland)
+NODE_ENV=production exec "$PNPM" exec electron . --no-sandbox --ozone-platform=x11 # x11: Lara can bring this window to the front (Wayland doesn't let an app do that)

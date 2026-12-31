@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Check, Circle } from "lucide-react";
 import { api } from "@/lib/api";
+import { formatMinutes } from "@/lib/problem-time";
 import { Markdown } from "@/components/markdown";
 import { levelTone, PageHeader, PageSkeleton, StatusBadge } from "@/components/dashboard";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,6 +74,7 @@ async function Plan() {
                               {p.title.replace(/\s*\*\(.+\)\*$/, "")}
                             </Link>
                             <StatusBadge tone={levelTone(p.level)}>{p.level}</StatusBadge>
+                            <span className="text-muted-foreground tabular-nums">{formatMinutes(p.expectedMinutes)}</span>
                             <span className="text-muted-foreground">{p.pattern}</span>
                             {p.id === nextId && <StatusBadge tone="success">up next</StatusBadge>}
                           </li>

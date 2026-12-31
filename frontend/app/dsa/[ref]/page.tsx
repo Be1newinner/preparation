@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Code, ExternalLink } from "lucide-react";
+import { Code, ExternalLink, Star } from "lucide-react";
 import { api, orNotFound, type DsaAttempt } from "@/lib/api";
+import { isMustDo } from "@/lib/dsa-must-do";
 import { Markdown } from "@/components/markdown";
+import { ProblemTime } from "@/components/problem-time";
 import { MarkSolvedButton } from "@/components/mark-solved-button";
 import { levelTone, PageSkeleton, StatusBadge, verdictTone } from "@/components/dashboard";
 import { buttonVariants } from "@/components/ui/button";
@@ -67,6 +69,11 @@ async function Problem({ params }: { params: PageProps<"/dsa/[ref]">["params"] }
         <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
           {p.lcNumber && <span className="text-muted-foreground">LC {p.lcNumber}</span>}
           {p.title}
+          {isMustDo(p.lcNumber) && (
+            <span role="img" aria-label="Must do" title="Must do: picked from Weeks 13–17">
+              <Star className="size-5 fill-warning text-warning" aria-hidden="true" />
+            </span>
+          )}
           {p.url && (
             <a href={p.url} target="_blank" rel="noreferrer" aria-label="Open on LeetCode">
               <ExternalLink className="size-4 text-muted-foreground" />
@@ -89,6 +96,14 @@ async function Problem({ params }: { params: PageProps<"/dsa/[ref]">["params"] }
               )}
             </div>
           )}
+        </div>
+        <div className="mt-2">
+          <ProblemTime
+            item={{ kind: "dsa", ref: String(p.lcNumber ?? p.id) }}
+            expected={p.expectedMinutes}
+            taken={p.timeTakenMinutes}
+            solved={p.status === "Cleared"}
+          />
         </div>
       </div>
 

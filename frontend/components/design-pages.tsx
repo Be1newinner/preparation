@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { api, type DesignKind, type DesignProblem, type DesignSession, type DocumentRow } from "@/lib/api";
 import { Markdown } from "@/components/markdown";
+import { TimeCells, TimeHeads } from "@/components/time-cells";
 import { PageHeader, StatusBadge, type Tone } from "@/components/dashboard";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -322,6 +323,7 @@ export async function DesignPlan({ kind }: { kind: DesignKind }) {
                       <TableHead>What it tests</TableHead>
                       <TableHead>{kind === "lld" ? "Track" : "Tier"}</TableHead>
                       <TableHead>Status</TableHead>
+                      <TimeHeads />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -353,6 +355,7 @@ export async function DesignPlan({ kind }: { kind: DesignKind }) {
                             </Link>
                           )}
                         </TableCell>
+                        <TimeCells p={p} />
                       </TableRow>
                     ))}
                   </TableBody>

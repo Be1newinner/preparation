@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { api, type DsaProblem } from "@/lib/api";
 import { dueLabel, todayIso } from "@/lib/dates";
+import { TimeCells, TimeHeads } from "@/components/time-cells";
 import { levelTone, PageHeader, PageSkeleton, StatusBadge } from "@/components/dashboard";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -107,6 +108,7 @@ async function Tracker() {
                       <TableHead>Problem</TableHead>
                       <TableHead>Pattern</TableHead>
                       <TableHead>Status</TableHead>
+                      <TimeHeads />
                       <TableHead>Cold</TableHead>
                       <TableHead>Next due</TableHead>
                     </TableRow>
@@ -133,6 +135,7 @@ async function Tracker() {
                         <TableCell>
                           <StatusBadge tone={p.status === "Cleared" ? "success" : "neutral"}>{p.status}</StatusBadge>
                         </TableCell>
+                        <TimeCells p={p} />
                         <TableCell>
                           <ColdCell p={p} />
                         </TableCell>

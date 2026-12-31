@@ -84,6 +84,8 @@ export const updateStoryBody = z
     track: storyTrack, // move it to the other round
     takeaway: z.string().min(1),
     content: z.string().min(1), // replaces the whole body
+    expectedMinutes: z.number().int().min(1).max(1440),
+    timeTakenMinutes: z.number().int().min(1).max(1440).nullable(), // the study + check that passed
   })
   .partial()
   .refine((b) => Object.keys(b).length > 0, "Send at least one field")

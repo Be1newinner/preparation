@@ -159,6 +159,10 @@ export interface DsaProblem {
   gotItCold: boolean | null;
   gotItColdNote: string | null;
   resolveDue: string | null;
+  /** Target time to finish, in minutes */
+  expectedMinutes: number;
+  /** Minutes the last successful solve took */
+  timeTakenMinutes: number | null;
   keyTakeaway: string;
   solvedCold: string | null;
   nextDue: string | null;
@@ -229,6 +233,8 @@ export interface DocumentRow {
     category: string | null;
     takeaway: string | null;
     status: "skipped" | "written" | "passed";
+    expectedMinutes: number;
+    timeTakenMinutes: number | null;
     shownCount: number;
     track: StoryTrack;
     source: "daily" | "own";
@@ -536,6 +542,10 @@ export interface DesignProblem {
   plannedWeek: number | null;
   status: "todo" | "in-progress" | "practised" | "interview-ready";
   notes: string | null;
+  /** Target time to finish, in minutes */
+  expectedMinutes: number;
+  /** Minutes the last successful solve took */
+  timeTakenMinutes: number | null;
   _count: { sessions: number };
 }
 
@@ -609,7 +619,7 @@ export type OwnHldResult =
 
 export interface HldCheck {
   date: string;
-  story: { number: number; id: string; title: string; status: "skipped" | "written" | "passed"; source: "daily" | "own"; track: StoryTrack; writtenAt: string | null; passedAt: string | null };
+  story: { number: number; id: string; title: string; status: "skipped" | "written" | "passed"; source: "daily" | "own"; track: StoryTrack; writtenAt: string | null; passedAt: string | null; expectedMinutes: number; timeTakenMinutes: number | null };
   needsWriteUp: boolean;
   turns: { id: number; question: string; answer: string; grade: "correct" | "partial" | "missed"; feedback: string | null }[];
   pendingQuestion: string | null;

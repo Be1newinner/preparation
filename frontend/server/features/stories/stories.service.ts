@@ -125,10 +125,10 @@ export async function appendToStory(number: number, markdown: string) {
 
 export async function updateStory(number: number, dto: UpdateStoryDto) {
   const story = await findStory(number);
-  const { category, takeaway, track, ...doc } = dto;
-  if (doc.title || doc.content) await updateDocument(story.documentId, doc);
-  if (category !== undefined || takeaway !== undefined || track !== undefined) {
-    await prisma.story.update({ where: { documentId: story.documentId }, data: { category, takeaway, track } });
+  const { title, content, ...fields } = dto;
+  if (title || content) await updateDocument(story.documentId, { title, content });
+  if (Object.keys(fields).length > 0) {
+    await prisma.story.update({ where: { documentId: story.documentId }, data: fields });
   }
   return getStory(number);
 }

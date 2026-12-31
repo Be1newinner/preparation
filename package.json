@@ -35,7 +35,6 @@
       "frontend/.env",
       "frontend/.next/**/*",
       "frontend/public/**/*",
-      "frontend/voice-worker/**/*",
       "frontend/node_modules/**/*",
       "frontend/package.json",
       "package.json"

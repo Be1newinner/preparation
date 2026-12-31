@@ -13,8 +13,7 @@ import { remindersRouter } from "@server/features/reminders/reminders.route";
 import { annotationsRouter } from "@server/features/annotations/annotations.route";
 import { boardsRouter } from "@server/features/boards/boards.route";
 import { conceptsRouter } from "@server/features/concepts/concepts.route";
-import { voiceRouter } from "@server/features/voice/voice.route";
-import { browserTabsRouter } from "@server/features/browser-tabs/browser-tabs.route";
+import { laraRouter } from "@server/features/lara/lara.route";
 import { cacheRouter } from "@server/routes/cache.route";
 
 /**
@@ -43,6 +42,5 @@ apiRouter.use("/reminders", remindersRouter);
 apiRouter.use("/annotations", annotationsRouter);
 apiRouter.use("/boards", boardsRouter);
 apiRouter.use("/concepts", conceptsRouter);
-apiRouter.use("/voice", voiceRouter);
-apiRouter.use("/browser-tabs", browserTabsRouter);
+apiRouter.use("/lara", laraRouter);
 apiRouter.use("/cache", cacheRouter);

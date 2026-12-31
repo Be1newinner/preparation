@@ -66,8 +66,8 @@ export async function trackerMarkdown(): Promise<string> {
 
   for (const w of weeks) {
     out.push("", "---", "", `## Week ${w.week}: ${w.title} (${w.problems.filter((p) => p.slot !== "W").length} Problems)`, "");
-    out.push("| # | LC # | Problem Name | Level | Pattern | Status | Date Solved | Got-It-Cold | Re-solve Due | Key Takeaway |");
-    out.push("|---|---|---|---|---|---|---|---|---|---|");
+    out.push("| # | LC # | Problem Name | Level | Pattern | Status | Date Solved | Got-It-Cold | Re-solve Due | Expected min | Time taken (min) | Key Takeaway |");
+    out.push("|---|---|---|---|---|---|---|---|---|---|---|---|");
     let day = 0;
     for (const p of w.problems) {
       if (p.day !== day) {
@@ -77,7 +77,7 @@ export async function trackerMarkdown(): Promise<string> {
       const status = p.status === "Cleared" ? "**Cleared**" : `*${p.status}*`;
       out.push(
         `| ${p.slot} | ${p.lcNumber ?? "—"} | ${titleCell(p)} | ${p.level} | ${p.pattern} | ${status} | ` +
-          `${dash(p.dateSolved)} | ${coldCell(p)} | ${dash(p.resolveDue)} | ${p.keyTakeaway} |`
+          `${dash(p.dateSolved)} | ${coldCell(p)} | ${dash(p.resolveDue)} | ${p.expectedMinutes} | ${p.timeTakenMinutes ?? "—"} | ${p.keyTakeaway} |`
       );
     }
   }

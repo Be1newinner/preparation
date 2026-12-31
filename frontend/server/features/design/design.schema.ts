@@ -23,6 +23,7 @@ export const createProblemBody = z
     askedAt: z.string().nullable().optional(),
     plannedWeek: z.number().int().positive().nullable().optional(),
     notes: z.string().nullable().optional(), // "Scope: …"
+    expectedMinutes: z.number().int().min(1).max(1440).optional(), // default: from kind, track and tier
     questionMd: z.string().trim().min(1).nullable().optional(), // the question as an interviewer would give it
   })
   .openapi("CreateDesignProblem");
@@ -33,6 +34,8 @@ export const updateProblemBody = z
     status: problemStatus,
     plannedWeek: z.number().int().positive().nullable(),
     notes: z.string().nullable(),
+    expectedMinutes: z.number().int().min(1).max(1440),
+    timeTakenMinutes: z.number().int().min(1).max(1440).nullable(), // the last successful solve
     questionMd: z.string().trim().min(1).nullable(),
   })
   .partial()

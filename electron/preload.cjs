@@ -6,11 +6,11 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
   platform: process.platform,
-  /** The clipboard's text, for Ask Lara (frontend/lib/clipboard.ts); null when it isn't the app asking. */
-  readClipboard: () => ipcRenderer.invoke('clipboard:read'),
   windowControls: {
     minimize: () => ipcRenderer.send('window:minimize'),
     toggleMaximize: () => ipcRenderer.send('window:toggle-maximize'),
+    /** In front, also when minimized (frontend/components/lara-link.tsx). */
+    show: () => ipcRenderer.send('window:show'),
     close: () => ipcRenderer.send('window:close'),
     /** Reload the page, bypassing the HTTP cache (same as Ctrl+Shift+R). */
     forceReload: () => ipcRenderer.send('window:force-reload'),

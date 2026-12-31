@@ -97,6 +97,8 @@ For writes with long text, put the JSON in a file (scratchpad) and send it with
 | `dateSolved`, `resolveDue` | solved date, and solved + 7 days |
 | `gotItCold`, `gotItColdNote` | `false` + `"took 3 trials"` if a hint, a solution or more than one trial was needed |
 | `keyTakeaway` | one line |
+| `expectedMinutes` | target time (new rows: Easy 15, Medium 20, Hard 30) |
+| `timeTakenMinutes` | whole minutes the **last successful solve** took, first solve or re-solve. Send it every time a solve is accepted and the time is known (ask if it isn't); never for a failed attempt, never a guess |
 | `solvedCold` | latest re-solve result, e.g. `"Y (re-solve 1 on 2026-10-18, 6 min)"` |
 | `nextDue` | next date on the re-solve ladder (+21 / +45 / +3 days), or `"Retired"` |
 | `recallCard` | e.g. `"Q30"` when a review card replaces re-solves |
@@ -141,6 +143,7 @@ The three tracks have the same three parts: **plan** (problems: LLD builds (`tra
 | Run its demo (the editor's Run buttons; 10 s limit). FDE solutions (#70-76) also have a Python version in `python/` | `POST …/lld/problems/<n>/solution/run?language=typescript` (default) or `python` → `{ command, output, exitCode, durationMs }` |
 | Run the student's **own** LLD code (or a solution) isolated, with live output: not an API call but `node js-ts-isolation/cli.ts lld/<project>`; add `--probe '<TypeScript>'` to test a case without touching a file (see `js-ts-isolation/README.md`) | — |
 | Change a build's status (`todo` / `in-progress` / `practised` / `interview-ready`) or week | `PATCH …/lld/problems/<n>` `{ "status": "practised" }` |
+| Its times, in whole minutes (same for hld / fsd): target, and the last successful session (also send it when a session ends practised or interview-ready) | `PATCH …/lld/problems/<n>` `{ "expectedMinutes": 90, "timeTakenMinutes": 85 }` |
 | Session log, newest first | `GET …/lld/sessions` |
 | Log a session (number = next; a `todo` build becomes `in-progress`) | `POST …/lld/sessions` `{ "date", "problemNumber", "project", "projectPath", "task", "mode" }` |
 | Record the result | `PATCH …/lld/sessions/<n>` `{ "verdict": "works-but", "verdictNote": "god class in RateLimiter", "timeSpent": "85 min", "selfScore": 3, "reviewScore": 2, "mainIssue": "…", "learningRef": "§2" }` |
@@ -172,6 +175,7 @@ Every story (and backlog idea) belongs to one round: **`track: "hld"`** (backend
 | Dashboard check (what the page calls; Claude CLI grades) | `GET /stories/<n>/check` · `POST /stories/<n>/check/start` · `POST …/check/write-up` `{ "text" }` · `POST …/check/answer` `{ "text" }` |
 | Claude is satisfied → learnt | `POST /stories/<n>/pass` `{ "date", "note" }` → status passed. Refused unless there's a write-up and ≥ 3 questions that day, each with its latest answer `correct` |
 | Own HLD (practised elsewhere; dashboard: HLD → HLD check → "Bring your own HLD"): similar-title check (titles only), review, corrected markdown, first question | `POST /stories/own` `{ "title", "text", "force"? }` → `{ status: "similar", similar }` or `{ status: "created", number }`. Stored as a story with `source: "own"` (list: `GET /stories?source=own`; the plain log and `next-repeat` are daily stories only). Checked and passed through the same `/check/*` and `/pass` calls; a pass counts as the HLD class for the lesson gate. Saved whether or not it passes |
+| Its times, in whole minutes: target, and what the passed study + check took | `PATCH /stories/<n>` `{ "expectedMinutes": 45, "timeTakenMinutes": 40 }` |
 | Follow-up answers asked for later | `POST /stories/<n>/append` `{ "markdown" }` |
 | New story | `POST /stories` `{ "date", "title", "category", "takeaway", "content", "ideaId"? }` |
 | Backlog of future topics | `GET /stories/ideas` · `POST /stories/ideas` `{ "topic" }` · `DELETE /stories/ideas/<id>` |
@@ -312,3 +316,13 @@ The header's **Ask Lara** button opens a right-side panel that runs the Claude C
 |---|---|
 | Send a message (server-sent events: `session`, `text`, `tool`, `done` \| `error`) | `POST /chat/stream` `{ "message", "sessionId"?, "page"?, "voice"?, "cutOffAt"? }` (`voice: true` = the reply will be read aloud: short conversational turns, code and output in fenced blocks; `cutOffAt` = the sentence of the last reply at which the student interrupted) |
 | Recent chats (`?page=/dsa/543` = started on that page; the call also deletes chats unused for 3 months or past a page's 10 newest) / one chat | `GET /chat/sessions` / `GET /chat/sessions/<id>` |
+
+## Lara's link (`/api/v1/lara`, local only)
+
+Lara, the voice assistant, is her own app in `lara/` (see its README). She talks to this one through these calls, and sends spoken questions to `/chat/stream` with `voice: true`.
+
+| Need | Call |
+|---|---|
+| The page in the window in front (`null` = none open) | `GET /lara/page` |
+| Open the page asked for in words; `{ say }` back, `null` = not such a request | `POST /lara/go` `{ "said": "navigate to LC 875" }` |
+| Dashboard windows: stream of `go` / `refresh`, and the page each shows | `GET /lara/events?id=<id>`, `POST /lara/page` |

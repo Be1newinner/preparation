@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { api, type DesignProblem } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { STATUS } from "@/components/design-pages";
+import { TimeCells, TimeHeads } from "@/components/time-cells";
 import { PageHeader, PageSkeleton, StatusBadge } from "@/components/dashboard";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -94,6 +95,7 @@ async function ProblemList({ searchParams }: Props) {
                     <TableHead>What it tests</TableHead>
                     <TableHead>Priority</TableHead>
                     <TableHead>Status</TableHead>
+                    <TimeHeads />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -120,6 +122,7 @@ async function ProblemList({ searchParams }: Props) {
                             </Link>
                           )}
                         </TableCell>
+                        <TimeCells p={p} />
                       </TableRow>
                   ))}
                 </TableBody>

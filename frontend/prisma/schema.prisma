@@ -77,6 +77,8 @@ model Story {
   shownCount Int      @default(0) // times it has been presented
   lastShown  String? // YYYY-MM-DD it was last presented
   writtenAt  String? // YYYY-MM-DD the student's write-up was added
+  expectedMinutes  Int  @default(45) // target time to finish
+  timeTakenMinutes Int? // the last successful solve
   passedAt   String? // YYYY-MM-DD Claude was satisfied with every answer of the HLD check
   source     String   @default("daily") // daily (the app's story) | own (an HLD the student practised elsewhere and brought in)
   track      String   @default("hld") // hld (backend high-level design) | fsd (frontend system design)
@@ -169,6 +171,8 @@ model DsaProblem {
   dateSolved     String?
   gotItCold      Boolean?
   gotItColdNote  String? // e.g. "took 3 trials"
+  expectedMinutes  Int  @default(20) // target time to finish
+  timeTakenMinutes Int? // the last successful solve
   resolveDue     String? // first re-solve: solved + 7 days
   keyTakeaway    String       @default("")
   // Retention log
@@ -455,6 +459,8 @@ model DesignProblem {
   askedAt     String? // where it's confirmed asked (LLD)
   plannedWeek Int? // week of the 12-week plan
   status      String          @default("todo") // todo | in-progress | practised | interview-ready
+  expectedMinutes  Int  @default(45) // target time to finish
+  timeTakenMinutes Int? // the last successful solve
   notes       String?
   questionMd  String? // the full question as an interviewer would give it (markdown)
   sessions    DesignSession[]

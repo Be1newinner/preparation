@@ -36,6 +36,8 @@ const problemFields = {
   gotItCold: z.boolean().nullable(),
   gotItColdNote: z.string().nullable(),
   resolveDue: date.nullable(),
+  expectedMinutes: z.number().int().min(1).max(1440),
+  timeTakenMinutes: z.number().int().min(1).max(1440).nullable(), // the last successful solve
   keyTakeaway: z.string(),
   solvedCold: z.string().nullable(),
   nextDue: z.string().nullable(),
@@ -54,6 +56,7 @@ export const createProblemBody = z
     url: problemFields.url.optional(),
     status: problemFields.status.default("Pending"),
     keyTakeaway: problemFields.keyTakeaway.default(""),
+    expectedMinutes: problemFields.expectedMinutes.optional(), // default: from the level
   })
   .pick({
     week: true,
@@ -66,6 +69,7 @@ export const createProblemBody = z
     pattern: true,
     status: true,
     keyTakeaway: true,
+    expectedMinutes: true,
   })
   .openapi("CreateDsaProblem");
 

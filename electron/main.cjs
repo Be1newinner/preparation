@@ -1,5 +1,5 @@
 // electron/main.cjs
-const { app, BrowserWindow, Menu, clipboard, ipcMain, screen, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const http = require('http');
@@ -196,29 +196,6 @@ function openInChrome(url) {
   shell.openExternal(url);
 }
 
-/**
- * The voice chat's floating window (frontend/lib/voice/float.ts), bottom right on the screen the
- * mouse is on. On Wayland apps can't stay on top, so start.sh runs the app with --ozone-platform=x11.
- */
-function floatOptions() {
-  const [width, height] = [380, 300];
-  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-  return {
-    width,
-    height,
-    x: workArea.x + workArea.width - width - 24,
-    y: workArea.y + workArea.height - height - 24,
-    minWidth: 280,
-    minHeight: 200,
-    title: 'Lara',
-    frame: false,
-    show: false,
-    alwaysOnTop: true,
-    skipTaskbar: true,
-    backgroundColor: '#09090b',
-  };
-}
-
 function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 1400,
@@ -236,7 +213,6 @@ function createMainWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
       contextIsolation: true,
-      backgroundThrottling: false, // Lara listens and talks while another app is in front
     },
   });
 
@@ -307,17 +283,10 @@ function createMainWindow() {
 
   // External links (target=_blank, window.open, or plain navigation away from
   // the app) open in Chrome instead of a new Electron window.
-  mainWindow.webContents.setWindowOpenHandler(({ url, frameName }) => {
-    if (frameName === 'lara-float' && url === 'about:blank') return { action: 'allow', overrideBrowserWindowOptions: floatOptions() };
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (isAppUrl(url)) return { action: 'allow' };
     openInChrome(url);
     return { action: 'deny' };
-  });
-  mainWindow.webContents.on('did-create-window', (win, { frameName }) => {
-    if (frameName !== 'lara-float') return;
-    win.setAlwaysOnTop(true, 'floating');
-    win.setVisibleOnAllWorkspaces(true);
-    win.showInactive(); // never takes the keyboard from the app you're typing in
   });
   mainWindow.webContents.on('will-navigate', (event, url) => {
     if (isAppUrl(url)) return;
@@ -339,12 +308,15 @@ ipcMain.on('window:toggle-maximize', (event) => {
   if (win.isMaximized()) win.unmaximize();
   else win.maximize();
 });
+// Lara opened a page here while another app was in front
+ipcMain.on('window:show', (event) => {
+  const win = senderWindow(event);
+  if (win?.isMinimized()) win.restore();
+  win?.show();
+  win?.focus();
+});
 ipcMain.on('window:close', (event) => senderWindow(event)?.close());
 ipcMain.on('window:force-reload', (event) => event.sender.reloadIgnoringCache());
-// Only the app's own pages may read the clipboard
-ipcMain.handle('clipboard:read', (event) =>
-  APP_ORIGINS.has(event.senderFrame?.origin) ? clipboard.readText() : null
-);
 ipcMain.handle('window:is-maximized', (event) => Boolean(senderWindow(event)?.isMaximized()));
 
 app.whenReady().then(async () => {

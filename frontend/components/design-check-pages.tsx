@@ -6,6 +6,8 @@ import { addDays, todayIso } from "@/lib/dates";
 import { ROUND } from "@/lib/rounds";
 import { HldCheckView } from "@/components/hld-check";
 import { OwnHldForm } from "@/components/own-hld-form";
+import { ProblemTime } from "@/components/problem-time";
+import { formatMinutes } from "@/lib/problem-time";
 import { PageHeader, StatusBadge } from "@/components/dashboard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,6 +37,12 @@ function StoryRow({ d, track, highlight }: { d: DocumentRow; track: StoryTrack; 
         {highlight && <StatusBadge tone="warning">Next lesson</StatusBadge>}
       </div>
       <div className="flex items-center gap-2">
+        {s && (
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {formatMinutes(s.expectedMinutes)}
+            {s.timeTakenMinutes !== null && ` · took ${formatMinutes(s.timeTakenMinutes)}`}
+          </span>
+        )}
         {s?.status === "passed" ? (
           <StatusBadge tone="success">Passed</StatusBadge>
         ) : (
@@ -207,6 +215,14 @@ export async function CheckDetail({ track, number }: { track: StoryTrack; number
           </>
         }
       />
+      <div className="mb-4">
+        <ProblemTime
+          item={{ kind: "story", number: story.number }}
+          expected={story.expectedMinutes}
+          taken={story.timeTakenMinutes}
+          solved={story.status === "passed"}
+        />
+      </div>
       <HldCheckView key={story.number} initial={state} />
     </>
   );

@@ -1,4 +1,5 @@
 import { prisma } from "@server/lib/db";
+import { expectedDesignMinutes } from "@/lib/problem-time";
 import { AppError } from "@server/middlewares/errorHandler";
 import type {
   CreateLearningDto,
@@ -50,7 +51,7 @@ export async function createProblem(kind: Kind, dto: CreateProblemDto) {
     where: { kind },
     orderBy: { number: "desc" },
   });
-  return prisma.designProblem.create({ data: { ...dto, kind, number: (last?.number ?? 0) + 1 } });
+  return prisma.designProblem.create({ data: { expectedMinutes: expectedDesignMinutes(kind, dto.track, dto.tier), ...dto, kind, number: (last?.number ?? 0) + 1 } });
 }
 
 /** One build / system with its sessions, newest first. */
@@ -194,11 +195,11 @@ export async function trackerMarkdown(kind: Kind): Promise<string> {
     "",
     "## Plan",
     "",
-    "| # | Name | Track | Tier | Tests | Planned week | Status | Sessions |",
-    "|---|---|---|---|---|---|---|---|",
+    "| # | Name | Track | Tier | Tests | Planned week | Status | Sessions | Expected min | Time taken (min) |",
+    "|---|---|---|---|---|---|---|---|---|---|",
     ...problems.map(
       (p) =>
-        `| ${p.number} | ${cell(p.name)} | ${p.track} | ${cell(p.tier)} | ${cell(p.testing)} | ${cell(p.plannedWeek)} | ${p.status} | ${p._count.sessions} |`
+        `| ${p.number} | ${cell(p.name)} | ${p.track} | ${cell(p.tier)} | ${cell(p.testing)} | ${cell(p.plannedWeek)} | ${p.status} | ${p._count.sessions} | ${p.expectedMinutes} | ${cell(p.timeTakenMinutes)} |`
     ),
     "",
     "## Session log (newest first)",

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import { AiChat } from "@/components/ai-chat";
+import { LaraLink } from "@/components/lara-link";
 import { ClaudeAccountMenu } from "@/components/claude-account-menu";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ModeToggle } from "@/components/mode-toggle";
@@ -66,6 +67,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                           <AiChat hosted={Boolean(process.env.VERCEL)} />
                         </Suspense>
                       )}
+                      {!process.env.VERCEL && <LaraLink />}
                       <ClaudeAccountMenu />
                       <ModeToggle />
                       <WindowControls />

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 interface WindowControlsApi {
   minimize: () => void;
   toggleMaximize: () => void;
+  show: () => void;
   close: () => void;
   forceReload: () => void;
   isMaximized: () => Promise<boolean>;
@@ -15,7 +16,7 @@ interface WindowControlsApi {
 
 declare global {
   interface Window {
-    electronAPI?: { isElectron: boolean; platform: string; windowControls?: WindowControlsApi; readClipboard?: () => Promise<string | null> };
+    electronAPI?: { isElectron: boolean; platform: string; windowControls?: WindowControlsApi };
   }
 }
 

@@ -145,6 +145,8 @@ export async function checkState(number: number, date = today()) {
       track: trackOf(ctx),
       writtenAt: ctx.story.writtenAt,
       passedAt: ctx.story.passedAt,
+      expectedMinutes: ctx.story.expectedMinutes,
+      timeTakenMinutes: ctx.story.timeTakenMinutes,
     },
     needsWriteUp: !ctx.story.writtenAt,
     turns: turns.map(({ id, question, answer, grade, feedback }) => ({ id, question, answer, grade, feedback })),

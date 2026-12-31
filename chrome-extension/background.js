@@ -1,5 +1,5 @@
 /**
- * Lara: read my tab. The Preparation app can't call an extension, so the extension asks the app:
+ * Lara: read my tab. Lara's app (../lara) can't call an extension, so the extension asks the app:
  * "does Lara need a tab?" (a request the app holds open for up to 20 s). Only when it does is a tab
  * read, once, and sent to the app on this computer. Nothing on a page is changed.
  *
@@ -7,7 +7,7 @@
  * other site have no address or title here and can't be read.
  */
 const [APP, ...SITES] = chrome.runtime.getManifest().host_permissions;
-const API = APP.replace("*", "api/v1/browser-tabs");
+const API = APP.replace("*", "api/browser-tabs");
 const HEADERS = { "X-Lara-Extension": "1", "Content-Type": "application/json" };
 /** Account pages on allowed sites that may show keys or billing details */
 const PRIVATE = /^https:\/\/(?:github\.com\/(?:settings|organizations\/[^/]+\/settings|[^/]+\/[^/]+\/settings|login|sessions)|leetcode\.com\/(?:accounts|subscribe|profile\/account))(?:[/?#]|$)/;

@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { headingsOf, Markdown } from "@/components/markdown";
 import { KIND_LABELS, kindHref } from "@/lib/kinds";
+import { ProblemTime } from "@/components/problem-time";
 import { StatusBadge } from "@/components/dashboard";
 import { MarkReadButton } from "@/components/mark-read-button";
 import {
@@ -84,6 +85,17 @@ export function DocumentView({
           {doc.teamMeeting?.present && <StatusBadge>Present: {doc.teamMeeting.present}</StatusBadge>}
           <StatusBadge>updated {doc.updatedAt.slice(0, 10)}</StatusBadge>
         </div>
+
+        {doc.story?.number && (
+          <div className="mb-6">
+            <ProblemTime
+              item={{ kind: "story", number: doc.story.number }}
+              expected={doc.story.expectedMinutes}
+              taken={doc.story.timeTakenMinutes}
+              solved={doc.story.status === "passed"}
+            />
+          </div>
+        )}
 
         {toolbar}
 

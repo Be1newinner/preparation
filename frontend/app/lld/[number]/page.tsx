@@ -6,6 +6,8 @@ import { Code } from "lucide-react";
 import { api, orNotFound } from "@/lib/api";
 import { STATUS, VERDICT } from "@/components/design-pages";
 import { PageSkeleton, StatusBadge } from "@/components/dashboard";
+import { ProblemTime } from "@/components/problem-time";
+import { formatMinutes } from "@/lib/problem-time";
 import { Markdown } from "@/components/markdown";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,8 +25,8 @@ type Props = { params: Promise<{ number: string }> };
 const TRACK_LABEL = { backend: "SDE-2 backend", frontend: "SDE-2 frontend", fde: "Forward deployed engineer" };
 
 /** How the round usually runs, shown under the question. */
-const formatOf = (tier: string | null) =>
-  `${tier === "warm-up" ? "30 to 45" : "60 to 90"} minutes. Ask your clarifying questions first, get the main flow working, then handle the rules. Finish with a short demo or tests that show it works.`;
+const formatOf = (minutes: number) =>
+  `${formatMinutes(minutes)}. Ask your clarifying questions first, get the main flow working, then handle the rules. Finish with a short demo or tests that show it works.`;
 
 export const metadata: Metadata = { title: "LLD problem" };
 
@@ -77,6 +79,14 @@ async function Problem({ params }: Props) {
             )}
           </div>
         </div>
+        <div className="mt-2">
+          <ProblemTime
+            item={{ kind: "lld", number: problem.number }}
+            expected={problem.expectedMinutes}
+            taken={problem.timeTakenMinutes}
+            solved={problem.status === "practised" || problem.status === "interview-ready"}
+          />
+        </div>
       </div>
 
       <Card>
@@ -87,7 +97,7 @@ async function Problem({ params }: Props) {
           {problem.questionMd ? (
             <>
               <Markdown>{problem.questionMd}</Markdown>
-              <p className="mt-4 border-t pt-4 text-sm text-muted-foreground">{formatOf(problem.tier)}</p>
+              <p className="mt-4 border-t pt-4 text-sm text-muted-foreground">{formatOf(problem.expectedMinutes)}</p>
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -141,7 +151,7 @@ async function Problem({ params }: Props) {
         </CardHeader>
         <CardContent>
           {problem.sessions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Not practised yet. Give it 90 minutes before opening the solution.</p>
+            <p className="text-sm text-muted-foreground">Not practised yet. Give it {formatMinutes(problem.expectedMinutes)} before opening the solution.</p>
           ) : (
             <ul className="flex flex-col divide-y">
               {problem.sessions.map((s) => (

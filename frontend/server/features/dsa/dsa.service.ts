@@ -1,4 +1,5 @@
 import { prisma } from "@server/lib/db";
+import { expectedDsaMinutes } from "@/lib/problem-time";
 import { AppError } from "@server/middlewares/errorHandler";
 import type { DsaProblem as DsaProblemFull } from "@server/generated/prisma/client";
 
@@ -88,7 +89,7 @@ export const getProblem = findProblem;
 export async function createProblem(dto: CreateProblemDto) {
   const week = await prisma.dsaWeek.findUnique({ where: { week: dto.week } });
   if (!week) throw new AppError(`Week ${dto.week} doesn't exist. Create it first (POST /dsa/weeks).`, 400);
-  return prisma.dsaProblem.create({ data: dto });
+  return prisma.dsaProblem.create({ data: { expectedMinutes: expectedDsaMinutes(dto.level), ...dto } });
 }
 
 export async function updateProblem(ref: string, dto: UpdateProblemDto) {

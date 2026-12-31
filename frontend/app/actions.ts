@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { api, ApiError, post, type ChatMessage, type ChatSummary, type ClaudeAccounts } from "@/lib/api";
+import { api, ApiError, patch, post, type ChatMessage, type ChatSummary, type ClaudeAccounts } from "@/lib/api";
 import { todayIso } from "@/lib/dates";
 
-/** The "Ask Claude" panel's history: the chats started on one page, and one chat's messages (null = gone). */
+/** The "Ask Lara" panel's history: the chats started on one page, and one chat's messages (null = gone). */
 export async function listChats(page: string): Promise<ChatSummary[]> {
   return api.chats(page).catch(() => []);
 }
@@ -64,5 +64,26 @@ export async function pullNextDayProblems(lessonId: string): Promise<{ error?: s
     return { error: e.message };
   }
   revalidatePath("/");
+  return {};
+}
+
+/** What a time belongs to: a DSA problem (LC number or id), a design plan item, or a story. */
+export type TimedItem = { kind: "dsa"; ref: string } | { kind: "lld"; number: number } | { kind: "story"; number: number };
+
+/** How long the last successful solve took, typed in on the problem's page. */
+export async function saveTimeTaken(item: TimedItem, minutes: number): Promise<{ error?: string }> {
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return { error: "Enter whole minutes, 1 to 1440." };
+  const path =
+    item.kind === "dsa"
+      ? `/dsa/problems/${encodeURIComponent(item.ref)}`
+      : item.kind === "lld"
+        ? `/design/lld/problems/${item.number}`
+        : `/stories/${item.number}`;
+  try {
+    await patch(path, { timeTakenMinutes: minutes });
+  } catch (e) {
+    return { error: e instanceof ApiError ? e.message : "Couldn't save the time." };
+  }
+  revalidatePath("/", "layout");
   return {};
 }
