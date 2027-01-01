@@ -27,6 +27,13 @@ export interface RunResult {
   durationMs: number;
 }
 
+/**
+ * Loaded before the code: makes its prints wait while the output pipe is full. Otherwise Node queues them in
+ * memory, and a loop that never pauses dies of a full heap before its output gets here.
+ */
+const BLOCKING_OUTPUT =
+  "data:text/javascript,for (const s of [process.stdout, process.stderr]) s._handle?.setBlocking?.(true)";
+
 /** The sandbox couldn't be set up. The code was not run: it never runs without isolation. */
 export class IsolationUnavailableError extends Error {}
 
@@ -44,6 +51,8 @@ function sandboxCommand(target: Target, command: string[]): string[] {
   return [
     "systemd-run", "--user", "--scope", "--quiet", "--collect",
     "-p", `MemoryMax=${MEMORY_LIMIT_MB}M`, "-p", "MemorySwapMax=0", "-p", `TasksMax=${MAX_THREADS}`, "-p", "CPUQuota=200%",
+    // Without this, GNOME shows "Device memory is nearly full" whenever code hits the sandbox's own memory cap
+    "-p", "OOMPolicy=continue",
     // Not --clearenv alone: the code could still read bwrap's own environment in /proc/1/environ
     "env", "-i", "/usr/bin/bwrap",
     "--unshare-all", "--die-with-parent", "--new-session", "--cap-drop", "ALL",
@@ -88,7 +97,7 @@ export async function runIsolated({ target, probe, timeoutMs, onOutput }: RunOpt
   await assertSandboxWorks(target);
   const code = probe === undefined ? [`./${target.entry}`] : ["--input-type=module-typescript", "--eval", probe];
   const startedAtMs = performance.now();
-  const child = launch(target, ["/runtime/node", `--max-old-space-size=${HEAP_LIMIT_MB}`, ...code]);
+  const child = launch(target, ["/runtime/node", `--max-old-space-size=${HEAP_LIMIT_MB}`, "--import", BLOCKING_OUTPUT, ...code]);
 
   let stopped: StopReason | null = null;
   const stop = (reason: StopReason) => {
